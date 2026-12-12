@@ -49,7 +49,7 @@ import {
   heightIn,
   changeWidth,
   changeHeight,
-  inchesPourDpi,
+  inchesForDpi,
   isStretched,
   restoreOriginalProportions
 } from './size.js';
@@ -232,50 +232,30 @@ function dpiBadgeText(info, sizeIsValid) {
   if (info.vector) return t('card.vector');
   return sizeIsValid ? info.dpi + ' DPI' : t('card.invalidSize');
 }
-function itemEl(e) {
-  const li = document.createElement('li');
-  li.className = 'item';
-  li.dataset.id = e.id;
-  li.append(document.getElementById('designCardTemplate').content.cloneNode(true));
-  applyTranslations(li);
-  const q = s => li.querySelector(s),
-    inner = q('.in');
-  q('.nm').value = e.name;
-  q('.w').value = fmt(e.widthIn);
-  q('.h').value = fmt(Math.round(heightIn(e) * 100) / 100);
-  q('.q').value = e.qty;
-  inner.addEventListener('click', ev => {
-    if (document.body.classList.contains('selecting')) return;
-    if (!ev.target.closest('input,button,label')) openEditor(e.id);
-  });
-  q('.nm').addEventListener('input', ev => {
-    e.name = ev.target.value;
-    markP();
-  });
+const isSelecting = () => document.body.classList.contains('selecting');
+
+/** Width / height / quantity steppers of a design card, with their limits and number formats. */
+function bindCardSteppers(e, q) {
+  const roundedHundredths = v => fmt(Math.round(v * 100) / 100),
+    bounds = {step: 0.1, min: 0.25, max: 40};
   bindStepper({
+    ...bounds,
     minus: q('.wm'),
     plus: q('.wp'),
     input: q('.w'),
     get: () => e.widthIn,
     set: v => setWidthUi(e, v),
-    step: 0.1,
-    min: 0.25,
-    max: 40,
     format: fmt
   });
   bindStepper({
+    ...bounds,
     minus: q('.hm'),
     plus: q('.hp'),
     input: q('.h'),
     get: () => heightIn(e),
     set: v => setHeightUi(e, v),
-    step: 0.1,
-    min: 0.25,
-    max: 40,
-    format: v => fmt(Math.round(v * 100) / 100)
+    format: roundedHundredths
   });
-  q('.lk').addEventListener('click', () => toggleLinked(e));
-  q('.lkhint').addEventListener('click', () => resetProp(e));
   bindStepper({
     minus: q('.qm'),
     plus: q('.qp'),
@@ -291,6 +271,21 @@ function itemEl(e) {
     max: 9999,
     format: String
   });
+}
+
+/** Click and swipe actions of a design card: open the editor, link toggle, fill sheet, duplicate, delete. */
+function bindCardActions(e, q) {
+  const inner = q('.in');
+  inner.addEventListener('click', ev => {
+    if (isSelecting()) return;
+    if (!ev.target.closest('input,button,label')) openEditor(e.id);
+  });
+  q('.nm').addEventListener('input', ev => {
+    e.name = ev.target.value;
+    markP();
+  });
+  q('.lk').addEventListener('click', () => toggleLinked(e));
+  q('.lkhint').addEventListener('click', () => resetProp(e));
   q('.mx').addEventListener('click', () => {
     const st = settings();
     if (!st) return;
@@ -302,12 +297,27 @@ function itemEl(e) {
   q('.del').addEventListener('click', () => removeEntry(e));
   makeSwipe(inner, {
     left: () => {
-      if (!document.body.classList.contains('selecting')) duplicate(e);
+      if (!isSelecting()) duplicate(e);
     },
     right: () => {
-      if (!document.body.classList.contains('selecting')) removeEntry(e);
+      if (!isSelecting()) removeEntry(e);
     }
   });
+}
+
+function itemEl(e) {
+  const li = document.createElement('li');
+  li.className = 'item';
+  li.dataset.id = e.id;
+  li.append(document.getElementById('designCardTemplate').content.cloneNode(true));
+  applyTranslations(li);
+  const q = selector => li.querySelector(selector);
+  q('.nm').value = e.name;
+  q('.w').value = fmt(e.widthIn);
+  q('.h').value = fmt(Math.round(heightIn(e) * 100) / 100);
+  q('.q').value = e.qty;
+  bindCardActions(e, q);
+  bindCardSteppers(e, q);
   e.el = li;
   paintThumb(e);
   return li;
@@ -325,7 +335,7 @@ function refreshItem(e) {
   if (!li) return;
   const ok = validW(e),
     s = e.source,
-    info = dpiInfo({srcPx: s.srcPx, inches: inchesPourDpi(e), vector: s.srcPx === Infinity});
+    info = dpiInfo({srcPx: s.srcPx, inches: inchesForDpi(e), vector: s.srcPx === Infinity});
   const linked = e.linked !== false,
     lk = li.querySelector('.lk'),
     hint = li.querySelector('.lkhint');
@@ -894,6 +904,38 @@ async function expandZips(list) {
   return {files, skipped, errors};
 }
 
+/** Reads one image file into a source and a new design entry (the first design fills the sheet). */
+async function importFile(file, releaseSource) {
+  const src = await Source.fromFile(file);
+  src.onChange = () => sourceChanged(src);
+  await src.signature();
+  sources.set(src.id, src);
+  markS(src);
+  const ratio = src.ratio,
+    name = uniqueName(
+      cleanName(file.name),
+      entries.map(x => x.name)
+    ),
+    entry = {id: nextEntry++, source: src, name, widthIn: ratio >= 1 ? 2 : 2 * ratio, qty: 1, rotate: true};
+  if (!entries.length) {
+    const st = settings();
+    if (st) entry.qty = Math.max(1, capacity(entry, st));
+  }
+  entries.push(entry);
+  if (releaseSource) src.release();
+}
+
+/** Import result line: designs added, how many need fixing, and the errors met. */
+function importSummary(added, errors) {
+  const fixCount = summarizeProblems(entries.map(entryProblems)).designs,
+    addedText = added
+      ? t('count.designsAdded', {count: added}) +
+        ' · ' +
+        (fixCount ? t('import.toFix', {count: fixCount}) : t('import.nothingToFix'))
+      : t('import.noneAdded');
+  return addedText + (errors.length ? ' · ' + errors.join(' ') : '').replace(/\.*$/, '') + '.';
+}
+
 async function addFiles(inputFiles) {
   const list = [...inputFiles];
   if (!list.length) return;
@@ -906,24 +948,8 @@ async function addFiles(inputFiles) {
   for (const [k, file] of files.entries()) {
     try {
       importMsg(t('import.progress', {index: k + 1, total: files.length, name: file.name}));
-      const src = await Source.fromFile(file);
-      src.onChange = () => sourceChanged(src);
-      await src.signature();
-      sources.set(src.id, src);
-      markS(src);
-      const r = src.ratio,
-        name = uniqueName(
-          cleanName(file.name),
-          entries.map(x => x.name)
-        );
-      const e = {id: nextEntry++, source: src, name: name, widthIn: r >= 1 ? 2 : 2 * r, qty: 1, rotate: true};
-      if (!entries.length) {
-        const st = settings();
-        if (st) e.qty = Math.max(1, capacity(e, st));
-      }
-      entries.push(e);
+      await importFile(file, files.length > 1);
       added++;
-      if (files.length > 1) src.release();
     } catch (err) {
       errors.push('« ' + file.name + ' » : ' + ((err && err.message) || t('import.cannotRead')));
     }
@@ -933,16 +959,7 @@ async function addFiles(inputFiles) {
     await select(entries[entries.length - added].id);
   }
   refreshFix();
-  const fixCount = summarizeProblems(entries.map(entryProblems)).designs;
-  importMsg(
-    (added
-      ? t('count.designsAdded', {count: added}) +
-        ' · ' +
-        (fixCount ? t('import.toFix', {count: fixCount}) : t('import.nothingToFix'))
-      : t('import.noneAdded')) +
-      (errors.length ? ' · ' + errors.join(' ') : '').replace(/\.*$/, '') +
-      '.'
-  );
+  importMsg(importSummary(added, errors));
   if (added && entries.length > before) later();
 }
 
@@ -986,7 +1003,7 @@ $('paste').addEventListener('click', async () => {
   }
 });
 
-/* ---------- À fixProblem ---------- */
+/* ---------- Problems to fix ---------- */
 const skipped = new Set(); // « code:id » : problèmes que tu as choisi de garder
 const dupInfo = new Map(); // id de source -> {exactDe, quasiDe}
 function computeDupes() {
@@ -1013,7 +1030,7 @@ function entryProblems(e) {
   const list = listProblems({
     kind: s.kind,
     srcPx: s.srcPx,
-    widthIn: inchesPourDpi(e),
+    widthIn: inchesForDpi(e),
     heightIn: heightIn(e),
     empty: s.empty,
     background: s.backgroundState(),
@@ -1035,7 +1052,7 @@ const ACTIONS = {
   removeDust: t('editor.cleanDust')
 };
 /** Préflight : l'analyse des pixels se fait une image à la fois, sans bloquer l'écran, puis « À fixProblem » se met à jour. */
-const dpiReel = e => e.source.srcPx / Math.max(0.05, inchesPourDpi(e));
+const dpiReel = e => e.source.srcPx / Math.max(0.05, inchesForDpi(e));
 const preflightOf = e => {
   const s = e.source;
   return s.preflightReady(dpiReel(e)) ? s.preflight(dpiReel(e)) : null;
@@ -1118,8 +1135,8 @@ const traceRunner = (signal, progress) => (img, opts, onStage) =>
     }
   );
 
-/** Détourage automatique d'un design sans l'ouvrir dans l'éditeur. */
-async function detourerAuto(src, signal) {
+/** Automatic background cut-out of a design, without opening the editor. */
+async function autoCutout(src, signal) {
   await src.ensureWork();
   await src.initMaskAsync(maskRunner(signal)); // si on annule, rien n'est modifié
   src.rmbg = true;
@@ -1129,65 +1146,87 @@ async function detourerAuto(src, signal) {
   markS(src);
   if (cur() !== src) src.release();
 }
+/** Refreshes the card and thumbnail of every design that uses this source. */
+function refreshSourceCards(source) {
+  for (const x of entries) {
+    if (x.source !== source) continue;
+    refreshItem(x);
+    paintThumb(x);
+  }
+}
+
+/** Turns an automatic print fix on or off on a source, and invalidates its cached images. */
+function setSourceFix(source, flag, on) {
+  source[flag] = on;
+  source.version++;
+  source._up = null;
+  source._th = null;
+  markS(source);
+}
+
+const SOURCE_FIXES = {
+  threshold: {flag: 'fixAlphaThreshold', message: 'editor.sharpEdges'},
+  removeDust: {flag: 'fixDust', message: 'editor.dustRemoved'}
+};
+
+/** Applies a one-tap source fix (sharp edges, dust removal) with an undo button in the toast. */
+function applySourceFix(source, action) {
+  const {flag, message} = SOURCE_FIXES[action];
+  setSourceFix(source, flag, true);
+  refreshSourceCards(source);
+  buzz();
+  toast(t(message), {
+    label: t('common.undo'),
+    run: () => {
+      setSourceFix(source, flag, false);
+      later(0);
+      refreshFix();
+    }
+  });
+  later(0);
+}
+
+/** Largest width (inches) at which the design still fits the printable area of the sheet. */
+function widthToFitSheet(e, st, sh) {
+  const {W, H} = sheetPx(sh),
+    areaW = W - 2 * st.margin,
+    areaH = H - 2 * st.margin,
+    w = e.widthIn * DPI,
+    h = heightIn(e) * DPI,
+    k = Math.max(Math.min(areaW / w, areaH / h), Math.min(areaH / w, areaW / h));
+  return Math.max(0.25, Math.floor(e.widthIn * Math.min(1, k) * 100) / 100);
+}
+
+/** Fix handlers by action id. Returning false means nothing changed, so the caller skips the relayout. */
+const FIX_ACTIONS = {
+  async cutout(e, source) {
+    const done = await withProgress(t('editor.cutout'), ({signal}) => autoCutout(source, signal));
+    if (done === null) return false;
+    refreshSourceCards(source);
+    if (cur() === source) showSubject();
+    return true;
+  },
+  threshold: (e, source) => applySourceFix(source, 'threshold'),
+  removeDust: (e, source) => applySourceFix(source, 'removeDust'),
+  shrink(e, source) {
+    const maxIn = maxInches(source.srcPx);
+    if (maxIn >= 0.25) setWidth(e, (maxIn * e.widthIn) / inchesForDpi(e));
+  },
+  fitToSheet(e) {
+    const sh = sheet(),
+      st = settings();
+    if (!sh.ok || !st) return false;
+    setWidth(e, widthToFitSheet(e, st, sh));
+  }
+};
+
 async function fixProblem(e, action) {
-  const s = e.source;
   if (action === 'remove') {
     removeEntry(e);
     return;
   }
-  if (action === 'cutout') {
-    if ((await withProgress(t('editor.cutout'), ({signal}) => detourerAuto(s, signal))) === null) return;
-    for (const x of entries)
-      if (x.source === s) {
-        refreshItem(x);
-        paintThumb(x);
-      }
-    if (cur() === s) showSubject();
-  }
-  if (action === 'threshold' || action === 'removeDust') {
-    if (action === 'threshold') s.fixAlphaThreshold = true;
-    else s.fixDust = true;
-    s.version++;
-    s._up = null;
-    s._th = null;
-    markS(s);
-    for (const x of entries)
-      if (x.source === s) {
-        refreshItem(x);
-        paintThumb(x);
-      }
-    buzz();
-    toast(action === 'threshold' ? t('editor.sharpEdges') : t('editor.dustRemoved'), {
-      label: t('common.undo'),
-      run: () => {
-        if (action === 'threshold') s.fixAlphaThreshold = false;
-        else s.fixDust = false;
-        s.version++;
-        s._up = null;
-        s._th = null;
-        markS(s);
-        later(0);
-        refreshFix();
-      }
-    });
-    later(0);
-  }
-  if (action === 'shrink') {
-    const m = maxInches(s.srcPx);
-    if (m >= 0.25) setWidth(e, (m * e.widthIn) / inchesPourDpi(e));
-  }
-  if (action === 'fitToSheet') {
-    const sh = sheet(),
-      st = settings();
-    if (!sh.ok || !st) return;
-    const {W, H} = sheetPx(sh),
-      aw = W - 2 * st.margin,
-      ah = H - 2 * st.margin,
-      w = e.widthIn * DPI,
-      h = heightIn(e) * DPI;
-    const k = Math.max(Math.min(aw / w, ah / h), Math.min(ah / w, aw / h));
-    setWidth(e, Math.max(0.25, Math.floor(e.widthIn * Math.min(1, k) * 100) / 100));
-  }
+  const handler = FIX_ACTIONS[action];
+  if (handler && (await handler(e, e.source)) === false) return;
   later();
   refreshFix();
 }
@@ -1339,7 +1378,7 @@ function syncSize() {
   $('edreset').textContent = isStretched(e) ? t('card.stretched') : '';
   $('edqv').value = e.qty;
   $('edrot').checked = e.rotate;
-  const eq = inchesPourDpi(e),
+  const eq = inchesForDpi(e),
     info = dpiInfo({srcPx: s.srcPx, inches: eq, vector: svg});
   $('dpiexp').textContent = svg
     ? t('editor.vectorNoLoss')
@@ -1439,48 +1478,55 @@ let edTok = 0,
   baOn = false,
   edTool = 'size';
 /** Image du design dans l'éditeur : détourage en cours (damier), original (avant/après) ou SVG net. */
+/** Picture the editor shows for a source: the full image, the cut-out result, or the thumbnail. */
+async function editorImage(source, showCut) {
+  if (baOn && source.kind === 'raster') return source.fullCanvas();
+  if (showCut) return source.cutCanvas(false);
+  try {
+    return await source.thumb(900);
+  } catch {
+    return null;
+  }
+}
+
+/** Strokes one circle (black halo + white ring) around the brush position of the cut-out tool. */
+function drawBrushRing(g, canvas, source) {
+  const rect = canvas.getBoundingClientRect(),
+    radius = (+$('bsize').value / 2) * (canvas.width / Math.max(1, rect.width)),
+    scale = canvas.width / source.wk.W,
+    lineWidth = Math.max(1, canvas.width / 300);
+  g.lineWidth = lineWidth;
+  for (const [color, r] of [
+    ['#000', radius + lineWidth],
+    ['#fff', radius]
+  ]) {
+    g.strokeStyle = color;
+    g.beginPath();
+    g.arc(ring.x * scale, ring.y * scale, r, 0, 7);
+    g.stroke();
+  }
+}
+
 async function drawEditor() {
   const s = cur();
   if (!s || (s.kind === 'raster' && !s.wk)) return;
-  const tok = ++edTok,
-    cut = s.kind === 'raster' && s.rmbg && s.mask && !baOn;
-  let c;
-  if (baOn && s.kind === 'raster') c = s.fullCanvas();
-  else if (cut) c = s.cutCanvas(false);
-  else {
-    try {
-      c = await s.thumb(900);
-    } catch {
-      return;
-    }
+  const token = ++edTok,
+    showCut = s.kind === 'raster' && s.rmbg && s.mask && !baOn,
+    image = await editorImage(s, showCut);
+  if (!image || token !== edTok) return;
+  const canvas = $('ed'),
+    k = Math.min(1, 900 / Math.max(image.width, image.height)),
+    w = Math.max(1, Math.round(image.width * k)),
+    h = Math.max(1, Math.round(image.height * k));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
   }
-  if (tok !== edTok) return;
-  const ed = $('ed'),
-    k = Math.min(1, 900 / Math.max(c.width, c.height));
-  const w = Math.max(1, Math.round(c.width * k)),
-    h = Math.max(1, Math.round(c.height * k));
-  if (ed.width !== w || ed.height !== h) {
-    ed.width = w;
-    ed.height = h;
-  }
-  const g = ed.getContext('2d');
+  const g = canvas.getContext('2d');
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, w, h);
-  g.drawImage(c, 0, 0, w, h);
-  if (cut && ring && brushTool() && edTool === 'cutout') {
-    const rect = ed.getBoundingClientRect(),
-      r = (+$('bsize').value / 2) * (ed.width / Math.max(1, rect.width)),
-      kk = w / s.wk.W;
-    g.lineWidth = Math.max(1, ed.width / 300);
-    g.strokeStyle = '#000';
-    g.beginPath();
-    g.arc(ring.x * kk, ring.y * kk, r + g.lineWidth, 0, 7);
-    g.stroke();
-    g.strokeStyle = '#fff';
-    g.beginPath();
-    g.arc(ring.x * kk, ring.y * kk, r, 0, 7);
-    g.stroke();
-  }
+  g.drawImage(image, 0, 0, w, h);
+  if (showCut && ring && brushTool() && edTool === 'cutout') drawBrushRing(g, canvas, s);
 }
 const redraw = () => {
   if (!raf)
@@ -1879,7 +1925,7 @@ $('edrot').addEventListener('change', () => {
 $('maxdpi').addEventListener('click', () => {
   const e = getEntry(selectedId);
   if (!e) return;
-  const m = (maxInches(e.source.srcPx) * e.widthIn) / inchesPourDpi(e);
+  const m = (maxInches(e.source.srcPx) * e.widthIn) / inchesForDpi(e);
   if (m < 0.25) {
     toast(t('editor.imageTooSmall'));
     return;
@@ -1905,8 +1951,8 @@ function uiState() {
     e =>
       validW(e) &&
       e.qty > 0 &&
-      dpiInfo({srcPx: e.source.srcPx, inches: inchesPourDpi(e), vector: e.source.srcPx === Infinity})
-        .level === 'bad'
+      dpiInfo({srcPx: e.source.srcPx, inches: inchesForDpi(e), vector: e.source.srcPx === Infinity}).level ===
+        'bad'
   ).length;
   const valid = entries.filter(validW);
   return {
@@ -2000,86 +2046,146 @@ async function recalculate() {
     tick();
   }
 }
+/** Empties the preview canvas and shows a message in place of the sheet. */
+function showEmptyPreview(H, scale, message) {
+  const pv = $('pv');
+  pv.height = Math.round(H / scale);
+  pv.getContext('2d').clearRect(0, 0, pv.width, pv.height);
+  $('pager').hidden = true;
+  $('count').textContent = message;
+  goLabel();
+}
+
+/** Why there is nothing to preview (invalid sheet, no design, unusable margin), or null when there is. */
+function previewBlocker(sh, st) {
+  if (!sh.ok) return sh.why;
+  if (!entries.length) return t('sheet.addImageToStart');
+  if (!st) return t('sheet.marginRange');
+  return null;
+}
+
+/** Nesting masks for the tight placement mode (null when they cannot be computed: the rectangle layout is used). */
+async function tightMasks(W, H) {
+  say(t('sheet.computingTight'));
+  try {
+    return await computeMasks(nestingCellSize(W, H), $('mirror').checked);
+  } catch {
+    return null;
+  } finally {
+    say('');
+  }
+}
+
+/** Warnings under the preview: invalid sizes, designs too big for the sheet, designs below the DPI floor. */
+function sheetNotes(currentPlan) {
+  const names = list => list.map(e => e.name).join(', '),
+    invalid = entries.filter(e => !validW(e)),
+    tooBig = currentPlan.unplaced.map(u => entries.find(e => e.id === u.id)).filter(Boolean),
+    lowRes = entries.filter(
+      e =>
+        validW(e) &&
+        e.qty > 0 &&
+        dpiInfo({srcPx: e.source.srcPx, inches: e.widthIn, vector: e.source.srcPx === Infinity}).level ===
+          'bad'
+    ),
+    notes = [];
+  if (invalid.length) notes.push(t('sheet.invalidSizes', {names: names(invalid)}));
+  if (tooBig.length) notes.push(t('sheet.tooBig', {names: names(tooBig)}));
+  if (lowRes.length) notes.push(t('sheet.lowResolution', {names: names(lowRes)}));
+  return notes;
+}
+
+/** The "N designs on M pages · sheet" line. */
+function sheetSummary(currentPlan, sh) {
+  const total = currentPlan.pages.reduce((sum, x) => sum + x.items.length, 0);
+  return (
+    t('sheet.designsOnPages', {
+      designs: t('count.designs', {count: total}),
+      pages: t('count.pages', {count: currentPlan.pages.length})
+    }) +
+    ' · ' +
+    sheetText(sh) +
+    (currentPlan.mode === 'contour' ? t('sheet.tightSuffix') : '')
+  );
+}
+
 async function updateInner() {
   const my = ++upTok,
     sh = sheet(),
-    pv = $('pv'),
-    g = pv.getContext('2d');
-  const {W, H} = sh.ok ? sheetPx(sh) : {W: 2550, H: 3300},
-    scale = W / pv.width;
+    {W, H} = sh.ok ? sheetPx(sh) : {W: 2550, H: 3300},
+    scale = W / $('pv').width,
+    st = settings();
   plan = null;
   view = null;
   $('go').disabled = true;
   $('zip').disabled = true;
   $('warn').textContent = '';
-  const blank = () => {
-    pv.height = Math.round(H / scale);
-    g.clearRect(0, 0, pv.width, pv.height);
-    $('pager').hidden = true;
-  };
-  const st = settings();
   $('newproj').hidden = !entries.length;
   refreshFix();
-  if (!sh.ok) {
-    blank();
-    $('count').textContent = sh.why;
-    goLabel();
+  const blocker = previewBlocker(sh, st);
+  if (blocker) {
+    showEmptyPreview(H, scale, blocker);
     return;
   }
-  if (!entries.length) {
-    blank();
-    $('count').textContent = t('sheet.addImageToStart');
-    goLabel();
-    return;
-  }
-  if (!st) {
-    blank();
-    $('count').textContent = t('sheet.marginRange');
-    goLabel();
-    return;
-  }
-  let masks = null;
-  if (prefs.placement === 'contour') {
-    say(t('sheet.computingTight'));
-    try {
-      masks = await computeMasks(nestingCellSize(W, H), $('mirror').checked);
-    } catch {
-      masks = null;
-    }
-    say('');
-    if (my !== upTok) return;
-  }
+  const masks = prefs.placement === 'contour' ? await tightMasks(W, H) : null;
+  if (my !== upTok) return;
   plan = planFor(sh, st, masks);
-  const bad = entries.filter(e => !validW(e));
-  const notes = [];
-  if (bad.length) notes.push(t('sheet.invalidSizes', {names: bad.map(e => e.name).join(', ')}));
-  const big = plan.unplaced.map(u => entries.find(e => e.id === u.id)).filter(Boolean);
-  if (big.length) notes.push(t('sheet.tooBig', {names: big.map(e => e.name).join(', ')}));
-  const low = entries.filter(
-    e =>
-      validW(e) &&
-      e.qty > 0 &&
-      dpiInfo({srcPx: e.source.srcPx, inches: e.widthIn, vector: e.source.srcPx === Infinity}).level === 'bad'
-  );
-  if (low.length) notes.push(t('sheet.lowResolution', {names: low.map(e => e.name).join(', ')}));
+  const notes = sheetNotes(plan);
   $('warn').textContent = notes.join(' ');
-  const total = plan.pages.reduce((sum, x) => sum + x.items.length, 0);
   if (!plan.pages.length) {
-    blank();
-    $('count').textContent = notes.length ? t('sheet.nothingToPlace') : t('sheet.quantityZero');
-    goLabel();
+    showEmptyPreview(H, scale, notes.length ? t('sheet.nothingToPlace') : t('sheet.quantityZero'));
     return;
   }
   page = Math.min(page, plan.pages.length - 1);
-  $('count').textContent =
-    t('sheet.designsOnPages', {
-      designs: t('count.designs', {count: total}),
-      pages: t('count.pages', {count: plan.pages.length})
-    }) +
-    ' · ' +
-    sheetText(sh) +
-    (plan.mode === 'contour' ? t('sheet.tightSuffix') : '');
+  $('count').textContent = sheetSummary(plan, sh);
   await drawPage(my, scale);
+}
+
+/** Preview sprites (upright and rotated) of every design used on the page, by entry id. */
+async function pageSprites(pg, mirror, scale) {
+  const sprites = new Map();
+  for (const id of new Set(pg.items.map(i => i.id))) {
+    const e = getEntry(id),
+      {w, h} = entryPx(e);
+    sprites.set(id, await previewSprites(e.source, w, h, mirror, scale, outlineSettings()));
+  }
+  return sprites;
+}
+
+/** Preview-only label ("format · width") on each tile, never part of the exports. */
+function drawTileLabels(g, items, scale) {
+  g.save();
+  g.font = '600 10px system-ui,sans-serif';
+  g.textBaseline = 'middle';
+  for (const p of items) {
+    const e = getEntry(p.id);
+    if (!e || p.w / scale < 58) continue;
+    const label = formatOf(e.source) + ' · ' + inch(e.widthIn),
+      width = g.measureText(label).width + 10,
+      x = p.x / scale + 3,
+      y = p.y / scale + 3;
+    g.fillStyle = 'rgba(20,22,26,.78)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, width, 15, 7);
+    else g.rect(x, y, width, 15);
+    g.fill();
+    g.fillStyle = '#fff';
+    g.fillText(label, x + 5, y + 8);
+  }
+  g.restore();
+}
+
+/** Page counter and previous / next buttons. */
+function updatePager(pg) {
+  const n = plan.pages.length;
+  $('pager').hidden = false;
+  $('pageinfo').textContent = t('sheet.pageOf', {
+    page: page + 1,
+    pages: n,
+    fill: fmt(Math.round(pg.fill * 10) / 10)
+  });
+  $('prev').disabled = page === 0;
+  $('next').disabled = page >= n - 1;
 }
 
 async function drawPage(my, scale) {
@@ -2088,16 +2194,11 @@ async function drawPage(my, scale) {
     pv = $('pv'),
     g = pv.getContext('2d'),
     st = settings(),
-    mirror = $('mirror').checked;
-  const pg = plan.pages[page];
-  const need = [...new Set(pg.items.map(i => i.id))],
-    pre = new Map();
+    mirror = $('mirror').checked,
+    pg = plan.pages[page];
+  let sprites;
   try {
-    for (const id of need) {
-      const e = getEntry(id),
-        {w, h} = entryPx(e);
-      pre.set(id, await previewSprites(e.source, w, h, mirror, scale, outlineSettings()));
-    }
+    sprites = await pageSprites(pg, mirror, scale);
   } catch {
     if (my === upTok) $('count').textContent = t('sheet.cannotDraw');
     return;
@@ -2115,36 +2216,11 @@ async function drawPage(my, scale) {
     (H - 2 * st.margin) / scale
   );
   g.restore();
-  for (const p of pg.items)
-    g.drawImage(pre.get(p.id)[p.rot ? 'rot' : 'up'], p.x / scale, p.y / scale, p.w / scale, p.h / scale);
-  // étiquette « format · largeur » sur chaque tuile (aperçu seulement, jamais dans les exports)
-  g.save();
-  g.font = '600 10px system-ui,sans-serif';
-  g.textBaseline = 'middle';
   for (const p of pg.items) {
-    const e = getEntry(p.id);
-    if (!e || p.w / scale < 58) continue;
-    const label = formatOf(e.source) + ' · ' + inch(e.widthIn),
-      tw = g.measureText(label).width + 10,
-      x = p.x / scale + 3,
-      y = p.y / scale + 3;
-    g.fillStyle = 'rgba(20,22,26,.78)';
-    g.beginPath();
-    g.roundRect ? g.roundRect(x, y, tw, 15, 7) : g.rect(x, y, tw, 15);
-    g.fill();
-    g.fillStyle = '#fff';
-    g.fillText(label, x + 5, y + 8);
+    g.drawImage(sprites.get(p.id)[p.rot ? 'rot' : 'up'], p.x / scale, p.y / scale, p.w / scale, p.h / scale);
   }
-  g.restore();
-  const n = plan.pages.length;
-  $('pager').hidden = false;
-  $('pageinfo').textContent = t('sheet.pageOf', {
-    page: page + 1,
-    pages: n,
-    fill: fmt(Math.round(pg.fill * 10) / 10)
-  });
-  $('prev').disabled = page === 0;
-  $('next').disabled = page >= n - 1;
+  drawTileLabels(g, pg.items, scale);
+  updatePager(pg);
   view = {sh, plan, mirror, outline: outlineSettings()};
   goLabel();
   tick();
@@ -2312,78 +2388,99 @@ const vectorReport = () => {
   );
 };
 /** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
-async function sheetFile(v, sprites, planes, {n, kind, baseName, yieldNow}) {
-  const {W, H} = sheetPx(v.sh),
-    pg = v.plan.pages[n];
-  const placed = pg.items.map(it => {
-    const sp = sprites.get(it.id);
-    return {x: it.x, y: it.y, ...(it.rot ? sp.rot : sp.up), name: it.id, copy: it.copy};
+/** Sprite of a placed item, rotated when the nesting rotated it. */
+const spriteOf = (sprites, item) => (item.rot ? sprites.get(item.id).rot : sprites.get(item.id).up);
+
+/** PSD page: one layer per placed copy, named after its design. */
+async function psdSheetFile(v, sprites, planes, {pg, W, H, yieldNow}) {
+  const items = pg.items.map(it => {
+    const sprite = spriteOf(sprites, it);
+    if (!planes.has(sprite)) planes.set(sprite, planesOf(sprite));
+    return {x: it.x, y: it.y, sprite: planes.get(sprite), name: getEntry(it.id).name + ' ' + (it.copy + 1)};
   });
-  const name = sheetFileName(baseName, v.sh.id, n + 1, kind, v.mirror);
-  if (kind === 'psd') {
-    const items = pg.items.map(it => {
-      const sp = sprites.get(it.id),
-        s = it.rot ? sp.rot : sp.up;
-      if (!planes.has(s)) planes.set(s, planesOf(s));
-      return {x: it.x, y: it.y, sprite: planes.get(s), name: getEntry(it.id).name + ' ' + (it.copy + 1)};
-    });
-    return {name, blob: await buildPSDAsync(W, H, items, yieldNow)};
+  return buildPSDAsync(W, H, items, yieldNow);
+}
+
+/**
+ * Vector overlay of the PDF: the items whose design is vector are drawn as PDF operators over the image, the others
+ * stay in the image. Returns the overlay (or null) and the items that remain to rasterise.
+ */
+function vectorOverlay(v, pg, H) {
+  const vectorOps = new Map(),
+    vectorItems = [];
+  for (const it of pg.items) {
+    const e = getEntry(it.id);
+    if (!vectorOps.has(it.id)) vectorOps.set(it.id, e ? vectorOf(e, v.outline) : null);
+    if (vectorOps.get(it.id)) vectorItems.push(it);
   }
-  const row = new Uint8ClampedArray(W * 4);
-  let rows = y => {
+  if (!vectorItems.length) return {vectors: null, rasterItems: pg.items};
+  const ops = [],
+    alphas = new Map();
+  for (const it of vectorItems) {
+    const converted = vectorOps.get(it.id),
+      matrix = pdfMatrix({
+        vb: getEntry(it.id).source.vec.vb,
+        w: it.rot ? it.h : it.w,
+        h: it.rot ? it.w : it.h,
+        x: it.x,
+        y: it.y,
+        rot: it.rot,
+        mirror: v.mirror,
+        pageH: H,
+        dpi: DPI
+      });
+    ops.push('q ' + matrix.join(' ') + ' cm\n' + converted.ops + '\nQ');
+    for (const pair of converted.alphas) alphas.set(pair.join('_'), pair);
+  }
+  vectorCount += vectorItems.length;
+  const kept = new Set(vectorItems);
+  return {
+    vectors: {ops: ops.join('\n'), alphas: [...alphas.values()]},
+    rasterItems: pg.items.filter(it => !kept.has(it))
+  };
+}
+
+/** Cut lines: the contour of every placed copy, moved to its place on the page. */
+async function cutPathsOf(pg, sprites, yieldNow) {
+  const cuts = [];
+  for (const it of pg.items) {
+    const sprite = spriteOf(sprites, it);
+    if (!polysCache.has(sprite)) polysCache.set(sprite, extractPolygons(sprite.rgba, sprite.w, sprite.h));
+    for (const poly of polysCache.get(sprite)) cuts.push(poly.map(([x, y]) => [it.x + x, it.y + y]));
+    await yieldNow();
+  }
+  return cuts;
+}
+
+/** Row source for the streamed encoders: composes the placed items row by row into one reused buffer. */
+function rowSource(v, items, sprites, W) {
+  const placed = items.map(it => ({x: it.x, y: it.y, ...spriteOf(sprites, it), name: it.id, copy: it.copy})),
+    row = new Uint8ClampedArray(W * 4);
+  return y => {
     composeRow(placed, y, W, row, v.plan.mode === 'contour');
     return row;
   };
-  if (kind === 'png') return {name, blob: await encodePngRows(W, H, rows, DPI, yieldNow)};
-  // SVG : dessinés en vectoriel par-dessus l'image ; les autres designs restent dans l'image
-  const vecItems = [],
-    vec = new Map();
-  for (const it of pg.items) {
-    const e = getEntry(it.id);
-    if (!vec.has(it.id)) vec.set(it.id, e ? vectorOf(e, v.outline) : null);
-    if (vec.get(it.id)) vecItems.push(it);
+}
+
+async function sheetFile(v, sprites, planes, {n, kind, baseName, yieldNow}) {
+  const {W, H} = sheetPx(v.sh),
+    pg = v.plan.pages[n],
+    name = sheetFileName(baseName, v.sh.id, n + 1, kind, v.mirror);
+  if (kind === 'psd') return {name, blob: await psdSheetFile(v, sprites, planes, {pg, W, H, yieldNow})};
+  if (kind === 'png') {
+    return {name, blob: await encodePngRows(W, H, rowSource(v, pg.items, sprites, W), DPI, yieldNow)};
   }
-  let vectors = null;
-  if (vecItems.length) {
-    const ops = [],
-      seen = new Map();
-    for (const it of vecItems) {
-      const r = vec.get(it.id),
-        e = getEntry(it.id),
-        m = pdfMatrix({
-          vb: e.source.vec.vb,
-          w: it.rot ? it.h : it.w,
-          h: it.rot ? it.w : it.h,
-          x: it.x,
-          y: it.y,
-          rot: it.rot,
-          mirror: v.mirror,
-          pageH: H,
-          dpi: DPI
-        });
-      ops.push('q ' + m.join(' ') + ' cm\n' + r.ops + '\nQ');
-      for (const a of r.alphas) seen.set(a.join('_'), a);
-    }
-    vectors = {ops: ops.join('\n'), alphas: [...seen.values()]};
-    vectorCount += vecItems.length;
-    const kept = new Set(vecItems);
-    const row2 = new Uint8ClampedArray(W * 4),
-      remaining = placed.filter((p, i) => !kept.has(pg.items[i]));
-    rows = y => {
-      composeRow(remaining, y, W, row2, v.plan.mode === 'contour');
-      return row2;
-    };
-  }
-  const cuts = [];
-  if (prefs.cutLines)
-    for (const it of pg.items) {
-      // lignes de découpe : contour de chaque copie, décalé à sa place sur la page
-      const s = it.rot ? sprites.get(it.id).rot : sprites.get(it.id).up;
-      if (!polysCache.has(s)) polysCache.set(s, extractPolygons(s.rgba, s.w, s.h));
-      for (const poly of polysCache.get(s)) cuts.push(poly.map(([x, y]) => [it.x + x, it.y + y]));
-      await yieldNow();
-    }
-  return {name, blob: await buildPdfRows(W, H, rows, {dpi: DPI, yieldNow, cutPaths: cuts, vectors})};
+  const {vectors, rasterItems} = vectorOverlay(v, pg, H),
+    cutPaths = prefs.cutLines ? await cutPathsOf(pg, sprites, yieldNow) : [];
+  return {
+    name,
+    blob: await buildPdfRows(W, H, rowSource(v, rasterItems, sprites, W), {
+      dpi: DPI,
+      yieldNow,
+      cutPaths,
+      vectors
+    })
+  };
 }
 const exportName = v => {
   const p = $('pack').value.trim();
@@ -2392,53 +2489,60 @@ const exportName = v => {
   return f ? f.name : 'pack';
 };
 
+/** Saves each wanted sheet as its own file, page by page. Resolves to null when cancelled. */
+function saveSheetsSeparately(v, pk, kinds, done) {
+  const pageCount = v.plan.pages.length,
+    total = pageCount * kinds.length;
+  return withProgress(
+    t('export.preparingImages'),
+    async ({signal, update}) => {
+      const yieldNow = yieldWithCancel(signal);
+      say(t('export.preparingImages'));
+      await pause(40);
+      const sprites = await renderSprites(v, yieldNow),
+        planes = new Map();
+      let i = 0;
+      for (let n = 0; n < pageCount; n++) {
+        for (const kind of kinds) {
+          const label = t(pageCount > 1 ? 'export.creatingPage' : 'export.creating', {
+            kind: kind.toUpperCase(),
+            page: n + 1,
+            pages: pageCount
+          });
+          update(label, i, total);
+          say(label + '…');
+          await pause(40);
+          const file = await sheetFile(v, sprites, planes, {n, kind, baseName: pk, yieldNow});
+          await saveFile(file.blob, file.name);
+          done.push(file.name + ' (' + mo(file.blob) + ')');
+          i++;
+          update(undefined, i, total);
+          await pause(250);
+        }
+      }
+      return true;
+    },
+    {total}
+  );
+}
+
 $('go').addEventListener('click', async () => {
   if (!view || !wanted().length) return;
   svgFallbacks.clear();
   vectorCount = 0;
   const v = view,
-    pk = exportName(v),
-    done = [],
-    kinds = wanted(),
-    total = v.plan.pages.length * kinds.length;
+    done = [];
   $('go').disabled = true;
   $('zip').disabled = true;
   try {
-    const r = await withProgress(
-      t('export.preparingImages'),
-      async ({signal, update}) => {
-        const yieldNow = yieldWithCancel(signal);
-        say(t('export.preparingImages'));
-        await pause(40);
-        const sprites = await renderSprites(v, yieldNow),
-          planes = new Map();
-        let i = 0;
-        for (let n = 0; n < v.plan.pages.length; n++)
-          for (const kind of kinds) {
-            const label = t(v.plan.pages.length > 1 ? 'export.creatingPage' : 'export.creating', {
-              kind: kind.toUpperCase(),
-              page: n + 1,
-              pages: v.plan.pages.length
-            });
-            update(label, i, total);
-            say(label + '…');
-            await pause(40);
-            const f = await sheetFile(v, sprites, planes, {n, kind, baseName: pk, yieldNow});
-            await saveFile(f.blob, f.name);
-            done.push(f.name + ' (' + mo(f.blob) + ')');
-            i++;
-            update(undefined, i, total);
-            await pause(250);
-          }
-        return true;
-      },
-      {total}
-    );
+    const result = await saveSheetsSeparately(v, exportName(v), wanted(), done);
     const cancelledText = done.length
       ? t('export.savedBeforeCancel', {count: done.length})
       : t('export.cancelledNoFile');
     say(
-      r === null ? cancelledText : t('export.ready', {files: done.join(', '), vectorReport: vectorReport()})
+      result === null
+        ? cancelledText
+        : t('export.ready', {files: done.join(', '), vectorReport: vectorReport()})
     );
   } catch (e) {
     say((done.length ? t('export.filesSaved', {count: done.length}) + ' ' : '') + why(e));
@@ -2454,6 +2558,142 @@ const zipOptions = () => ({
   pdf: $('outpdf').checked,
   mock: $('zmock').checked
 });
+
+/*
+ * ZIP pack: each add* function appends the files of one kind to ctx.files.
+ * ctx = {v (the preview view), pk (pack name), valid (designs with a valid size), files, nextStep(text), yieldNow}
+ */
+
+/** One PNG per design, at its printed size. */
+async function addDesignPngs(ctx) {
+  const {v, pk, valid, files, nextStep, yieldNow} = ctx;
+  for (const [k, e] of valid.entries()) {
+    const {w, h} = entryPx(e);
+    nextStep(t('export.designOf', {index: k + 1, total: valid.length}));
+    await pause(20);
+    const rgba = await entryRgba(e.source, w, h, v.mirror);
+    await yieldNow();
+    files.push({
+      name: pngFileName(pk, entries.indexOf(e) + 1, e.widthIn, DPI, v.mirror),
+      data: await encodePngRows(w, h, y => rgba.subarray(y * w * 4, (y + 1) * w * 4), DPI, yieldNow)
+    });
+  }
+}
+
+/** The SVG of every vector (or traced) design. */
+function addDesignSvgs({pk, valid, files}) {
+  for (const e of valid) {
+    const src = e.source,
+      text = src.kind === 'svg' ? src.svgRaw.text : src.traced && src.traced.text;
+    if (text) {
+      files.push({
+        name: svgFileName(pk, entries.indexOf(e) + 1, e.widthIn),
+        data: new TextEncoder().encode(text)
+      });
+    }
+  }
+}
+
+/** Every sheet page in each requested format. */
+async function addSheetFiles(ctx, kinds) {
+  const {v, pk, files, nextStep, yieldNow} = ctx,
+    sprites = await renderSprites(v, yieldNow),
+    planes = new Map(),
+    pageCount = v.plan.pages.length;
+  for (let n = 0; n < pageCount; n++) {
+    for (const kind of kinds) {
+      nextStep(t('export.sheetKind', {page: n + 1, pages: pageCount, kind: kind.toUpperCase()}));
+      await pause(20);
+      const file = await sheetFile(v, sprites, planes, {n, kind, baseName: pk, yieldNow});
+      files.push({name: file.name, data: file.blob});
+    }
+  }
+}
+
+/** Downscaled canvas of every design (700 px at most), the input of the mockup drawings. */
+async function previewCanvases(valid, yieldNow) {
+  const canvases = [];
+  for (const e of valid) {
+    const {w, h} = entryPx(e),
+      k = Math.min(1, 700 / Math.max(w, h)),
+      width = Math.max(1, Math.round(w * k)),
+      height = Math.max(1, Math.round(h * k)),
+      rgba = await entryRgba(e.source, width, height, false),
+      canvas = document.createElement('canvas'),
+      pixels = new Uint8ClampedArray(
+        rgba.buffer.slice(rgba.byteOffset, rgba.byteOffset + width * height * 4)
+      );
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+    canvases.push(canvas);
+    await yieldNow();
+  }
+  return canvases;
+}
+
+/** Listing images (cover, t-shirt, mug) and the listing text. */
+async function addMockupsAndListing(ctx, options) {
+  const {v, pk, valid, files, nextStep, yieldNow} = ctx;
+  nextStep(t('export.mockupsListing'));
+  await pause(20);
+  const usage = prefs.mode === 'dtf' ? 'DTF gang sheet' : 'Sublimation',
+    images = await createMockupImages(
+      await previewCanvases(valid, yieldNow),
+      {pack: pk, n: valid.length, usage},
+      yieldNow
+    );
+  for (const image of images) {
+    files.push({
+      name: mockupFileName(pk, image.mockupKind),
+      data: new Uint8Array(await image.blob.arrayBuffer())
+    });
+  }
+  const text = listing({
+    pack: pk,
+    mode: prefs.mode,
+    mirror: v.mirror,
+    sheet: (presetById(v.sh.id) || {}).label || v.sh.id,
+    pages: v.plan.pages.length,
+    designs: valid.map(e => ({
+      name: e.name,
+      widthIn: e.widthIn,
+      vector: e.source.kind === 'svg' || !!e.source.traced
+    })),
+    options
+  }).text;
+  files.push({name: listingFileName(pk), data: new TextEncoder().encode(text)});
+}
+
+/** Builds the whole pack ZIP behind a progress card. Resolves to the ZIP blob, or null when cancelled. */
+function buildPackZip(v, pk, valid, options, files) {
+  const kinds = ['png', 'psd', 'pdf'].filter(k => options[k]),
+    total =
+      (options.indiv ? valid.length : 0) + v.plan.pages.length * kinds.length + (options.mock ? 1 : 0) + 1;
+  return withProgress(
+    t('export.preparingImages'),
+    async ({signal, update}) => {
+      let i = 0;
+      const nextStep = text => {
+          update(text, i, total);
+          say(text + '…');
+          i++;
+        },
+        ctx = {v, pk, valid, files, nextStep, yieldNow: yieldWithCancel(signal)};
+      say(t('export.preparingImages'));
+      await pause(40);
+      if (options.indiv) await addDesignPngs(ctx);
+      if (options.svg) addDesignSvgs(ctx);
+      if (kinds.length) await addSheetFiles(ctx, kinds);
+      if (options.mock) await addMockupsAndListing(ctx, options);
+      nextStep(t('export.assemblingZip'));
+      await pause(20);
+      return buildZip(files);
+    },
+    {total}
+  );
+}
+
 $('zip').addEventListener('click', async () => {
   if (!view) return;
   svgFallbacks.clear();
@@ -2461,127 +2701,24 @@ $('zip').addEventListener('click', async () => {
   const v = view,
     pk = exportName(v),
     files = [],
-    o = zipOptions(),
-    valid = entries.filter(validW);
-  if (
-    !zipContents({
+    options = zipOptions(),
+    valid = entries.filter(validW),
+    anyFile = zipContents({
       pack: pk,
       sheet: v.sh.id,
       pages: v.plan.pages.length,
       mirror: v.mirror,
       designs: valid.map(e => ({name: e.name, widthIn: e.widthIn, vector: true})),
-      options: o
-    }).length
-  ) {
+      options
+    }).length;
+  if (!anyFile) {
     say(t('export.tickOneType'));
     return;
   }
   $('go').disabled = true;
   $('zip').disabled = true;
-  const kinds = ['png', 'psd', 'pdf'].filter(k => o[k]);
-  const total = (o.indiv ? valid.length : 0) + v.plan.pages.length * kinds.length + (o.mock ? 1 : 0) + 1;
   try {
-    const zip = await withProgress(
-      t('export.preparingImages'),
-      async ({signal, update}) => {
-        const yieldNow = yieldWithCancel(signal);
-        let i = 0;
-        const nextStep = text => {
-          update(text, i, total);
-          say(text + '…');
-          i++;
-        };
-        say(t('export.preparingImages'));
-        await pause(40);
-        if (o.indiv)
-          for (let k = 0; k < valid.length; k++) {
-            const e = valid[k],
-              {w, h} = entryPx(e);
-            nextStep(t('export.designOf', {index: k + 1, total: valid.length}));
-            await pause(20);
-            const rgba = await entryRgba(e.source, w, h, v.mirror);
-            await yieldNow();
-            files.push({
-              name: pngFileName(pk, entries.indexOf(e) + 1, e.widthIn, DPI, v.mirror),
-              data: await encodePngRows(w, h, y => rgba.subarray(y * w * 4, (y + 1) * w * 4), DPI, yieldNow)
-            });
-          }
-        if (o.svg)
-          for (const e of valid) {
-            const src = e.source,
-              text = src.kind === 'svg' ? src.svgRaw.text : src.traced && src.traced.text;
-            if (text)
-              files.push({
-                name: svgFileName(pk, entries.indexOf(e) + 1, e.widthIn),
-                data: new TextEncoder().encode(text)
-              });
-          }
-        if (kinds.length) {
-          const sprites = await renderSprites(v, yieldNow),
-            planes = new Map();
-          for (let n = 0; n < v.plan.pages.length; n++)
-            for (const kind of kinds) {
-              nextStep(
-                t('export.sheetKind', {page: n + 1, pages: v.plan.pages.length, kind: kind.toUpperCase()})
-              );
-              await pause(20);
-              const f = await sheetFile(v, sprites, planes, {n, kind, baseName: pk, yieldNow});
-              files.push({name: f.name, data: f.blob});
-            }
-        }
-        if (o.mock) {
-          nextStep(t('export.mockupsListing'));
-          await pause(20);
-          const mini = [];
-          for (const e of valid) {
-            const {w, h} = entryPx(e),
-              k = Math.min(1, 700 / Math.max(w, h)),
-              tw = Math.max(1, Math.round(w * k)),
-              th = Math.max(1, Math.round(h * k));
-            const rgba = await entryRgba(e.source, tw, th, false),
-              c = document.createElement('canvas');
-            c.width = tw;
-            c.height = th;
-            c.getContext('2d').putImageData(
-              new ImageData(
-                new Uint8ClampedArray(rgba.buffer.slice(rgba.byteOffset, rgba.byteOffset + tw * th * 4)),
-                tw,
-                th
-              ),
-              0,
-              0
-            );
-            mini.push(c);
-            await yieldNow();
-          }
-          const usage = prefs.mode === 'dtf' ? 'DTF gang sheet' : 'Sublimation';
-          const imgs = await createMockupImages(mini, {pack: pk, n: valid.length, usage}, yieldNow);
-          for (const im of imgs)
-            files.push({
-              name: mockupFileName(pk, im.mockupKind),
-              data: new Uint8Array(await im.blob.arrayBuffer())
-            });
-          const l = listing({
-            pack: pk,
-            mode: prefs.mode,
-            mirror: v.mirror,
-            sheet: (presetById(v.sh.id) || {}).label || v.sh.id,
-            pages: v.plan.pages.length,
-            designs: valid.map(e => ({
-              name: e.name,
-              widthIn: e.widthIn,
-              vector: e.source.kind === 'svg' || !!e.source.traced
-            })),
-            options: o
-          });
-          files.push({name: listingFileName(pk), data: new TextEncoder().encode(l.text)});
-        }
-        nextStep(t('export.assemblingZip'));
-        await pause(20);
-        return buildZip(files);
-      },
-      {total}
-    );
+    const zip = await buildPackZip(v, pk, valid, options, files);
     if (zip === null) say(t('export.cancelledNoFile'));
     else {
       await saveFile(zip, slug(pk, 'pack') + '_pack.zip');
@@ -2595,7 +2732,7 @@ $('zip').addEventListener('click', async () => {
   goLabel();
 });
 
-/* ---------- Réglages de la feuille ---------- */
+/* ---------- Sheet settings ---------- */
 $('file').addEventListener('change', e => {
   addFiles(e.target.files);
   e.target.value = '';
@@ -2641,7 +2778,7 @@ initBulk({
   problemsOf: entryProblems,
   removeEntries,
   cutout: async (s, signal) => {
-    await detourerAuto(s, signal);
+    await autoCutout(s, signal);
     for (const x of entries)
       if (x.source === s) {
         refreshItem(x);

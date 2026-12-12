@@ -43,4 +43,4 @@ export function changeHeight(e, h, linked) {
   return true;
 }
 /** Largeur « équivalente » pour le calcul du DPI : la direction la plus étirée limite la netteté. */
-export const inchesPourDpi = e => Math.max(e.widthIn, heightIn(e) * e.source.ratio);
+export const inchesForDpi = e => Math.max(e.widthIn, heightIn(e) * e.source.ratio);

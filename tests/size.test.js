@@ -4,7 +4,7 @@ import {
   heightIn,
   changeWidth,
   changeHeight,
-  inchesPourDpi,
+  inchesForDpi,
   restoreOriginalProportions,
   isStretched,
   HEIGHT_SCALE_MIN,
@@ -90,7 +90,7 @@ test("« proportions d'origine » remet l'étirement à 1 en gardant la largeur"
 });
 test('DPI : la plus mauvaise des deux directions compte (largeur équivalente)', () => {
   // image 2:1 ; 4 po large mais 1 po haut = la hauteur est étirée ×(2 po de hauteur d'origine / 1 po)… équivalent 4 po de large en hauteur
-  assert.equal(inchesPourDpi(e(4, 1)), 4);
-  assert.equal(inchesPourDpi(e(4, 0.5)), 4); // hauteur 1 po ↔ largeur équivalente 2 po : la largeur (4) est la plus étirée
-  assert.equal(inchesPourDpi(e(2, 2)), 4); // hauteur 2 po ↔ équivalent 4 po de large : la hauteur est la plus étirée
+  assert.equal(inchesForDpi(e(4, 1)), 4);
+  assert.equal(inchesForDpi(e(4, 0.5)), 4); // hauteur 1 po ↔ largeur équivalente 2 po : la largeur (4) est la plus étirée
+  assert.equal(inchesForDpi(e(2, 2)), 4); // hauteur 2 po ↔ équivalent 4 po de large : la hauteur est la plus étirée
 });
