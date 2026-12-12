@@ -10,6 +10,7 @@ export const MODES = {
 export const DEFAULTS = {
   theme: 'graphite-menthe',
   scheme: 'auto',
+  language: 'auto',
   mode: 'sublimation',
   sheet: '8.5x11',
   margin: '6,35',
@@ -44,6 +45,7 @@ export function loadPrefs(storage) {
   const p = {...DEFAULTS};
   if (THEMES.some(t => t.id === raw.theme)) p.theme = raw.theme;
   if (['auto', 'light', 'dark'].includes(raw.scheme)) p.scheme = raw.scheme;
+  if (['auto', 'fr', 'en'].includes(raw.language)) p.language = raw.language;
   if (raw.mode in MODES) p.mode = raw.mode;
   if (raw.sheet === 'custom' || PRESETS.some(x => x.id === raw.sheet)) p.sheet = raw.sheet;
   if (mm(raw.margin)) p.margin = String(raw.margin);

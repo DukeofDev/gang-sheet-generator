@@ -79,3 +79,11 @@ test('modes : sublimation = miroir + 13×19, DTF = sans miroir + 22×24', () => 
   assert.deepEqual(Object.keys(MODES), ['sublimation', 'dtf']);
   assert.deepEqual(modeSettings('inconnu'), modeSettings('sublimation'));
 });
+
+test('prefs: the language choice is kept when valid and falls back to auto otherwise', () => {
+  const store = value => ({getItem: () => JSON.stringify(value)});
+  assert.equal(loadPrefs(store({language: 'en'})).language, 'en');
+  assert.equal(loadPrefs(store({language: 'fr'})).language, 'fr');
+  assert.equal(loadPrefs(store({language: 'de'})).language, 'auto');
+  assert.equal(loadPrefs(store({})).language, 'auto');
+});

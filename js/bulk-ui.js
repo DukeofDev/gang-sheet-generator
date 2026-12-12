@@ -30,7 +30,7 @@ export function initLot(api) {
     for (const li of document.querySelectorAll('#list .item'))
       li.classList.toggle('picked', ids.has(+li.dataset.id));
     const n = ids.size;
-    $('lotcount').textContent = n + (n > 1 ? ' choisis' : ' choisi');
+    $('lotcount').textContent = plural(n, 'choisi', 'choisis');
     for (const b of ['lotw', 'lotq', 'lotrot', 'lotdet', 'lotdel']) $(b).disabled = !n;
     $('lotvar').disabled = !all.length;
     $('lotundo').disabled = !undoStack.size;
@@ -85,7 +85,7 @@ export function initLot(api) {
     render();
     api.toast(
       s.size
-        ? s.size + (s.size > 1 ? ' designs à corriger sélectionnés' : ' design à corriger sélectionné')
+        ? plural(s.size, 'design à corriger sélectionné', 'designs à corriger sélectionnés')
         : 'Aucun problème à corriger'
     );
   });
@@ -175,7 +175,7 @@ export function initLot(api) {
     closePanel();
     const undoRemoval = api.removeEntries(l);
     ids.clear();
-    completed(l.length + (l.length > 1 ? ' designs retirés' : ' design retiré'), undoRemoval);
+    completed(plural(l.length, 'design retiré', 'designs retirés'), undoRemoval);
   });
   $('lotdet').addEventListener('click', async () => {
     const src = sourcesNeedingCutout(api.entries(), ids);
@@ -206,7 +206,7 @@ export function initLot(api) {
         $('lotdet').disabled = false;
         return;
       } // annulé : les images déjà faites restent détourées
-      completed(src.length + (src.length > 1 ? ' images détourées' : ' image détourée'), async () => {
+      completed(plural(src.length, 'image détourée', 'images détourées'), async () => {
         for (const s of src) await api.restoreBackground(s);
         api.refreshAll();
         api.later();
@@ -253,8 +253,7 @@ export function initLot(api) {
       bottom = plan.filter(p => p.lowDpi).length;
     $('varpanel').hidden = true;
     completed(
-      plan.length +
-        (plan.length > 1 ? ' variantes créées' : ' variante créée') +
+      plural(plan.length, 'variante créée', 'variantes créées') +
         (bottom ? ' · ' + bottom + ' sous 200 DPI' : ''),
       undoRemoval
     );

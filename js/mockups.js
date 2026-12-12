@@ -92,7 +92,7 @@ export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
   g.fill();
   drawCenteredText(
     g,
-    n + (n > 1 ? ' designs' : ' design') + ' · PNG transparent 300 DPI',
+    plural(n, 'design', 'designs') + ' · PNG transparent 300 DPI',
     1760,
     78,
     700,

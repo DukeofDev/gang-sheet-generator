@@ -2751,6 +2751,7 @@ initRecipes({
 });
 initUi({
   state: uiState,
+  saveNow: () => (saver ? saver.flush() : null),
   setPage: n => {
     page = n;
     const my = ++upTok;

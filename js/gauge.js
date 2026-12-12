@@ -2,7 +2,7 @@
 export function gauge({pages, fills}) {
   if (!(pages > 0) || !fills || !fills.length) return {visible: false, pct: 0, text: '', level: 'ok'};
   const pct = Math.round(Math.min(100, Math.max(0, fills[fills.length - 1]))),
-    p = pages + (pages > 1 ? ' pages' : ' page');
+    p = plural(pages, 'page', 'pages');
   return {
     visible: true,
     pct,

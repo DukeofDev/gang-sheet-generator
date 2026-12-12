@@ -5,6 +5,7 @@ import {THEMES, tokens} from './themes.js';
 import {loadPrefs, savePrefs, MODES, modeSettings} from './prefs.js';
 import {checklist, zipContents} from './preparation.js';
 import {parseNum, fmt} from './units.js';
+import {t, setLocale, detectLocale, applyTranslations} from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const storage = (() => {
@@ -15,6 +16,8 @@ const storage = (() => {
   }
 })();
 export const prefs = loadPrefs(storage);
+setLocale(detectLocale(prefs.language, navigator.language));
+applyTranslations();
 const persistPrefs = () => savePrefs(storage, prefs);
 const fire = (el, type) => el.dispatchEvent(new Event(type, {bubbles: true}));
 let api = null;
@@ -83,6 +86,17 @@ function initThemes() {
       persistPrefs();
       applyTheme();
     });
+  for (const b of document.querySelectorAll('#langseg .segb')) {
+    b.setAttribute('aria-checked', String(b.dataset.lang === prefs.language));
+    b.addEventListener('click', async () => {
+      if (b.dataset.lang === prefs.language) return;
+      prefs.language = b.dataset.lang;
+      persistPrefs();
+      // Texts built at render time are only rewritten on reload; make sure the project is saved first.
+      if (api && api.saveNow) await api.saveNow();
+      location.reload();
+    });
+  }
   const box = $('themes'),
     btn = $('themebtn');
   const close = () => {
@@ -441,11 +455,9 @@ function initZoom() {
 /* ---------- Résumé du pack, aperçu miniature, pages, contrôle avant export ---------- */
 function renderPack(s) {
   $('sumBig').textContent = s.designs
-    ? s.designs +
-      (s.designs > 1 ? ' designs' : ' design') +
+    ? plural(s.designs, 'design', 'designs') +
       ' · ' +
-      s.copies +
-      (s.copies > 1 ? ' exemplaires' : ' exemplaire')
+      plural(s.copies, 'exemplaire', 'exemplaires')
     : 'Importe tes designs';
   const chips = $('sumChips');
   chips.textContent = '';
@@ -456,7 +468,7 @@ function renderPack(s) {
     chips.append(c);
   };
   if (s.designs) {
-    add(s.pages + (s.pages > 1 ? ' pages' : ' page'));
+    add(plural(s.pages, 'page', 'pages'));
     add(s.sheetLabel);
     if (s.mirror) add('Miroir');
   }
@@ -571,7 +583,7 @@ function renderExport(s) {
     zl.append(li);
   }
   $('zipsum').textContent = files.length
-    ? files.length + (files.length > 1 ? ' fichiers dans le ZIP' : ' fichier dans le ZIP')
+    ? plural(files.length, 'fichier dans le ZIP', 'fichiers dans le ZIP')
     : 'Coche au moins un type de fichier.';
   $('zip').dataset.empty = files.length ? '' : '1';
 }
@@ -599,8 +611,7 @@ function renderCost(s) {
   $('coutres').textContent =
     formatMoney(r.total) +
     ' pour ' +
-    s.pages +
-    (s.pages > 1 ? ' feuilles' : ' feuille') +
+    plural(s.pages, 'feuille', 'feuilles') +
     ' · ' +
     formatMoney(r.averagePerCopy) +
     ' par copie en moyenne · ' +

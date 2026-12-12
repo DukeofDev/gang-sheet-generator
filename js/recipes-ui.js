@@ -71,7 +71,7 @@ export function initRecipes(api) {
         api.buzz();
         api.toast(
           n
-            ? fmt(t) + ' po appliqué à ' + n + (n > 1 ? ' designs' : ' design')
+            ? fmt(t) + ' po appliqué à ' + plural(n, 'design', 'designs')
             : "Importe des designs d'abord"
         );
       });
