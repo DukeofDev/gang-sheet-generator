@@ -2,7 +2,7 @@
 // Stratégie : le réseau d'abord (en ignorant le cache HTTP du navigateur), le cache seulement si le réseau échoue.
 // À chaque mise à jour : changer VERSION ici ET dans js/version.js (un test vérifie qu'ils sont identiques),
 // et ajouter tout nouveau fichier à la liste FICHIERS (un autre test vérifie qu'aucun module n'est oublié).
-const VERSION = '2026-12-12.21';
+const VERSION = '2026-12-12.22';
 const CACHE = 'gang-sheet-' + VERSION;
 const FICHIERS = [
   './',
