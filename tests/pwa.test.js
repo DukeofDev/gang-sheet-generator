@@ -12,7 +12,10 @@ const listed = () => [...sw().matchAll(/^\s*'(\.\/[^']*)',?\s*$/gm)].map(m => m[
 test('la version du service worker est la même que celle de js/version.js', async () => {
   const {VERSION} = await import('../js/version.js');
   assert.match(VERSION, /^\d{4}-\d{2}-\d{2}\.\d+$/);
-  assert.ok(sw().includes(`const VERSION = '${VERSION}';`), 'sw.js doit contenir la même VERSION que js/version.js');
+  assert.ok(
+    sw().includes(`const VERSION = '${VERSION}';`),
+    'sw.js doit contenir la même VERSION que js/version.js'
+  );
 });
 
 test('chaque fichier listé dans le cache hors-ligne existe', () => {
@@ -23,8 +26,16 @@ test('chaque fichier listé dans le cache hors-ligne existe', () => {
 
 test('tous les modules js, la feuille de style, la page et le manifeste sont dans le cache', () => {
   const files = new Set(listed());
-  const must = ['./', './index.html', './css/style.css', './manifest.webmanifest', './js/vendor/imagetracer.min.js',
-    ...readdirSync(join(root, 'js')).filter(f => f.endsWith('.js')).map(f => './js/' + f)];
+  const must = [
+    './',
+    './index.html',
+    './css/style.css',
+    './manifest.webmanifest',
+    './js/vendor/imagetracer.min.js',
+    ...readdirSync(join(root, 'js'))
+      .filter(f => f.endsWith('.js'))
+      .map(f => './js/' + f)
+  ];
   for (const f of must) assert.ok(files.has(f), f + ' manque dans la liste du cache');
 });
 
@@ -46,7 +57,7 @@ test('le manifeste est valide et ses icônes existent', () => {
   for (const i of m.icons) assert.ok(existsSync(join(root, i.src)), i.src);
 });
 
-test('index.html relie le manifeste, l\'icône iOS et enregistre le service worker', () => {
+test("index.html relie le manifeste, l'icône iOS et enregistre le service worker", () => {
   const h = read('index.html');
   assert.match(h, /rel="manifest" href="manifest\.webmanifest"/);
   assert.match(h, /rel="apple-touch-icon"/);

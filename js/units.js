@@ -5,7 +5,7 @@ export const PER_INCH = {in: 1, cm: 2.54, mm: 25.4};
 export const mmToIn = mm => mm / 25.4;
 export const inToMm = inches => inches * 25.4;
 /** Millimètres -> pixels, arrondi vers le haut (une marge ne doit jamais être plus petite que demandé). */
-export const mmToPx = (mm, dpi = DPI) => Math.max(0, Math.ceil(mm / 25.4 * dpi - 1e-6));
+export const mmToPx = (mm, dpi = DPI) => Math.max(0, Math.ceil((mm / 25.4) * dpi - 1e-6));
 export const inToPx = (inches, dpi = DPI) => Math.round(inches * dpi);
 export const pxToIn = (px, dpi = DPI) => px / dpi;
 

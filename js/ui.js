@@ -7,181 +7,459 @@ import {checklist, contenuZip} from './preparation.js';
 import {parseNum, fmt} from './units.js';
 
 const $ = id => document.getElementById(id);
-const stockage = (() => { try { return window.localStorage; } catch { return null; } })();
+const stockage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
 export const prefs = chargerPrefs(stockage);
 const sauve = () => enregistrerPrefs(stockage, prefs);
 const fire = (el, type) => el.dispatchEvent(new Event(type, {bubbles: true}));
 let api = null;
 
 /** Vibration légère quand une action réussit (ignorée si le téléphone ne la permet pas). */
-export const buzz = (ms = 12) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch { /* facultatif */ } };
+export const buzz = (ms = 12) => {
+  try {
+    if (navigator.vibrate) navigator.vibrate(ms);
+  } catch {
+    /* facultatif */
+  }
+};
 
 /* ---------- Thèmes ---------- */
-const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : {matches: false, addEventListener() {}};
-const schemeNow = () => prefs.scheme === 'auto' ? (mq.matches ? 'sombre' : 'clair') : prefs.scheme;
+const mq = window.matchMedia
+  ? window.matchMedia('(prefers-color-scheme: dark)')
+  : {matches: false, addEventListener() {}};
+const schemeNow = () => (prefs.scheme === 'auto' ? (mq.matches ? 'sombre' : 'clair') : prefs.scheme);
 export function applyTheme() {
-  const s = schemeNow(), k = tokens(prefs.theme, s), r = document.documentElement;
+  const s = schemeNow(),
+    k = tokens(prefs.theme, s),
+    r = document.documentElement;
   r.dataset.scheme = s;
-  for (const [v, c] of Object.entries({bg: k.bg, card: k.card, ink: k.ink, mute: k.mute, line: k.line, acc: k.acc, accink: k.accink, acctext: k.accText, ck1: k.ck1, ck2: k.ck2})) r.style.setProperty('--' + v, c);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = k.bg;
-  for (const b of document.querySelectorAll('.th-opt')) b.setAttribute('aria-checked', String(b.dataset.theme === prefs.theme));
-  for (const b of document.querySelectorAll('#schemeseg .segb')) b.setAttribute('aria-checked', String(b.dataset.scheme === prefs.scheme));
+  for (const [v, c] of Object.entries({
+    bg: k.bg,
+    card: k.card,
+    ink: k.ink,
+    mute: k.mute,
+    line: k.line,
+    acc: k.acc,
+    accink: k.accink,
+    acctext: k.accText,
+    ck1: k.ck1,
+    ck2: k.ck2
+  }))
+    r.style.setProperty('--' + v, c);
+  const m = document.querySelector('meta[name=theme-color]');
+  if (m) m.content = k.bg;
+  for (const b of document.querySelectorAll('.th-opt'))
+    b.setAttribute('aria-checked', String(b.dataset.theme === prefs.theme));
+  for (const b of document.querySelectorAll('#schemeseg .segb'))
+    b.setAttribute('aria-checked', String(b.dataset.scheme === prefs.scheme));
 }
 function initThemes() {
   const list = $('themelist');
   for (const t of THEMES) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'th-opt'; b.dataset.theme = t.id; b.setAttribute('role', 'radio');
-    b.innerHTML = '<i></i><span></span>'; b.querySelector('i').style.background = t.clair.acc; b.querySelector('span').textContent = t.label;
-    b.addEventListener('click', () => { prefs.theme = t.id; sauve(); applyTheme(); buzz(); });
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'th-opt';
+    b.dataset.theme = t.id;
+    b.setAttribute('role', 'radio');
+    b.innerHTML = '<i></i><span></span>';
+    b.querySelector('i').style.background = t.clair.acc;
+    b.querySelector('span').textContent = t.label;
+    b.addEventListener('click', () => {
+      prefs.theme = t.id;
+      sauve();
+      applyTheme();
+      buzz();
+    });
     list.append(b);
   }
-  for (const b of document.querySelectorAll('#schemeseg .segb')) b.addEventListener('click', () => { prefs.scheme = b.dataset.scheme; sauve(); applyTheme(); });
-  const box = $('themes'), btn = $('themebtn');
-  const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-  btn.addEventListener('click', e => { e.stopPropagation(); box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden)); });
-  document.addEventListener('click', e => { if (!box.hidden && !box.contains(e.target)) close(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  if (mq.addEventListener) mq.addEventListener('change', () => { if (prefs.scheme === 'auto') applyTheme(); });
+  for (const b of document.querySelectorAll('#schemeseg .segb'))
+    b.addEventListener('click', () => {
+      prefs.scheme = b.dataset.scheme;
+      sauve();
+      applyTheme();
+    });
+  const box = $('themes'),
+    btn = $('themebtn');
+  const close = () => {
+    box.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+  };
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    box.hidden = !box.hidden;
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+  });
+  document.addEventListener('click', e => {
+    if (!box.hidden && !box.contains(e.target)) close();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') close();
+  });
+  if (mq.addEventListener)
+    mq.addEventListener('change', () => {
+      if (prefs.scheme === 'auto') applyTheme();
+    });
   applyTheme();
 }
 
 /* ---------- Onglets, toast ---------- */
 export function goTab(name) {
   closeSettings();
-  document.body.dataset.tab = name; window.scrollTo(0, 0);
+  document.body.dataset.tab = name;
+  window.scrollTo(0, 0);
 }
 let toastTimer = 0;
 /** Message court ; avec `action` ({label, run}), un bouton comme « Annuler ». */
 export function toast(msg, action, ms = 5000) {
-  const t = $('toast'); clearTimeout(toastTimer); t.textContent = '';
-  const s = document.createElement('span'); s.textContent = msg; t.append(s);
-  if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label; b.addEventListener('click', () => { clearTimeout(toastTimer); t.hidden = true; action.run(); }); t.append(b); }
-  t.hidden = false; toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  const t = $('toast');
+  clearTimeout(toastTimer);
+  t.textContent = '';
+  const s = document.createElement('span');
+  s.textContent = msg;
+  t.append(s);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = action.label;
+    b.addEventListener('click', () => {
+      clearTimeout(toastTimer);
+      t.hidden = true;
+      action.run();
+    });
+    t.append(b);
+  }
+  t.hidden = false;
+  toastTimer = setTimeout(() => {
+    t.hidden = true;
+  }, ms);
 }
 
 /* ---------- Feuille du bas (réglages) ---------- */
-export function openSettings() { $('bsheet').classList.add('open'); $('scrim').hidden = false; }
-export function closeSettings() { $('bsheet').classList.remove('open'); $('scrim').hidden = true; }
+export function openSettings() {
+  $('bsheet').classList.add('open');
+  $('scrim').hidden = false;
+}
+export function closeSettings() {
+  $('bsheet').classList.remove('open');
+  $('scrim').hidden = true;
+}
 function initSettings() {
   $('openSet').addEventListener('click', openSettings);
   $('closeSet').addEventListener('click', closeSettings);
   $('scrim').addEventListener('click', closeSettings);
   let y0 = null;
   for (const el of [$('grab'), document.querySelector('.bshead')]) {
-    el.addEventListener('pointerdown', e => { y0 = e.clientY; });
-    el.addEventListener('pointerup', e => { if (y0 !== null && e.clientY - y0 > 50) closeSettings(); y0 = null; });
+    el.addEventListener('pointerdown', e => {
+      y0 = e.clientY;
+    });
+    el.addEventListener('pointerup', e => {
+      if (y0 !== null && e.clientY - y0 > 50) closeSettings();
+      y0 = null;
+    });
   }
   // Formats en chips, branchés sur le <select> existant
-  const sel = $('sheet'), box = $('sheetchips');
+  const sel = $('sheet'),
+    box = $('sheetchips');
   for (const o of sel.options) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.v = o.value; b.setAttribute('role', 'radio');
-    b.textContent = o.value === 'custom' ? 'Autre taille' : o.textContent.replace(/ \(.*\)$/, '').replace(' po', '');
-    b.addEventListener('click', () => { sel.value = o.value; fire(sel, 'change'); syncControls(); buzz(); });
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.dataset.v = o.value;
+    b.setAttribute('role', 'radio');
+    b.textContent =
+      o.value === 'custom' ? 'Autre taille' : o.textContent.replace(/ \(.*\)$/, '').replace(' po', '');
+    b.addEventListener('click', () => {
+      sel.value = o.value;
+      fire(sel, 'change');
+      syncControls();
+      buzz();
+    });
     box.append(b);
   }
   // Marge et espace : curseurs reliés aux champs texte (qui restent la source de vérité)
   for (const id of ['margin', 'gap', 'bord']) {
-    const r = $(id + '_r'), t = $(id);
-    r.addEventListener('input', () => { t.value = String(r.value).replace('.', ','); fire(t, 'input'); $(id + '_v').textContent = fmt(+r.value) + ' mm'; });
-    t.addEventListener('input', () => { prefs[id] = t.value; sauve(); });
+    const r = $(id + '_r'),
+      t = $(id);
+    r.addEventListener('input', () => {
+      t.value = String(r.value).replace('.', ',');
+      fire(t, 'input');
+      $(id + '_v').textContent = fmt(+r.value) + ' mm';
+    });
+    t.addEventListener('input', () => {
+      prefs[id] = t.value;
+      sauve();
+    });
   }
-  sel.addEventListener('change', () => { prefs.sheet = sel.value; sauve(); syncControls(); });
-  const setCol = c => { prefs.bordCol = c; sauve(); syncControls(); fire($('bord'), 'change'); };
-  for (const b of $('bordcol').querySelectorAll('button')) b.addEventListener('click', () => { setCol(b.dataset.c); buzz(); });
+  sel.addEventListener('change', () => {
+    prefs.sheet = sel.value;
+    sauve();
+    syncControls();
+  });
+  const setCol = c => {
+    prefs.bordCol = c;
+    sauve();
+    syncControls();
+    fire($('bord'), 'change');
+  };
+  for (const b of $('bordcol').querySelectorAll('button'))
+    b.addEventListener('click', () => {
+      setCol(b.dataset.c);
+      buzz();
+    });
   $('bordpick').addEventListener('input', () => setCol($('bordpick').value));
-  $('decoupe').addEventListener('change', () => { prefs.decoupe = $('decoupe').checked; sauve(); });
-  $('pdfvec').addEventListener('change', () => { prefs.pdfVec = $('pdfvec').checked; sauve(); });
-  $('serre').addEventListener('change', () => { prefs.placement = $('serre').checked ? 'contour' : 'rect'; sauve(); fire($('bord'), 'change'); });
+  $('decoupe').addEventListener('change', () => {
+    prefs.decoupe = $('decoupe').checked;
+    sauve();
+  });
+  $('pdfvec').addEventListener('change', () => {
+    prefs.pdfVec = $('pdfvec').checked;
+    sauve();
+  });
+  $('serre').addEventListener('change', () => {
+    prefs.placement = $('serre').checked ? 'contour' : 'rect';
+    sauve();
+    fire($('bord'), 'change');
+  });
   $('bord').addEventListener('input', () => syncControls());
 }
 /** Remet les contrôles de la feuille d'accord avec les champs (après une reprise de projet, par exemple). */
 export function syncControls() {
-  for (const b of $('sheetchips').children) b.setAttribute('aria-checked', String(b.dataset.v === $('sheet').value));
+  for (const b of $('sheetchips').children)
+    b.setAttribute('aria-checked', String(b.dataset.v === $('sheet').value));
   for (const id of ['margin', 'gap', 'bord']) {
-    const v = parseNum($(id).value); if (Number.isFinite(v)) { $(id + '_r').value = v; $(id + '_v').textContent = fmt(v) + ' mm'; }
+    const v = parseNum($(id).value);
+    if (Number.isFinite(v)) {
+      $(id + '_r').value = v;
+      $(id + '_v').textContent = fmt(v) + ' mm';
+    }
   }
-  const bc = (prefs.bordCol || '#ffffff').toLowerCase(), std = bc === '#ffffff' || bc === '#000000';
-  for (const b of $('bordcol').querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.c === bc));
-  $('bordpickl').setAttribute('aria-checked', String(!std)); if (!std) $('bordpick').value = bc;
-  $('decoupe').checked = !!prefs.decoupe; $('serre').checked = prefs.placement === 'contour'; $('pdfvec').checked = prefs.pdfVec !== false; $('bordcol').hidden = !(parseNum($('bord').value) > 0);
-  for (const b of document.querySelectorAll('#modeSeg .segb')) b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode));
-  const m = MODES[prefs.mode]; $('modeHint').textContent = m.mirror ? 'Miroir activé · feuille 13 × 19 po proposée' : 'Sans miroir · grande feuille 22 × 24 po proposée';
+  const bc = (prefs.bordCol || '#ffffff').toLowerCase(),
+    std = bc === '#ffffff' || bc === '#000000';
+  for (const b of $('bordcol').querySelectorAll('button'))
+    b.setAttribute('aria-checked', String(b.dataset.c === bc));
+  $('bordpickl').setAttribute('aria-checked', String(!std));
+  if (!std) $('bordpick').value = bc;
+  $('decoupe').checked = !!prefs.decoupe;
+  $('serre').checked = prefs.placement === 'contour';
+  $('pdfvec').checked = prefs.pdfVec !== false;
+  $('bordcol').hidden = !(parseNum($('bord').value) > 0);
+  for (const b of document.querySelectorAll('#modeSeg .segb'))
+    b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode));
+  const m = MODES[prefs.mode];
+  $('modeHint').textContent = m.mirror
+    ? 'Miroir activé · feuille 13 × 19 po proposée'
+    : 'Sans miroir · grande feuille 22 × 24 po proposée';
 }
 /** Défauts mémorisés : feuille, marge, espace, miroir du mode. */
 export function applyDefaults() {
-  const sel = $('sheet'); if ([...sel.options].some(o => o.value === prefs.sheet)) sel.value = prefs.sheet;
+  const sel = $('sheet');
+  if ([...sel.options].some(o => o.value === prefs.sheet)) sel.value = prefs.sheet;
   $('customRow').hidden = sel.value !== 'custom';
-  $('margin').value = prefs.margin; $('gap').value = prefs.gap; $('bord').value = prefs.bord || '0';
+  $('margin').value = prefs.margin;
+  $('gap').value = prefs.gap;
+  $('bord').value = prefs.bord || '0';
   $('mirror').checked = reglagesDuMode(prefs.mode).mirror;
   syncControls();
 }
 /** Applique une recette : mode, feuille, miroir, marges, espace et exports (tout se recalcule tout de suite). */
 export function appliquerReglages(r) {
-  prefs.mode = r.mode; $('mirror').checked = r.mirror; fire($('mirror'), 'change');
-  $('sheet').value = r.sheet; fire($('sheet'), 'change');
-  for (const id of ['margin', 'gap', 'bord']) if (r[id] !== undefined) { $(id).value = r[id]; fire($(id), 'input'); }
-  if (r.bordCol) { prefs.bordCol = r.bordCol; fire($('bord'), 'change'); }
-  if (r.decoupe !== undefined) { prefs.decoupe = !!r.decoupe; fire($('decoupe'), 'change'); }
-  if (r.placement) { prefs.placement = r.placement; fire($('serre'), 'change'); }
-  for (const [k, id] of [['indiv', 'zindiv'], ['svg', 'zsvg'], ['png', 'outpng'], ['psd', 'outpsd'], ['pdf', 'outpdf']]) { $(id).checked = !!r.sorties[k]; fire($(id), 'change'); }
-  sauve(); syncControls();
+  prefs.mode = r.mode;
+  $('mirror').checked = r.mirror;
+  fire($('mirror'), 'change');
+  $('sheet').value = r.sheet;
+  fire($('sheet'), 'change');
+  for (const id of ['margin', 'gap', 'bord'])
+    if (r[id] !== undefined) {
+      $(id).value = r[id];
+      fire($(id), 'input');
+    }
+  if (r.bordCol) {
+    prefs.bordCol = r.bordCol;
+    fire($('bord'), 'change');
+  }
+  if (r.decoupe !== undefined) {
+    prefs.decoupe = !!r.decoupe;
+    fire($('decoupe'), 'change');
+  }
+  if (r.placement) {
+    prefs.placement = r.placement;
+    fire($('serre'), 'change');
+  }
+  for (const [k, id] of [
+    ['indiv', 'zindiv'],
+    ['svg', 'zsvg'],
+    ['png', 'outpng'],
+    ['psd', 'outpsd'],
+    ['pdf', 'outpdf']
+  ]) {
+    $(id).checked = !!r.sorties[k];
+    fire($(id), 'change');
+  }
+  sauve();
+  syncControls();
 }
 function initMode() {
-  for (const b of document.querySelectorAll('#modeSeg .segb')) b.addEventListener('click', () => {
-    prefs.mode = b.dataset.mode; const r = reglagesDuMode(prefs.mode);
-    $('mirror').checked = r.mirror; fire($('mirror'), 'change');
-    $('sheet').value = r.sheet; fire($('sheet'), 'change');
-    sauve(); syncControls(); buzz();
-    toast('Mode ' + MODES[prefs.mode].label + ' : ' + (r.mirror ? 'miroir activé' : 'sans miroir') + ', feuille ' + $('sheetchips').querySelector('[data-v="' + r.sheet + '"]').textContent + ' po');
-  });
+  for (const b of document.querySelectorAll('#modeSeg .segb'))
+    b.addEventListener('click', () => {
+      prefs.mode = b.dataset.mode;
+      const r = reglagesDuMode(prefs.mode);
+      $('mirror').checked = r.mirror;
+      fire($('mirror'), 'change');
+      $('sheet').value = r.sheet;
+      fire($('sheet'), 'change');
+      sauve();
+      syncControls();
+      buzz();
+      toast(
+        'Mode ' +
+          MODES[prefs.mode].label +
+          ' : ' +
+          (r.mirror ? 'miroir activé' : 'sans miroir') +
+          ', feuille ' +
+          $('sheetchips').querySelector('[data-v="' + r.sheet + '"]').textContent +
+          ' po'
+      );
+    });
 }
 
 /* ---------- Zoom de l'aperçu (pincement, glisser, boutons, molette) ---------- */
 function initZoom() {
-  const wrap = $('pvwrap'), cv = $('pv'), pts = new Map();
-  let z = 1, tx = 0, ty = 0, moved = 0, t0 = 0, lastTap = 0, d0 = 0, suppress = false;
+  const wrap = $('pvwrap'),
+    cv = $('pv'),
+    pts = new Map();
+  let z = 1,
+    tx = 0,
+    ty = 0,
+    moved = 0,
+    t0 = 0,
+    lastTap = 0,
+    d0 = 0,
+    suppress = false;
   const apply = () => {
-    const r = cv.getBoundingClientRect(), w = r.width / z, h = r.height / z, mx = (z - 1) * w / 2, my = (z - 1) * h / 2;
-    tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty));
+    const r = cv.getBoundingClientRect(),
+      w = r.width / z,
+      h = r.height / z,
+      mx = ((z - 1) * w) / 2,
+      my = ((z - 1) * h) / 2;
+    tx = Math.max(-mx, Math.min(mx, tx));
+    ty = Math.max(-my, Math.min(my, ty));
     cv.style.transform = z === 1 ? '' : 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')';
     wrap.style.cursor = z > 1 ? 'grab' : '';
   };
   const zoomTo = (nz, cx, cy) => {
     nz = Math.max(1, Math.min(6, nz));
-    const r = cv.getBoundingClientRect(), ox = r.left + r.width / 2 - tx, oy = r.top + r.height / 2 - ty;
-    if (cx !== undefined) { tx += (cx - ox - tx) * (1 - nz / z); ty += (cy - oy - ty) * (1 - nz / z); }
-    z = nz; if (z === 1) { tx = ty = 0; } apply();
+    const r = cv.getBoundingClientRect(),
+      ox = r.left + r.width / 2 - tx,
+      oy = r.top + r.height / 2 - ty;
+    if (cx !== undefined) {
+      tx += (cx - ox - tx) * (1 - nz / z);
+      ty += (cy - oy - ty) * (1 - nz / z);
+    }
+    z = nz;
+    if (z === 1) {
+      tx = ty = 0;
+    }
+    apply();
   };
-  $('zin').addEventListener('click', () => zoomTo(z * 1.5)); $('zout').addEventListener('click', () => zoomTo(z / 1.5)); $('zreset').addEventListener('click', () => zoomTo(1));
-  wrap.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomTo(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, {passive: false});
+  $('zin').addEventListener('click', () => zoomTo(z * 1.5));
+  $('zout').addEventListener('click', () => zoomTo(z / 1.5));
+  $('zreset').addEventListener('click', () => zoomTo(1));
+  wrap.addEventListener(
+    'wheel',
+    e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomTo(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+    },
+    {passive: false}
+  );
   wrap.addEventListener('pointerdown', e => {
-    pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); wrap.setPointerCapture(e.pointerId);
-    if (pts.size === 1) { moved = 0; t0 = Date.now(); suppress = false; } else { const [a, b] = [...pts.values()]; d0 = Math.hypot(a.x - b.x, a.y - b.y); suppress = true; }
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    wrap.setPointerCapture(e.pointerId);
+    if (pts.size === 1) {
+      moved = 0;
+      t0 = Date.now();
+      suppress = false;
+    } else {
+      const [a, b] = [...pts.values()];
+      d0 = Math.hypot(a.x - b.x, a.y - b.y);
+      suppress = true;
+    }
   });
   wrap.addEventListener('pointermove', e => {
-    const p = pts.get(e.pointerId); if (!p) return;
-    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (d0) zoomTo(z * d / d0, (a.x + b.x) / 2, (a.y + b.y) / 2); d0 = d; }
-    else if (z > 1) { tx += dx; ty += dy; apply(); if (moved > 8) suppress = true; }
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()],
+        d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d0) zoomTo((z * d) / d0, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      d0 = d;
+    } else if (z > 1) {
+      tx += dx;
+      ty += dy;
+      apply();
+      if (moved > 8) suppress = true;
+    }
   });
   const fin = e => {
-    if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
     if (!pts.size && e.type === 'pointerup' && moved < 8 && Date.now() - t0 < 350) {
-      if (Date.now() - lastTap < 300) { zoomTo(z > 1 ? 1 : 2.5, e.clientX, e.clientY); suppress = true; lastTap = 0; } else lastTap = Date.now();
+      if (Date.now() - lastTap < 300) {
+        zoomTo(z > 1 ? 1 : 2.5, e.clientX, e.clientY);
+        suppress = true;
+        lastTap = 0;
+      } else lastTap = Date.now();
     }
     if (pts.size < 2) d0 = 0;
   };
-  wrap.addEventListener('pointerup', fin); wrap.addEventListener('pointercancel', fin);
-  wrap.addEventListener('click', e => { if (suppress) { e.stopImmediatePropagation(); suppress = false; } }, true);
+  wrap.addEventListener('pointerup', fin);
+  wrap.addEventListener('pointercancel', fin);
+  wrap.addEventListener(
+    'click',
+    e => {
+      if (suppress) {
+        e.stopImmediatePropagation();
+        suppress = false;
+      }
+    },
+    true
+  );
   window.addEventListener('resize', apply);
 }
 
 /* ---------- Résumé du pack, aperçu miniature, pages, contrôle avant export ---------- */
 function renderPack(s) {
-  $('sumBig').textContent = s.designs ? s.designs + (s.designs > 1 ? ' designs' : ' design') + ' · ' + s.exemplaires + (s.exemplaires > 1 ? ' exemplaires' : ' exemplaire') : 'Importe tes designs';
-  const chips = $('sumChips'); chips.textContent = '';
-  const add = t => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = t; chips.append(c); };
-  if (s.designs) { add(s.pages + (s.pages > 1 ? ' pages' : ' page')); add(s.sheetLabel); if (s.mirror) add('Miroir'); }
+  $('sumBig').textContent = s.designs
+    ? s.designs +
+      (s.designs > 1 ? ' designs' : ' design') +
+      ' · ' +
+      s.exemplaires +
+      (s.exemplaires > 1 ? ' exemplaires' : ' exemplaire')
+    : 'Importe tes designs';
+  const chips = $('sumChips');
+  chips.textContent = '';
+  const add = t => {
+    const c = document.createElement('span');
+    c.className = 'chip';
+    c.textContent = t;
+    chips.append(c);
+  };
+  if (s.designs) {
+    add(s.pages + (s.pages > 1 ? ' pages' : ' page'));
+    add(s.sheetLabel);
+    if (s.mirror) add('Miroir');
+  }
   const fill = s.pages ? s.fills.reduce((a, b) => a + b, 0) / s.pages : 0;
   $('sumBar').style.width = Math.min(100, fill) + '%';
   $('sumBar').parentElement.setAttribute('aria-valuenow', String(Math.round(fill)));
@@ -190,68 +468,190 @@ function renderPack(s) {
   $('dotPack').hidden = !s.nbProblemes;
 }
 function renderJauge(s) {
-  const j = jauge(s), g = $('gauge'); g.hidden = !j.visible; if (!j.visible) return;
-  $('gaugetxt').textContent = j.texte; $('gaugebar').style.width = j.pct + '%'; g.dataset.niveau = j.niveau;
+  const j = jauge(s),
+    g = $('gauge');
+  g.hidden = !j.visible;
+  if (!j.visible) return;
+  $('gaugetxt').textContent = j.texte;
+  $('gaugebar').style.width = j.pct + '%';
+  g.dataset.niveau = j.niveau;
 }
 function renderMini(s) {
-  const w = $('miniwrap'), m = $('mini'), pv = $('pv');
+  const w = $('miniwrap'),
+    m = $('mini'),
+    pv = $('pv');
   w.hidden = !s.pages;
   if (!s.pages || !pv.width) return;
-  m.width = 200; m.height = Math.max(1, Math.round(200 * pv.height / pv.width));
-  const g = m.getContext('2d'); g.clearRect(0, 0, m.width, m.height); g.fillStyle = '#fff'; g.fillRect(0, 0, m.width, m.height); g.drawImage(pv, 0, 0, m.width, m.height);
+  m.width = 200;
+  m.height = Math.max(1, Math.round((200 * pv.height) / pv.width));
+  const g = m.getContext('2d');
+  g.clearRect(0, 0, m.width, m.height);
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, m.width, m.height);
+  g.drawImage(pv, 0, 0, m.width, m.height);
   $('minihint').textContent = 'Page ' + (s.page + 1) + ' · touche pour agrandir';
 }
 function renderPages(s) {
-  const box = $('pagechips'); box.textContent = '';
+  const box = $('pagechips');
+  box.textContent = '';
   if (s.pages < 2) return;
   for (let i = 0; i < s.pages; i++) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = 'Page ' + (i + 1); b.setAttribute('aria-checked', String(i === s.page));
-    b.addEventListener('click', () => api.setPage(i)); box.append(b);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = 'Page ' + (i + 1);
+    b.setAttribute('aria-checked', String(i === s.page));
+    b.addEventListener('click', () => api.setPage(i));
+    box.append(b);
   }
 }
 function renderExport(s) {
-  const ul = $('check'); ul.textContent = '';
-  for (const r of checklist({designs: s.designs, exemplaires: s.exemplaires, pages: s.pages, aDetourer: s.aDetourer, dpiBas: s.dpiBas, tropGrands: s.tropGrands, mode: prefs.mode, mirror: s.mirror, nomPack: $('pack').value})) {
-    const li = document.createElement('li'); li.className = 'chk ' + (r.ok ? 'ok' : 'bad');
+  const ul = $('check');
+  ul.textContent = '';
+  for (const r of checklist({
+    designs: s.designs,
+    exemplaires: s.exemplaires,
+    pages: s.pages,
+    aDetourer: s.aDetourer,
+    dpiBas: s.dpiBas,
+    tropGrands: s.tropGrands,
+    mode: prefs.mode,
+    mirror: s.mirror,
+    nomPack: $('pack').value
+  })) {
+    const li = document.createElement('li');
+    li.className = 'chk ' + (r.ok ? 'ok' : 'bad');
     li.innerHTML = '<span class="mk"></span><span class="tx"></span><span class="go"></span>';
-    li.querySelector('.mk').textContent = r.ok ? '✓' : '!'; li.querySelector('.tx').textContent = r.texte;
-    if (!r.ok) { li.querySelector('.go').textContent = '›'; li.tabIndex = 0; li.setAttribute('role', 'button');
-      const go = () => { if (r.id === 'nom') { $('pack').focus(); $('pack').select(); } else goTab(r.ecran); };
-      li.addEventListener('click', go); li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); }
+    li.querySelector('.mk').textContent = r.ok ? '✓' : '!';
+    li.querySelector('.tx').textContent = r.texte;
+    if (!r.ok) {
+      li.querySelector('.go').textContent = '›';
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      const go = () => {
+        if (r.id === 'nom') {
+          $('pack').focus();
+          $('pack').select();
+        } else goTab(r.ecran);
+      };
+      li.addEventListener('click', go);
+      li.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          go();
+        }
+      });
+    }
     ul.append(li);
   }
   if (!mockTouche) $('zmock').checked = s.zipDesigns.length > 0 && s.zipDesigns.length <= 12; // coché d'office seulement si le pack est léger
-  const o = {indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked, mock: $('zmock').checked};
-  const files = s.pages ? contenuZip({pack: s.nomExport, feuille: s.sheetId, pages: s.pages, mirror: s.mirror, designs: s.zipDesigns, options: o}) : [];
-  const zl = $('ziplist'); zl.textContent = '';
-  for (const f of files) { const li = document.createElement('li'); li.textContent = f.nom; zl.append(li); }
-  $('zipsum').textContent = files.length ? files.length + (files.length > 1 ? ' fichiers dans le ZIP' : ' fichier dans le ZIP') : 'Coche au moins un type de fichier.';
+  const o = {
+    indiv: $('zindiv').checked,
+    svg: $('zsvg').checked,
+    png: $('outpng').checked,
+    psd: $('outpsd').checked,
+    pdf: $('outpdf').checked,
+    mock: $('zmock').checked
+  };
+  const files = s.pages
+    ? contenuZip({
+        pack: s.nomExport,
+        feuille: s.sheetId,
+        pages: s.pages,
+        mirror: s.mirror,
+        designs: s.zipDesigns,
+        options: o
+      })
+    : [];
+  const zl = $('ziplist');
+  zl.textContent = '';
+  for (const f of files) {
+    const li = document.createElement('li');
+    li.textContent = f.nom;
+    zl.append(li);
+  }
+  $('zipsum').textContent = files.length
+    ? files.length + (files.length > 1 ? ' fichiers dans le ZIP' : ' fichier dans le ZIP')
+    : 'Coche au moins un type de fichier.';
   $('zip').dataset.empty = files.length ? '' : '1';
 }
 const argent = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' $';
 function renderCout(s) {
-  const prix = parsePrix($('prix').value), ul = $('coutlist'); ul.textContent = '';
-  const r = prix === null || !s.pages ? null : estimerCout({prixFeuille: prix, pages: s.pages, aireFeuilleIn2: s.aireFeuilleIn2, designs: s.coutDesigns});
-  if (!r) { $('coutres').textContent = $('prix').value.trim() && prix === null ? 'Prix invalide : écris un nombre, comme 12,50.' : 'Entre le prix d\'une feuille pour voir le coût de ton pack.'; return; }
-  $('coutres').textContent = argent(r.total) + ' pour ' + s.pages + (s.pages > 1 ? ' feuilles' : ' feuille') + ' · ' + argent(r.parCopieMoyenne) + ' par copie en moyenne · ' + r.pertePct + ' % de la surface sans design.';
-  for (const d of r.designs) { const li = document.createElement('li'); li.textContent = d.nom + ' : ' + argent(d.parCopie) + ' par copie'; ul.append(li); }
+  const prix = parsePrix($('prix').value),
+    ul = $('coutlist');
+  ul.textContent = '';
+  const r =
+    prix === null || !s.pages
+      ? null
+      : estimerCout({
+          prixFeuille: prix,
+          pages: s.pages,
+          aireFeuilleIn2: s.aireFeuilleIn2,
+          designs: s.coutDesigns
+        });
+  if (!r) {
+    $('coutres').textContent =
+      $('prix').value.trim() && prix === null
+        ? 'Prix invalide : écris un nombre, comme 12,50.'
+        : "Entre le prix d'une feuille pour voir le coût de ton pack.";
+    return;
+  }
+  $('coutres').textContent =
+    argent(r.total) +
+    ' pour ' +
+    s.pages +
+    (s.pages > 1 ? ' feuilles' : ' feuille') +
+    ' · ' +
+    argent(r.parCopieMoyenne) +
+    ' par copie en moyenne · ' +
+    r.pertePct +
+    ' % de la surface sans design.';
+  for (const d of r.designs) {
+    const li = document.createElement('li');
+    li.textContent = d.nom + ' : ' + argent(d.parCopie) + ' par copie';
+    ul.append(li);
+  }
 }
 let mockTouche = false; // dès que la personne coche ou décoche elle-même, on ne touche plus à la case
 export function refresh() {
   if (!api) return;
-  const s = api.state(); renderPack(s); renderMini(s); renderJauge(s); renderPages(s); renderExport(s); renderCout(s); syncControls();
+  const s = api.state();
+  renderPack(s);
+  renderMini(s);
+  renderJauge(s);
+  renderPages(s);
+  renderExport(s);
+  renderCout(s);
+  syncControls();
 }
 
 /* ---------- Éditeur d'une image ---------- */
-let edOpen = false, poppingState = false;
+let edOpen = false,
+  poppingState = false;
 export function openEditor() {
-  if (edOpen) return; edOpen = true; $('subj').hidden = false; document.body.style.overflow = 'hidden';
-  try { history.pushState({gsgEditor: true}, ''); } catch { /* facultatif */ }
+  if (edOpen) return;
+  edOpen = true;
+  $('subj').hidden = false;
+  document.body.style.overflow = 'hidden';
+  try {
+    history.pushState({gsgEditor: true}, '');
+  } catch {
+    /* facultatif */
+  }
   setTool('Taille');
 }
 export function closeEditor() {
-  if (!edOpen) return; edOpen = false; $('subj').hidden = true; document.body.style.overflow = '';
-  if (!poppingState && history.state && history.state.gsgEditor) { try { history.back(); } catch { /* facultatif */ } }
+  if (!edOpen) return;
+  edOpen = false;
+  $('subj').hidden = true;
+  document.body.style.overflow = '';
+  if (!poppingState && history.state && history.state.gsgEditor) {
+    try {
+      history.back();
+    } catch {
+      /* facultatif */
+    }
+  }
   if (api) api.editorClosed();
 }
 export const editorOpen = () => edOpen;
@@ -261,67 +661,180 @@ function setTool(n) {
   if (api) api.toolChanged(n);
 }
 function initEditor() {
-  for (const b of document.querySelectorAll('#edtools .tool')) b.addEventListener('click', () => setTool(b.dataset.tool));
-  $('edclose').addEventListener('click', closeEditor); $('eddone').addEventListener('click', () => { closeEditor(); buzz(); });
-  window.addEventListener('popstate', () => { if (edOpen) { poppingState = true; closeEditor(); poppingState = false; } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && edOpen && !document.activeElement.matches('input[type=text]')) closeEditor(); });
-  for (const b of document.querySelectorAll('#stagebar [data-stage]')) b.addEventListener('click', () => {
-    $('stage').className = 'bg-' + b.dataset.stage;
-    for (const x of document.querySelectorAll('#stagebar [data-stage]')) x.setAttribute('aria-checked', String(x === b));
+  for (const b of document.querySelectorAll('#edtools .tool'))
+    b.addEventListener('click', () => setTool(b.dataset.tool));
+  $('edclose').addEventListener('click', closeEditor);
+  $('eddone').addEventListener('click', () => {
+    closeEditor();
+    buzz();
   });
-  const ba = $('ba'), on = v => { if (api) api.beforeAfter(v); };
-  ba.addEventListener('pointerdown', e => { e.preventDefault(); ba.setPointerCapture(e.pointerId); on(true); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ba.addEventListener(ev, () => on(false));
-  ba.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') on(true); }); ba.addEventListener('keyup', () => on(false));
+  window.addEventListener('popstate', () => {
+    if (edOpen) {
+      poppingState = true;
+      closeEditor();
+      poppingState = false;
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && edOpen && !document.activeElement.matches('input[type=text]')) closeEditor();
+  });
+  for (const b of document.querySelectorAll('#stagebar [data-stage]'))
+    b.addEventListener('click', () => {
+      $('stage').className = 'bg-' + b.dataset.stage;
+      for (const x of document.querySelectorAll('#stagebar [data-stage]'))
+        x.setAttribute('aria-checked', String(x === b));
+    });
+  const ba = $('ba'),
+    on = v => {
+      if (api) api.beforeAfter(v);
+    };
+  ba.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    ba.setPointerCapture(e.pointerId);
+    on(true);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    ba.addEventListener(ev, () => on(false));
+  ba.addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'Enter') on(true);
+  });
+  ba.addEventListener('keyup', () => on(false));
 }
 
 /* ---------- Outils pour les cartes : swipe et steppers ---------- */
 /** Glisser une carte : gauche = left(), droite = right(). Le défilement vertical reste libre. */
 export function makeSwipe(inner, {left, right}) {
-  let x0 = null, y0 = 0, dx = 0, on = false;
-  inner.addEventListener('pointerdown', e => { if (e.target.closest('input,button,select,label')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; on = false; });
+  let x0 = null,
+    y0 = 0,
+    dx = 0,
+    on = false;
+  inner.addEventListener('pointerdown', e => {
+    if (e.target.closest('input,button,select,label')) return;
+    x0 = e.clientX;
+    y0 = e.clientY;
+    dx = 0;
+    on = false;
+  });
   inner.addEventListener('pointermove', e => {
     if (x0 === null) return;
-    const mx = e.clientX - x0, my = e.clientY - y0;
-    if (!on && Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.4) { on = true; inner.setPointerCapture(e.pointerId); inner.style.transition = 'none'; }
-    if (on) { dx = Math.max(-140, Math.min(140, mx)); inner.style.transform = 'translateX(' + dx + 'px)'; }
+    const mx = e.clientX - x0,
+      my = e.clientY - y0;
+    if (!on && Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.4) {
+      on = true;
+      inner.setPointerCapture(e.pointerId);
+      inner.style.transition = 'none';
+    }
+    if (on) {
+      dx = Math.max(-140, Math.min(140, mx));
+      inner.style.transform = 'translateX(' + dx + 'px)';
+    }
   });
   const end = () => {
-    if (x0 === null) return; const fait = on; x0 = null; inner.style.transition = ''; inner.style.transform = '';
-    if (fait) { inner.dataset.swiped = '1'; setTimeout(() => delete inner.dataset.swiped, 50); if (dx < -80) left(); else if (dx > 80) right(); }
+    if (x0 === null) return;
+    const fait = on;
+    x0 = null;
+    inner.style.transition = '';
+    inner.style.transform = '';
+    if (fait) {
+      inner.dataset.swiped = '1';
+      setTimeout(() => delete inner.dataset.swiped, 50);
+      if (dx < -80) left();
+      else if (dx > 80) right();
+    }
     on = false;
   };
-  inner.addEventListener('pointerup', end); inner.addEventListener('pointercancel', end);
-  inner.addEventListener('click', e => { if (inner.dataset.swiped) e.stopImmediatePropagation(); }, true);
+  inner.addEventListener('pointerup', end);
+  inner.addEventListener('pointercancel', end);
+  inner.addEventListener(
+    'click',
+    e => {
+      if (inner.dataset.swiped) e.stopImmediatePropagation();
+    },
+    true
+  );
 }
 /** Boutons − et + (avec répétition en maintenant) et champ texte reliés à une valeur. */
-export function bindStepper({minus, plus, input, get, set, step, min, max, format = String, parse = parseNum}) {
-  const clamp = v => Math.max(min, Math.min(max, Math.round(v / step * 1e6) / 1e6 * step));
-  const apply = v => { v = clamp(v); set(v); input.value = format(v); };
-  let rep = 0, hold = 0;
+export function bindStepper({
+  minus,
+  plus,
+  input,
+  get,
+  set,
+  step,
+  min,
+  max,
+  format = String,
+  parse = parseNum
+}) {
+  const clamp = v => Math.max(min, Math.min(max, (Math.round((v / step) * 1e6) / 1e6) * step));
+  const apply = v => {
+    v = clamp(v);
+    set(v);
+    input.value = format(v);
+  };
+  let rep = 0,
+    hold = 0;
   const go = d => () => apply(get() + d * step);
-  for (const [btn, d] of [[minus, -1], [plus, 1]]) {
-    btn.addEventListener('pointerdown', e => { if (e.button) return; go(d)(); buzz(6); hold = setTimeout(() => { rep = setInterval(go(d), 90); }, 450); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, () => { clearTimeout(hold); clearInterval(rep); });
-    btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(d)(); } });
+  for (const [btn, d] of [
+    [minus, -1],
+    [plus, 1]
+  ]) {
+    btn.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      go(d)();
+      buzz(6);
+      hold = setTimeout(() => {
+        rep = setInterval(go(d), 90);
+      }, 450);
+    });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel'])
+      btn.addEventListener(ev, () => {
+        clearTimeout(hold);
+        clearInterval(rep);
+      });
+    btn.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        go(d)();
+      }
+    });
   }
-  input.addEventListener('input', () => { const v = parse(input.value); if (Number.isFinite(v) && v >= min && v <= max) set(v); });
-  input.addEventListener('blur', () => { input.value = format(get()); });
+  input.addEventListener('input', () => {
+    const v = parse(input.value);
+    if (Number.isFinite(v) && v >= min && v <= max) set(v);
+  });
+  input.addEventListener('blur', () => {
+    input.value = format(get());
+  });
 }
 
 /* ---------- Démarrage ---------- */
 export function initUi(a) {
   api = a;
-  initThemes(); initSettings(); initMode(); initZoom(); initEditor();
+  initThemes();
+  initSettings();
+  initMode();
+  initZoom();
+  initEditor();
   for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.go));
   $('miniwrap').addEventListener('click', () => goTab('sheet'));
   $('gauge').addEventListener('click', () => goTab('sheet'));
   $('prix').value = prefs.prix || '';
-  $('prix').addEventListener('input', () => { prefs.prix = $('prix').value; sauve(); refresh(); });
+  $('prix').addEventListener('input', () => {
+    prefs.prix = $('prix').value;
+    sauve();
+    refresh();
+  });
   $('fab').addEventListener('click', () => $('file').click());
-  for (const id of ['zindiv', 'zsvg', 'outpng', 'outpsd', 'outpdf', 'zmock']) $(id).addEventListener('change', () => { if (id === 'zmock') mockTouche = true; refresh(); });
+  for (const id of ['zindiv', 'zsvg', 'outpng', 'outpsd', 'outpdf', 'zmock'])
+    $(id).addEventListener('change', () => {
+      if (id === 'zmock') mockTouche = true;
+      refresh();
+    });
   $('pack').addEventListener('input', refresh);
-  $('pack').addEventListener('keydown', e => { if (e.key === 'Enter') $('pack').blur(); });
+  $('pack').addEventListener('keydown', e => {
+    if (e.key === 'Enter') $('pack').blur();
+  });
   document.addEventListener('gsg:update', refresh);
   syncControls();
 }

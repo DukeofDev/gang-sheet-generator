@@ -12,7 +12,14 @@ self.onmessage = async e => {
   const {type, charge} = e.data;
   try {
     const outils = type === 'trace' ? {tracer: await chargerTraceur()} : {};
-    const resultat = await executer(type, charge, texte => self.postMessage({type: 'progres', texte}), outils);
+    const resultat = await executer(
+      type,
+      charge,
+      texte => self.postMessage({type: 'progres', texte}),
+      outils
+    );
     self.postMessage({type: 'fini', resultat});
-  } catch (err) { self.postMessage({type: 'erreur', message: (err && err.message) || String(err)}); }
+  } catch (err) {
+    self.postMessage({type: 'erreur', message: (err && err.message) || String(err)});
+  }
 };

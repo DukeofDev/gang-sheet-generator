@@ -27,19 +27,22 @@ test('ajouteMiroir : suffixe _miroir seulement si le miroir est actif', () => {
 
 import {nomPng, nomGangsheet, nomPsd} from '../js/noms-fichiers.js';
 
-test('nom d\'un design du pack : nom-du-pack_01_3po_300dpi.png', () => {
+test("nom d'un design du pack : nom-du-pack_01_3po_300dpi.png", () => {
   assert.equal(nomPng('Mon Pack', 1, 3, 300, false), 'mon-pack_01_3po_300dpi.png');
   assert.equal(nomPng('Été 2024', 12, 2.5, 300, false), 'ete-2024_12_2.5po_300dpi.png');
 });
 
-test('nom d\'un design : le miroir ajoute _miroir avant l\'extension', () => {
+test("nom d'un design : le miroir ajoute _miroir avant l'extension", () => {
   assert.equal(nomPng('pack', 3, 3, 300, true), 'pack_03_3po_300dpi_miroir.png');
 });
 
-test('nom d\'une feuille : nom-du-pack_gangsheet-8.5x11_page1.png', () => {
+test("nom d'une feuille : nom-du-pack_gangsheet-8.5x11_page1.png", () => {
   assert.equal(nomGangsheet('Mon Pack', '8.5x11', 1, 'png', false), 'mon-pack_gangsheet-8.5x11_page1.png');
   assert.equal(nomGangsheet('Mon Pack', '22x24', 3, 'pdf', false), 'mon-pack_gangsheet-22x24_page3.pdf');
-  assert.equal(nomGangsheet('Mon Pack', '8.5x11', 2, 'psd', true), 'mon-pack_gangsheet-8.5x11_page2_miroir.psd');
+  assert.equal(
+    nomGangsheet('Mon Pack', '8.5x11', 2, 'psd', true),
+    'mon-pack_gangsheet-8.5x11_page2_miroir.psd'
+  );
 });
 
 test('pack sans nom : nom par défaut propre', () => {
@@ -51,7 +54,10 @@ test('nomPsd : même schéma que la feuille', () => {
   assert.equal(nomPsd('A b', '13x19', 1, false), 'a-b_gangsheet-13x19_page1.psd');
 });
 
-test('aucun nom ne contient d\'espace, d\'accent ou de caractère spécial', () => {
-  for (const n of [nomPng('Crème & Co!', 7, 4.25, 300, true), nomGangsheet('Écran 50%', '8.5x14', 10, 'png', true)])
+test("aucun nom ne contient d'espace, d'accent ou de caractère spécial", () => {
+  for (const n of [
+    nomPng('Crème & Co!', 7, 4.25, 300, true),
+    nomGangsheet('Écran 50%', '8.5x14', 10, 'png', true)
+  ])
     assert.match(n, /^[a-z0-9._-]+$/);
 });

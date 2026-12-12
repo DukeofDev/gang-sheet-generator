@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {nomPropre, nomUnique} from '../js/nettoyage.js';
 
-test('retire l\'extension et le chemin', () => {
+test("retire l'extension et le chemin", () => {
   assert.equal(nomPropre('dossier/Chat noir.png'), 'Chat noir');
   assert.equal(nomPropre('C:\\Users\\eric\\Loup.JPG'), 'Loup');
 });
@@ -19,7 +19,7 @@ test('remplace _ et - par des espaces, supprime les espaces en double', () => {
   assert.equal(nomPropre('chat__noir---mignon.png'), 'chat noir mignon');
   assert.equal(nomPropre('  Chat   noir  .png'), 'Chat noir');
 });
-test('garde les accents (le slug s\'en occupe à l\'export) et coupe à 40 caractères', () => {
+test("garde les accents (le slug s'en occupe à l'export) et coupe à 40 caractères", () => {
   assert.equal(nomPropre('Été en famille.webp'), 'Été en famille');
   assert.ok(nomPropre('a'.repeat(80) + '.png').length <= 40);
 });

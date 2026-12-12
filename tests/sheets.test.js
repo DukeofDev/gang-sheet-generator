@@ -3,8 +3,20 @@ import assert from 'node:assert/strict';
 import {PRESETS, presetById, customSheet, sheetId, sheetPx} from '../js/sheets.js';
 
 test('préréglages : 8,5×11, 8,5×14, 11×17, 13×19 et 22×24', () => {
-  assert.deepEqual(PRESETS.map(p => p.id), ['8.5x11', '8.5x14', '11x17', '13x19', '22x24']);
-  assert.deepEqual(PRESETS.map(p => [p.w, p.h]), [[8.5, 11], [8.5, 14], [11, 17], [13, 19], [22, 24]]);
+  assert.deepEqual(
+    PRESETS.map(p => p.id),
+    ['8.5x11', '8.5x14', '11x17', '13x19', '22x24']
+  );
+  assert.deepEqual(
+    PRESETS.map(p => [p.w, p.h]),
+    [
+      [8.5, 11],
+      [8.5, 14],
+      [11, 17],
+      [13, 19],
+      [22, 24]
+    ]
+  );
   assert.match(presetById('13x19').note, /sublimation/);
   assert.match(presetById('22x24').note, /DTF/);
 });

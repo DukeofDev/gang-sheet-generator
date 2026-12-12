@@ -11,9 +11,14 @@ import {ameliorer} from './ameliorer.js';
 export async function executer(type, charge, progres, outils) {
   if (type === 'masque') return autoMask(charge.img, charge.tol);
   if (type === 'trace') {
-    const tracer = outils.tracer; if (!tracer) throw new Error('La bibliothèque de vectorisation n\'a pas pu se charger.');
+    const tracer = outils.tracer;
+    if (!tracer) throw new Error("La bibliothèque de vectorisation n'a pas pu se charger.");
     return traceRgba(tracer, charge.img, charge.opts, progres);
   }
-  if (type === 'ameliorer') return ameliorer(charge.data, charge.width, charge.height, {debruit: charge.debruit, nettete: charge.nettete});
+  if (type === 'ameliorer')
+    return ameliorer(charge.data, charge.width, charge.height, {
+      debruit: charge.debruit,
+      nettete: charge.nettete
+    });
   throw new Error('Tâche inconnue : ' + type);
 }

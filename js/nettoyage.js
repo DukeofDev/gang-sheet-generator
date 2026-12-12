@@ -4,12 +4,16 @@
 export function nomPropre(fichier) {
   let s = String(fichier).split(/[\\/]/).pop().normalize('NFC');
   s = s.replace(/\.[^.]*$/, '');
-  s = s.replace(/[_\-]+/g, ' ')
+  s = s
+    .replace(/[_-]+/g, ' ')
     .replace(/\((\d+)\)/g, ' ')
     .replace(/\b(copie de|copy of)\b/gi, ' ')
     .replace(/\b(copie|copy|finale?)\b/gi, ' ')
     .replace(/\bv\d+\b/gi, ' ')
-    .replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40)
+    .trim();
   return s || 'design';
 }
 

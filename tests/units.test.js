@@ -12,8 +12,8 @@ test('mm <-> pouces', () => {
 test('mm -> pixels à 300 DPI, arrondi vers le haut', () => {
   assert.equal(DPI, 300);
   assert.equal(mmToPx(25.4), 300);
-  assert.equal(mmToPx(6.35), 75);       // 1/4 po exactement : pas de pixel en trop à cause des flottants
-  assert.equal(mmToPx(3), 36);          // 35,43 -> 36
+  assert.equal(mmToPx(6.35), 75); // 1/4 po exactement : pas de pixel en trop à cause des flottants
+  assert.equal(mmToPx(3), 36); // 35,43 -> 36
   assert.equal(mmToPx(0), 0);
 });
 
