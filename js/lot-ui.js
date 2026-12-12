@@ -1,6 +1,7 @@
 // Barre d'actions en lot de l'écran Designs. La logique est dans lot.js ; ici, l'affichage et la sélection.
 import {instantane, restaurer, appliquerLargeur, appliquerQuantite, appliquerRotation, selectionnerProblemes, sourcesADetourer, PileAnnuler, LARGEUR_MAX, QTE_MAX} from './lot.js';
 import {fmt, parseNum} from './units.js';
+import {planVariantes, TAILLES_VARIANTES} from './variantes.js';
 
 const $ = id => document.getElementById(id);
 
@@ -15,6 +16,7 @@ export function initLot(api) {
     for (const li of document.querySelectorAll('#list .item')) li.classList.toggle('picked', ids.has(+li.dataset.id));
     const n = ids.size; $('lotcount').textContent = n + (n > 1 ? ' choisis' : ' choisi');
     for (const b of ['lotw', 'lotq', 'lotrot', 'lotdet', 'lotdel']) $(b).disabled = !n;
+    $('lotvar').disabled = !all.length;
     $('lotundo').disabled = !pile.taille; $('lotundo').textContent = pile.taille ? 'Annuler : ' + pile.dernier() : 'Annuler';
     $('selrow').hidden = !all.length && !actif;
   };
@@ -26,7 +28,7 @@ export function initLot(api) {
     pile.empiler(nom, defaire); api.buzz(); rendre();
     api.toast(nom, {label: 'Annuler', run: async () => { await pile.annuler(); rendre(); }});
   };
-  const fermerPanneau = () => { panneau = null; snapPanneau = null; $('lotpanel').hidden = true; };
+  const fermerPanneau = () => { panneau = null; snapPanneau = null; $('lotpanel').hidden = true; $('varpanel').hidden = true; };
 
   $('selmode').addEventListener('click', () => mode(!actif));
   $('lotdone').addEventListener('click', () => mode(false));
@@ -79,6 +81,21 @@ export function initLot(api) {
       fait(src.length + (src.length > 1 ? ' images détourées' : ' image détourée'), async () => { for (const s of src) await api.retablirFond(s); api.refreshAll(); api.later(); });
     } catch (e) { api.toast('Détourage impossible : ' + (e && e.message || e)); }
     $('lotdet').disabled = false; api.refreshAll(); api.later(); rendre();
+  });
+  // Variantes : mêmes images, autres tailles. Sans sélection, on part de tous les designs.
+  const choixVar = new Set(TAILLES_VARIANTES);
+  for (const t of TAILLES_VARIANTES) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = fmt(t) + ' po'; b.setAttribute('aria-pressed', 'true');
+    b.addEventListener('click', () => { if (choixVar.has(t)) choixVar.delete(t); else choixVar.add(t); b.setAttribute('aria-pressed', String(choixVar.has(t))); b.classList.toggle('on', choixVar.has(t)); });
+    b.classList.add('on'); $('varchips').append(b);
+  }
+  $('lotvar').addEventListener('click', () => { const v = $('varpanel').hidden; fermerPanneau(); $('varpanel').hidden = !v; });
+  $('varcreate').addEventListener('click', () => {
+    const tous = api.entries(), base = ids.size ? ids : new Set(tous.map(e => e.id)), plan = planVariantes(tous, base, [...choixVar]);
+    if (!plan.length) { api.toast(choixVar.size ? 'Ces tailles existent déjà' : 'Choisis au moins une taille'); return; }
+    const defaire = api.creerVariantes(plan), bas = plan.filter(p => p.dpiBas).length;
+    $('varpanel').hidden = true;
+    fait(plan.length + (plan.length > 1 ? ' variantes créées' : ' variante créée') + (bas ? ' · ' + bas + ' sous 200 DPI' : ''), defaire);
   });
   $('lotundo').addEventListener('click', async () => { const n = await pile.annuler(); if (n) { api.buzz(); api.toast('Annulé : ' + n); } rendre(); });
   document.addEventListener('gsg:update', rendre);

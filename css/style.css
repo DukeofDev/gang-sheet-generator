@@ -219,3 +219,4 @@ body.selecting .item .in>*{pointer-events:none}body.selecting .item .in{cursor:p
 .item .pickbox{display:none}body.selecting .item .pickbox{display:grid;position:absolute;left:8px;top:8px;width:26px;height:26px;place-items:center;border:2px solid var(--mute);border-radius:50%;background:var(--card);color:transparent;font-size:15px;z-index:2}
 .item.picked{outline:2px solid var(--acctext);outline-offset:-2px}body.selecting .item.picked .pickbox{background:var(--acc);border-color:var(--acctext);color:var(--accink)}
 @media (min-width:1000px){#lotbar{left:0;right:auto;width:100%}}
+.varchips{display:flex;gap:6px;flex:1;flex-wrap:wrap}.varchips .chip{min-height:44px;padding:6px 14px;cursor:pointer}#varcreate{min-height:44px}

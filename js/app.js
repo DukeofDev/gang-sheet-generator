@@ -156,6 +156,18 @@ function retirerPlusieurs(list) {
   }, 30000);
   return () => { annule = true; for (const [e, i] of pos) if (sources.has(e.source.id)) entries.splice(Math.min(i, entries.length), 0, e); renderList(); later(); };
 }
+/** Crée les variantes (même image, autre largeur) juste après leur design d'origine ; renvoie la fonction qui les retire. */
+function creerVariantes(plan) {
+  const crees = [];
+  for (const p of plan) {
+    const o = entries.find(e => e.id === p.depuisId); if (!o) continue;
+    const c = {id: nextEntry++, source: o.source, name: p.nom, widthIn: p.widthIn, qty: p.qty, rotate: o.rotate};
+    let i = entries.indexOf(o) + 1; while (i < entries.length && crees.includes(entries[i])) i++;
+    entries.splice(i, 0, c); crees.push(c);
+  }
+  renderList(); later();
+  return () => { for (const c of crees) { const i = entries.indexOf(c); if (i >= 0) entries.splice(i, 1); } renderList(); later(); };
+}
 async function retablirFond(src) {
   await src.ensureWork(); src.rmbg = false; src.maskChanged(); await src.prepare(); markS(src);
   if (cur() !== src) src.release();
@@ -596,7 +608,7 @@ $('maxdpi').addEventListener('click', () => {
 });
 
 /** Ce que l'interface affiche (résumé du pack, contrôle avant export). Lecture seule. */
-function packName() { const p = $('pack').value.trim(); if (p) return p; return entries.length ? entries[0].name : 'pack'; }
+function packName() { const p = $('pack').value.trim(); if (p) return p; if (view && view.plan.pages[0]) return exportName(view); return entries.length ? entries[0].name : 'pack'; }
 function uiState() {
   const sh = sheet(), planOk = !!plan && sh.ok, placed = planOk ? plan.pages.reduce((t, p) => t + p.items.length, 0) : 0;
   const aDetourer = entries.filter(e => e.source.fondEtat() === 'opaque').length;
@@ -786,7 +798,7 @@ goLabel();
 applyDefaults();
 initLot({
   entries: () => entries, problemesDe: entryProblems, retirerPlusieurs, detourer: async s => { await detourerAuto(s); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } },
-  retablirFond, refreshAll: () => { for (const e of entries) { refreshItem(e); const li = e.el; if (li) { li.querySelector('.w').value = fmt(e.widthIn); li.querySelector('.q').value = e.qty; } } syncTaille(); },
+  retablirFond, creerVariantes, refreshAll: () => { for (const e of entries) { refreshItem(e); const li = e.el; if (li) { li.querySelector('.w').value = fmt(e.widthIn); li.querySelector('.q').value = e.qty; } } syncTaille(); },
   later: () => later(), toast, buzz,
 });
 initRecettes({
