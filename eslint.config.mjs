@@ -24,16 +24,16 @@ export default [
       'no-empty': 'error',
       'no-else-return': 'error',
       'no-lonely-if': 'error',
-      'no-nested-ternary': 'warn',
+      'no-nested-ternary': 'error',
       'no-useless-return': 'error',
       'no-unneeded-ternary': 'error',
       // Size limits: keep functions small enough to read and test.
-      complexity: ['warn', 15],
-      'max-depth': ['warn', 4],
-      'max-params': ['warn', 6],
-      'max-lines-per-function': ['warn', {max: 60, skipBlankLines: true, skipComments: true}],
+      complexity: ['error', 15],
+      'max-depth': ['error', 4],
+      'max-params': ['error', 6],
+      'max-lines-per-function': ['error', {max: 60, skipBlankLines: true, skipComments: true}],
       'max-len': [
-        'warn',
+        'error',
         {
           code: 120,
           ignoreUrls: true,

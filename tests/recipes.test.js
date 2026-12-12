@@ -23,7 +23,7 @@ const fakeStorage = (init = {}) => {
   };
 };
 
-test('les 5 recettes demandées existent, avec des réglages valides', () => {
+test('the 5 requested recipes exist, with valid settings', () => {
   assert.deepEqual(
     RECIPES.map(r => r.label),
     ['Pack Etsy sublimation', 'Gang sheet DTF', 'Stickers', 'Mug / tumbler', 'T-shirt']
@@ -39,7 +39,7 @@ test('les 5 recettes demandées existent, avec des réglages valides', () => {
     assert.ok(r.description.length > 10);
   }
 });
-test('Sublimation = miroir ; DTF = grande feuille sans miroir', () => {
+test('Sublimation = mirror; DTF = big sheet without mirror', () => {
   const s = recipeById('etsy-sublimation'),
     d = recipeById('dtf');
   assert.equal(s.mirror, true);
@@ -47,15 +47,15 @@ test('Sublimation = miroir ; DTF = grande feuille sans miroir', () => {
   assert.equal(d.mirror, false);
   assert.equal(d.sheet, '22x24');
 });
-test('le pack Etsy propose 2, 3 et 4 po', () => {
+test('the Etsy pack offers 2, 3 and 4 in', () => {
   assert.deepEqual(recipeById('etsy-sublimation').sizes, [2, 3, 4]);
 });
-test('recetteParId : inconnue → undefined ; cherche aussi dans les recettes perso', () => {
+test('recipeById: unknown -> undefined; also looks in the personal recipes', () => {
   assert.equal(recipeById('nimporte'), undefined);
-  const custom = [{id: 'perso-a', label: 'A'}];
-  assert.equal(recipeById('perso-a', custom).label, 'A');
+  const custom = [{id: 'custom-a', label: 'A'}];
+  assert.equal(recipeById('custom-a', custom).label, 'A');
 });
-test('recette perso : créée depuis les réglages, validée, rangée en stockage', () => {
+test('personal recipe: created from the settings, validated, stored', () => {
   const st = fakeStorage();
   const r = recipeFromSettings({
     name: '  Mon pack  été ',
@@ -68,13 +68,13 @@ test('recette perso : créée depuis les réglages, validée, rangée en stockag
     outputs: {indiv: true, svg: false, png: true, psd: false, pdf: true}
   });
   assert.equal(r.label, 'Mon pack été');
-  assert.match(r.id, /^perso-/);
+  assert.match(r.id, /^custom-/);
   assert.equal(r.custom, true);
   const selectedList = saveRecipe(st, r);
   assert.equal(selectedList.length, 1);
   assert.deepEqual(loadRecipes(st), selectedList);
 });
-test('enregistrer sous le même nom remplace au lieu de dupliquer', () => {
+test('saving under the same name replaces instead of duplicating', () => {
   const st = fakeStorage();
   const base = {
     name: 'Pack',
@@ -91,7 +91,7 @@ test('enregistrer sous le même nom remplace au lieu de dupliquer', () => {
   assert.equal(selectedList.length, 1);
   assert.equal(selectedList[0].sheet, '13x19');
 });
-test('supprimer une recette perso', () => {
+test('delete a personal recipe', () => {
   const st = fakeStorage();
   const r = recipeFromSettings({
     name: 'X',
@@ -107,18 +107,18 @@ test('supprimer une recette perso', () => {
   assert.deepEqual(deleteRecipe(st, r.id), []);
   assert.deepEqual(loadRecipes(st), []);
 });
-test("stockage abîmé ou recette invalide : ignorée, jamais d'exception", () => {
-  assert.deepEqual(loadRecipes(fakeStorage({'gsg.recettes': '{pas du json'})), []);
+test('damaged storage or invalid recipe: ignored, never an exception', () => {
+  assert.deepEqual(loadRecipes(fakeStorage({'gsg.recipes': '{pas du json'})), []);
   const st = fakeStorage({
-    'gsg.recettes': JSON.stringify([
-      {id: 'perso-z', label: 'Z', sheet: 'inconnue', mode: 'dtf', sizes: [1], outputs: {png: true}},
+    'gsg.recipes': JSON.stringify([
+      {id: 'custom-z', label: 'Z', sheet: 'inconnue', mode: 'dtf', sizes: [1], outputs: {png: true}},
       null,
       5
     ])
   });
   assert.deepEqual(loadRecipes(st), []);
 });
-test('recetteDepuisReglages refuse un nom vide et nettoie les tailles', () => {
+test('recipeFromSettings refuses an empty name and cleans the sizes', () => {
   assert.throws(
     () =>
       recipeFromSettings({
@@ -145,7 +145,7 @@ test('recetteDepuisReglages refuse un nom vide et nettoie les tailles', () => {
   });
   assert.deepEqual(r.sizes, [3, 5]);
 });
-test("un stockage qui refuse l'écriture ne casse rien", () => {
+test('a storage that refuses writes breaks nothing', () => {
   const st = {
     getItem: () => null,
     setItem: () => {
@@ -164,7 +164,7 @@ test("un stockage qui refuse l'écriture ne casse rien", () => {
   });
   assert.throws(() => saveRecipe(st, r), /enregistr/i);
 });
-test('tousLesChoix : recettes intégrées puis personnelles', () => {
+test('allRecipeChoices: built-in recipes then personal ones', () => {
   const st = fakeStorage();
   saveRecipe(
     st,

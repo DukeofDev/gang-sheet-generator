@@ -12,32 +12,32 @@ function img(W, H, f) {
 const square = (x, y) => (x >= 10 && x < 20 && y >= 10 && y < 20 ? [200, 30, 30, 255] : [0, 0, 0, 0]);
 const at = (r, x, y) => Array.from(r.rgba.slice((y * r.w + x) * 4, (y * r.w + x) * 4 + 4));
 
-test('pxContour : mm → pixels à 300 DPI, 0 reste 0', () => {
+test('outlinePx: mm -> pixels at 300 DPI, 0 stays 0', () => {
   assert.equal(outlinePx(0, 300), 0);
   assert.equal(outlinePx(2, 300), 24);
   assert.equal(outlinePx(0.5, 300), 6);
 });
-test('parseCouleur : #rrggbb et noms usuels, sinon blanc', () => {
+test('parseColor: #rrggbb and common names, otherwise white', () => {
   assert.deepEqual(parseColor('#ff8000'), [255, 128, 0]);
   assert.deepEqual(parseColor('white'), [255, 255, 255]);
   assert.deepEqual(parseColor('???'), [255, 255, 255]);
 });
-test("contour : l'image grandit de px de chaque côté, le design reste centré", () => {
+test('outline: the image grows by px on each side, the design stays centred', () => {
   const r = addOutline(img(30, 30, square), 30, 30, 4, [255, 255, 255]);
   assert.equal(r.w, 38);
   assert.equal(r.h, 38);
   assert.deepEqual(at(r, 4 + 15, 4 + 15), [200, 30, 30, 255]);
 });
-test('contour : le pixel juste à côté du design est de la couleur du contour, plein', () => {
+test('outline: the pixel right next to the design is the outline colour, solid', () => {
   const r = addOutline(img(30, 30, square), 30, 30, 4, [0, 128, 255]);
   assert.deepEqual(at(r, 4 + 9, 4 + 15), [0, 128, 255, 255]);
 });
-test('contour : rond, pas carré — le coin du carré est plus proche que px mais pas la diagonale lointaine', () => {
+test('outline: round, not square — the square corner is closer than px but not the far diagonal', () => {
   const r = addOutline(img(30, 30, square), 30, 30, 4, [255, 255, 255]);
-  assert.equal(at(r, 4 + 9, 4 + 9)[3] > 200, true); // diagonale à 1,4 px : dans le contour
-  assert.equal(at(r, 4 + 6, 4 + 6)[3], 0); // diagonale à 5,6 px : dehors
+  assert.equal(at(r, 4 + 9, 4 + 9)[3] > 200, true); // diagonal at 1.4 px: inside the outline
+  assert.equal(at(r, 4 + 6, 4 + 6)[3], 0); // diagonal at 5.6 px: outside
 });
-test('contour : au-delà de px pixels, transparent', () => {
+test('outline: beyond px pixels, transparent', () => {
   const r = addOutline(img(30, 30, square), 30, 30, 4, [255, 255, 255]);
   assert.equal(at(r, 4 + 4, 4 + 15)[3], 0);
 });
@@ -47,7 +47,7 @@ test('contour : px = 0 ne change rien', () => {
   assert.equal(r.w, 30);
   assert.deepEqual(Array.from(r.rgba), Array.from(d));
 });
-test('contour : un design qui touche le bord est entièrement entouré (pas de coupe)', () => {
+test('outline: a design touching the edge is entirely surrounded (no cut)', () => {
   const r = addOutline(
     img(10, 10, () => [9, 9, 9, 255]),
     10,
@@ -59,13 +59,13 @@ test('contour : un design qui touche le bord est entièrement entouré (pas de c
   assert.deepEqual(at(r, 3, 3), [9, 9, 9, 255]);
 });
 
-/* ---- lignes de découpe ---- */
+/* ---- cut lines ---- */
 const bbox = p => {
   const xs = p.map(q => q[0]),
     ys = p.map(q => q[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 };
-test("découpe : un carré donne un polygone qui l'entoure", () => {
+test('cut: a square gives a polygon around it', () => {
   const ps = extractPolygons(img(30, 30, square), 30, 30);
   assert.equal(ps.length, 1);
   const [x0, y0, x1, y1] = bbox(ps[0]);
@@ -74,10 +74,10 @@ test("découpe : un carré donne un polygone qui l'entoure", () => {
     JSON.stringify(bbox(ps[0]))
   );
 });
-test('découpe : un carré se résume à peu de points (simplifié)', () => {
+test('cut: a square boils down to few points (simplified)', () => {
   assert.ok(extractPolygons(img(30, 30, square), 30, 30)[0].length <= 8);
 });
-test('découpe : un anneau ne donne que son contour extérieur', () => {
+test('cut: a ring gives only its outer contour', () => {
   const ps = extractPolygons(
     img(40, 40, (x, y) => {
       const d = Math.hypot(x - 20, y - 20);
@@ -90,7 +90,7 @@ test('découpe : un anneau ne donne que son contour extérieur', () => {
   const [x0, , x1] = bbox(ps[0]);
   assert.ok(x1 - x0 > 26);
 });
-test('découpe : deux formes séparées, deux polygones ; la poussière est ignorée', () => {
+test('cut: two separate shapes, two polygons; dust is ignored', () => {
   const ps = extractPolygons(
     img(60, 30, (x, y) =>
       (x >= 5 && x < 20 && y >= 5 && y < 20) ||
@@ -104,7 +104,7 @@ test('découpe : deux formes séparées, deux polygones ; la poussière est igno
   );
   assert.equal(ps.length, 2);
 });
-test('découpe : image vide → aucun polygone', () => {
+test('cut: empty image -> no polygon', () => {
   assert.deepEqual(
     extractPolygons(
       img(10, 10, () => [0, 0, 0, 0]),
@@ -114,7 +114,7 @@ test('découpe : image vide → aucun polygone', () => {
     []
   );
 });
-test("découpe : coordonnées dans l'image d'origine même si on analyse en réduit", () => {
+test('cut: coordinates in the original image even when analysing a reduced one', () => {
   const W = 1200,
     ps = extractPolygons(
       img(W, W, (x, y) => (x >= 400 && x < 800 && y >= 300 && y < 900 ? [1, 1, 1, 255] : [0, 0, 0, 0])),
@@ -128,7 +128,7 @@ test("découpe : coordonnées dans l'image d'origine même si on analyse en réd
 });
 
 /* ---- PDF ---- */
-test("PDF : lignes de découpe en couleur d'accompagnement CutContour, y inversé, sans toucher l'image", async () => {
+test('PDF: cut lines in the CutContour spot colour, y flipped, without touching the image', async () => {
   const row = new Uint8Array(40 * 4).fill(255);
   const withoutCuts = await buildPdfRows(40, 40, () => row),
     withCuts = await buildPdfRows(40, 40, () => row, {

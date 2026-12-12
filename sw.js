@@ -2,7 +2,7 @@
 // Strategy: network first (ignoring the browser's HTTP cache), the cache only when the network fails.
 // On every update: change VERSION here AND in js/version.js (a test checks they are identical),
 // and add any new file to the CACHED_FILES list (another test checks that no module is forgotten).
-const VERSION = '2026-12-12.31';
+const VERSION = '2026-12-12.32';
 const CACHE = 'gang-sheet-' + VERSION;
 const CACHED_FILES = [
   './',

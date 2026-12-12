@@ -21,7 +21,7 @@ function chunks(buf) {
 }
 const pixel = (x, y) => [(x * 13) & 255, (y * 7) & 255, (x + y) & 255, (x * y) % 3 === 0 ? 0 : 255];
 
-test('PNG en flux : signature, IHDR, pHYs 300 DPI, IDAT, IEND, CRC valides', async () => {
+test('streaming PNG: signature, IHDR, pHYs 300 DPI, IDAT, IEND, valid CRC', async () => {
   const W = 37,
     H = 21;
   const blob = await encodePngRows(
@@ -51,7 +51,7 @@ test('PNG en flux : signature, IHDR, pHYs 300 DPI, IDAT, IEND, CRC valides', asy
   assert.equal(cs[1].data.readUInt32BE(4), 11811);
 });
 
-test('PNG en flux : les pixels décodés sont exactement ceux fournis', async () => {
+test('streaming PNG: the decoded pixels are exactly the supplied ones', async () => {
   const W = 40,
     H = 25;
   const blob = await encodePngRows(
@@ -83,7 +83,7 @@ test('PNG en flux : les pixels décodés sont exactement ceux fournis', async ()
   }
 });
 
-test('PNG en flux : une grande feuille presque vide reste petite et rapide', async () => {
+test('streaming PNG: a big almost empty sheet stays small and fast', async () => {
   const W = 2550,
     H = 3300,
     row = new Uint8ClampedArray(W * 4);

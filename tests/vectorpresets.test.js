@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PRESETS, simplifyParams, svgWarning, MAX_SHAPES} from '../js/vectorpresets.js';
 
-test('deux préréglages : design plat / logo et photo', () => {
+test('two presets: flat design / logo and photo', () => {
   assert.deepEqual(Object.keys(PRESETS), ['logo', 'photo']);
   assert.match(PRESETS.logo.label, /logo/i);
   assert.match(PRESETS.photo.label, /photo/i);
@@ -10,10 +10,10 @@ test('deux préréglages : design plat / logo et photo', () => {
     assert.ok([4, 8, 16, 32, 64].includes(p.ncol));
     assert.ok(p.simp >= 0 && p.simp <= 100 && p.minArea >= 0 && [0, 1, 2].includes(p.noise));
   }
-  assert.ok(PRESETS.photo.minArea > PRESETS.logo.minArea, 'la photo ignore plus de petites formes');
+  assert.ok(PRESETS.photo.minArea > PRESETS.logo.minArea, 'the photo preset ignores more small shapes');
 });
 
-test('simplification : plus le curseur monte, moins il y a de détails', () => {
+test('simplification: the higher the slider, the fewer the details', () => {
   const lo = simplifyParams(0),
     mid = simplifyParams(50),
     hi = simplifyParams(100);
@@ -24,7 +24,7 @@ test('simplification : plus le curseur monte, moins il y a de détails', () => {
   assert.deepEqual(simplifyParams(500), simplifyParams(100));
 });
 
-test('avertissement au-delà de 2000 formes', () => {
+test('warning beyond 2000 shapes', () => {
   assert.equal(MAX_SHAPES, 2000);
   assert.equal(svgWarning(2000), null);
   assert.equal(svgWarning(10), null);

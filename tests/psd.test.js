@@ -6,7 +6,7 @@ function sprite(w, h, rgba) {
   return toPlanes(new Uint8ClampedArray(Array.from({length: w * h}, () => rgba).flat()), w, h);
 }
 
-test('rle : décodage PackBits identique à la source', () => {
+test('rle: PackBits decoding identical to the source', () => {
   const plane = new Uint8Array([5, 5, 5, 5, 1, 2, 3, 9, 9, 9, 9, 9, 0, 0]);
   const {counts, data} = rle(plane, 7, 2);
   const out = [];
@@ -27,7 +27,7 @@ test('rle : décodage PackBits identique à la source', () => {
   assert.deepEqual(out, [...plane]);
 });
 
-test('PSD : en-tête, taille, 300 DPI, un calque par copie', async () => {
+test('PSD: header, size, 300 DPI, one layer per copy', async () => {
   const s = sprite(10, 6, [200, 30, 60, 255]);
   const blob = buildPSD(100, 80, [
     {x: 5, y: 5, sprite: s},
@@ -44,24 +44,38 @@ test('PSD : en-tête, taille, 300 DPI, un calque par copie', async () => {
   assert.equal(b.readUInt16BE(22), 8); // profondeur
   assert.equal(b.readUInt16BE(24), 3); // RVB
   assert.equal(b.toString('latin1', 34, 38), '8BIM');
-  assert.equal(b.readUInt16BE(38), 1005); // résolution
+  assert.equal(b.readUInt16BE(38), 1005); // resolution
   assert.equal(b.readUInt32BE(46), 300 * 65536); // 300 DPI horizontal
   assert.equal(b.readUInt32BE(54), 300 * 65536); // 300 DPI vertical
-  assert.equal(b.readInt16BE(70), -3); // 3 calques (négatif : alpha du composite)
+  assert.equal(b.readInt16BE(70), -3); // 3 layers (negative: alpha of the composite)
 });
 
-test('PSD : les noms de calques personnalisés sont écrits', async () => {
+test('PSD: custom layer names are written', async () => {
   const s = sprite(4, 4, [0, 0, 0, 255]);
   const b = Buffer.from(await buildPSD(20, 20, [{x: 0, y: 0, sprite: s, name: 'mon-design'}]).arrayBuffer());
   assert.ok(b.includes(Buffer.from('mon-design')));
 });
 
-/** Relit l'image composite (RLE) d'un PSD produit par buildPSD. */
+/** PackBits-decodes b[o..end) into `plane`; returns the new offset. */
+function unpackBits(b, o, end, plane) {
+  while (o < end) {
+    const c = b.readInt8(o++);
+    if (c >= 0) {
+      for (let i = 0; i <= c; i++) plane.push(b[o++]);
+    } else if (c !== -128) {
+      const v = b[o++];
+      for (let i = 0; i < 1 - c; i++) plane.push(v);
+    }
+  }
+  return o;
+}
+
+/** Reads back the composite image (RLE) of a PSD produced by buildPSD. */
 function readComposite(b, W, H) {
   let o = 26;
-  o += 4 + b.readUInt32BE(o); // données de couleur
-  o += 4 + b.readUInt32BE(o); // ressources d'image
-  o += 4 + b.readUInt32BE(o); // calques et masques
+  o += 4 + b.readUInt32BE(o); // colour data
+  o += 4 + b.readUInt32BE(o); // image resources
+  o += 4 + b.readUInt32BE(o); // layers and masks
   assert.equal(b.readUInt16BE(o), 1);
   o += 2;
   const counts = [];
@@ -72,25 +86,14 @@ function readComposite(b, W, H) {
   const ch = [];
   for (let k = 0; k < 4; k++) {
     const plane = [];
-    for (let y = 0; y < H; y++) {
-      const end = o + counts[k * H + y];
-      while (o < end) {
-        const c = b.readInt8(o++);
-        if (c >= 0) {
-          for (let i = 0; i <= c; i++) plane.push(b[o++]);
-        } else if (c !== -128) {
-          const v = b[o++];
-          for (let i = 0; i < 1 - c; i++) plane.push(v);
-        }
-      }
-    }
+    for (let y = 0; y < H; y++) o = unpackBits(b, o, o + counts[k * H + y], plane);
     ch.push(plane);
   }
-  assert.equal(o, b.length, 'tout le fichier est consommé');
+  assert.equal(o, b.length, 'the whole file is consumed');
   return ch;
 }
 
-test("PSD : l'image composite est le design posé sur du blanc, avec son alpha", async () => {
+test('PSD: the composite image is the design on white, with its alpha', async () => {
   const W = 9,
     H = 5,
     s1 = sprite(3, 2, [200, 40, 20, 255]),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {planSheet} from '../js/multipack.js';
 import {proposeFill} from '../js/fill-space.js';
 
-// Générateur déterministe : mêmes designs à chaque exécution.
+// Deterministic generator: same designs at each run.
 function designs(n) {
   let s = 12345;
   const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -17,7 +17,7 @@ function designs(n) {
 }
 const sheet = {pageW: 3900, pageH: 5700, margin: 75, gap: 38};
 
-test('performance : 60 designs de tailles variées placés en moins de 2 s', () => {
+test('performance: 60 designs of varied sizes placed in under 2 s', () => {
   const d = designs(60),
     t = performance.now(),
     plan = planSheet({...sheet, designs: d}),
@@ -31,14 +31,14 @@ test('performance : 60 designs de tailles variées placés en moins de 2 s', () 
     'chaque copie est placée une fois'
   );
 });
-test('performance : 150 designs (limite haute) en moins de 5 s', () => {
+test('performance: 150 designs (upper limit) in under 5 s', () => {
   const t = performance.now();
   planSheet({...sheet, designs: designs(150)});
   const ms = performance.now() - t;
   console.log('# 150 designs :', Math.round(ms), 'ms');
   assert.ok(ms < 5000);
 });
-test('performance : proposition de remplissage sur 60 designs en moins de 2 s', () => {
+test('performance: fill proposal on 60 designs in under 2 s', () => {
   const t = performance.now();
   proposeFill({...sheet, designs: designs(60)});
   const ms = performance.now() - t;

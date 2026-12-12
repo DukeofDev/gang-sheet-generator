@@ -40,11 +40,11 @@ function chunks(buf) {
   return out;
 }
 
-test('crc32 : valeur de référence', () => {
+test('crc32: reference value', () => {
   assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926);
 });
 
-test('withDpi : insère pHYs (300 DPI = 11811 px/m) juste après IHDR, CRC valide', async () => {
+test('withDpi: inserts pHYs (300 DPI = 11811 px/m) right after IHDR, valid CRC', async () => {
   const blob = withDpi(new Uint8Array(tinyPng()), 300);
   const out = Buffer.from(await blob.arrayBuffer());
   const cs = chunks(out);
@@ -60,7 +60,7 @@ test('withDpi : insère pHYs (300 DPI = 11811 px/m) juste après IHDR, CRC valid
   assert.equal(blob.type, 'image/png');
 });
 
-test("withDpi : l'image décodée ne change pas", async () => {
+test('withDpi: the decoded image does not change', async () => {
   const src = tinyPng(),
     out = Buffer.from(await withDpi(new Uint8Array(src), 300).arrayBuffer());
   const a = zlib.inflateSync(chunks(src)[1].data),

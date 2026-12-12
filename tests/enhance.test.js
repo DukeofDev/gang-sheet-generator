@@ -22,7 +22,7 @@ const stdDev = (d, ch = 0) => {
 let randomSeed = 42;
 const seededRandom = () => (randomSeed = (randomSeed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 
-test('débruiter : un aplat bruité devient plus lisse', () => {
+test('denoiseImage: a noisy flat area becomes smoother', () => {
   const W = 40,
     H = 40,
     d = img(W, H, () => {
@@ -31,16 +31,16 @@ test('débruiter : un aplat bruité devient plus lisse', () => {
     });
   const before = stdDev(d);
   denoiseImage(d, W, H, 1);
-  assert.ok(stdDev(d) < before * 0.7, 'le bruit doit baisser nettement');
+  assert.ok(stdDev(d) < before * 0.7, 'the noise must drop clearly');
 });
-test('débruiter : un contour net est conservé', () => {
+test('denoiseImage: a sharp edge is kept', () => {
   const W = 40,
     H = 20,
     d = img(W, H, x => (x < 20 ? [10, 10, 10, 255] : [240, 240, 240, 255]));
   denoiseImage(d, W, H, 2);
-  assert.ok(d[(10 * W + 18) * 4] < 20 && d[(10 * W + 21) * 4] > 230, 'le bord noir/blanc reste net');
+  assert.ok(d[(10 * W + 18) * 4] < 20 && d[(10 * W + 21) * 4] > 230, 'the black/white edge stays sharp');
 });
-test("débruiter : l'alpha n'est jamais modifié", () => {
+test('denoiseImage: alpha is never modified', () => {
   const W = 10,
     H = 10,
     d = img(W, H, (x, y) => [100 + ((x * y) % 9), 100, 100, (x + y) % 2 ? 255 : 90]),
@@ -51,7 +51,7 @@ test("débruiter : l'alpha n'est jamais modifié", () => {
     a0
   );
 });
-test('rendre net : un bord flou gagne en contraste, un aplat ne bouge pas', () => {
+test('sharpenImage: a blurred edge gains contrast, a flat area does not move', () => {
   const W = 40,
     H = 10,
     blurred = img(W, H, x => {
@@ -65,7 +65,7 @@ test('rendre net : un bord flou gagne en contraste, un aplat ne bouge pas', () =
   sharpenImage(flatImage, W, H, 2);
   assert.ok(Array.from(flatImage).every((v, i) => (i % 4 === 3 ? v === 255 : v === 90)));
 });
-test('rendre net : jamais hors de 0 à 255, alpha intact', () => {
+test('sharpenImage: never outside 0 to 255, alpha intact', () => {
   const W = 20,
     H = 20,
     d = img(W, H, (x, y) => [(x * 13) % 256, (y * 29) % 256, 255, 200]);
@@ -78,7 +78,7 @@ test('niveau 0 : rien ne change', () => {
   enhance(d, 8, 8, {denoiseLevel: 0, sharpness: 0});
   assert.deepEqual(d, c);
 });
-test('la tâche « enhance » du Worker donne le même résultat que le calcul direct', async () => {
+test('the Worker "enhance" task gives the same result as the direct computation', async () => {
   const W = 30,
     H = 30,
     d = img(W, H, () => [120 + Math.round((seededRandom() - 0.5) * 20), 100, 80, 255]),

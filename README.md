@@ -74,10 +74,11 @@ puis ouvre http://localhost:8000.
 
 Le site est statique : aucun outil de compilation. GitHub Pages publie la branche `main`, à la racine.
 
-1. Modifie les fichiers et lance `node --test`.
+1. Modifie les fichiers, puis lance `npm test` et `npx eslint .` (les deux doivent être propres ; `npx prettier --write js tests` pour le formatage).
 2. Change le numéro de version, **aux deux endroits** : `js/version.js` et la constante `VERSION` de `sw.js` (un test vérifie qu'ils sont identiques).
 3. Si tu as ajouté un fichier, ajoute-le à la liste `CACHED_FILES` de `sw.js` (un test vérifie que tous les modules y sont).
-4. `git commit` puis `git push` : la nouvelle version est en ligne en une ou deux minutes.
+4. Si tu ajoutes du texte visible, mets-le dans `js/i18n/fr.js` **et** `js/i18n/en.js` : un test échoue si une clé manque d'un côté.
+5. `git commit` puis `git push` : la nouvelle version est en ligne en une ou deux minutes.
 
 Le cache hors-ligne va toujours chercher le réseau en premier. Quand tu es en ligne, tu as donc la dernière version publiée, jamais une ancienne copie.
 
@@ -86,9 +87,11 @@ Le cache hors-ligne va toujours chercher le réseau en premier. Quand tu es en l
 ```
 index.html            page unique (interface en français, traduite en anglais par js/i18n)
 css/style.css         styles
-js/                   modules ES : la logique pure est séparée de l'interface (app.js, ui.js, lot-ui.js, recettes-ui.js) ; worker.js + taches.js + ouvrier.js pour les calculs hors écran ; contour.js, decoupe.js, emboitage.js, svgpdf.js, fichier-projet.js, bibliotheque.js, memoire.js pour les fonctions plus récentes
+js/                   modules ES (code, noms et commentaires en anglais) : la logique pure est séparée de l'interface (app.js, ui.js, bulk-ui.js, recipes-ui.js) ; worker.js + tasks.js + task-runner.js pour les calculs hors écran ; i18n.js + i18n/fr.js + i18n/en.js pour les textes ; legacy.js pour relire les données des anciennes versions (clés françaises)
 js/vendor/            ImageTracer 1.2.6 (domaine public, Unlicense), minifié
-tests/                tests node --test
+tests/                tests node --test (dont un test qui vérifie les imports et un qui vérifie les catalogues fr/en)
+e2e/                  scénarios navigateur Playwright (voir e2e/README.md)
+eslint.config.mjs     règles ESLint (taille des fonctions, complexité, noms, ternaires imbriqués)
 sw.js                 service worker (cache hors-ligne prudent)
 manifest.webmanifest  installation comme application
 icons/                icônes

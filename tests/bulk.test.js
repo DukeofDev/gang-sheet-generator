@@ -26,7 +26,7 @@ const mk = () => [
   {id: 3, name: 'c', widthIn: 4, qty: 2, rotate: true, source: {id: 's1', backgroundState: () => 'opaque'}}
 ];
 
-test('même largeur pour la sélection seulement, les autres ne bougent pas', () => {
+test('same width for the selection only, the others do not move', () => {
   const e = mk();
   const n = applyWidth(e, new Set([1, 2]), 3.5);
   assert.equal(n, 2);
@@ -35,7 +35,7 @@ test('même largeur pour la sélection seulement, les autres ne bougent pas', ()
     [3.5, 3.5, 4]
   );
 });
-test('la largeur est bornée (jamais 0, jamais énorme) et arrondie au centième', () => {
+test('the width is bounded (never 0, never huge) and rounded to the hundredth', () => {
   const e = mk();
   applyWidth(e, new Set([1]), 0);
   assert.equal(e[0].widthIn, MIN_WIDTH);
@@ -44,9 +44,9 @@ test('la largeur est bornée (jamais 0, jamais énorme) et arrondie au centième
   applyWidth(e, new Set([1]), 2.3456);
   assert.equal(e[0].widthIn, 2.35);
   applyWidth(e, new Set([1]), NaN);
-  assert.equal(e[0].widthIn, 2.35, 'NaN ignoré');
+  assert.equal(e[0].widthIn, 2.35, 'NaN ignored');
 });
-test('même quantité : entier ≥ 0, bornée', () => {
+test('same quantity: integer >= 0, bounded', () => {
   const e = mk();
   applyQuantity(e, new Set([1, 3]), 12);
   assert.deepEqual(
@@ -60,7 +60,7 @@ test('même quantité : entier ≥ 0, bornée', () => {
   applyQuantity(e, new Set([2]), 1e9);
   assert.equal(e[1].qty, 9999);
 });
-test('rotation : tout activer, ou tout couper si déjà tout activé', () => {
+test('rotation: turn all on, or all off if already all on', () => {
   const e = mk();
   assert.equal(applyRotation(e, new Set([1, 2, 3])), true);
   assert.deepEqual(
@@ -73,7 +73,7 @@ test('rotation : tout activer, ou tout couper si déjà tout activé', () => {
     [false, false, false]
   );
 });
-test("annuler global : restaure largeur, quantité et rotation d'avant", () => {
+test('global undo: restores the previous width, quantity and rotation', () => {
   const e = mk(),
     snap = snapshot(e);
   applyWidth(e, new Set([1, 2, 3]), 5);
@@ -89,19 +89,19 @@ test("annuler global : restaure largeur, quantité et rotation d'avant", () => {
     ]
   );
 });
-test('le snapshot est une copie : modifier après ne le change pas', () => {
+test('the snapshot is a copy: changing afterwards does not alter it', () => {
   const e = mk(),
     snap = snapshot(e);
   e[0].widthIn = 9;
   assert.equal(snap[0].widthIn, 2);
 });
-test('« sélectionner les problèmes » : seulement ceux avec un vrai souci, pas les simples infos', () => {
+test('"select the problems": only those with a real issue, not the plain infos', () => {
   const e = mk(),
     pb = {1: [{severity: 'bad'}], 2: [{severity: 'info'}], 3: [{severity: 'warn'}]};
   assert.deepEqual([...selectProblemEntries(e, x => pb[x.id])].sort(), [1, 3]);
   assert.deepEqual([...selectProblemEntries(e, () => [])], []);
 });
-test('détourage en lot : chaque image à fond plein une seule fois, même partagée par 2 designs', () => {
+test('bulk cut-out: each solid-background image once, even if shared by 2 designs', () => {
   const e = mk();
   const l = sourcesNeedingCutout(e, new Set([1, 2, 3]));
   assert.deepEqual(
@@ -110,7 +110,7 @@ test('détourage en lot : chaque image à fond plein une seule fois, même parta
   );
   assert.deepEqual(sourcesNeedingCutout(e, new Set([2])), []);
 });
-test('pile Annuler : dernier fait, premier défait ; vide = rien', async () => {
+test('undo stack: last done, first undone; empty = nothing', async () => {
   const p = new UndoStack();
   const log = [];
   assert.equal(await p.undo(), null);
@@ -122,7 +122,7 @@ test('pile Annuler : dernier fait, premier défait ; vide = rien', async () => {
   assert.deepEqual(log, ['b', 'a']);
   assert.equal(p.last(), null);
 });
-test('la pile garde au plus 20 actions', () => {
+test('the stack keeps at most 20 actions', () => {
   const p = new UndoStack();
   for (let i = 0; i < 30; i++) p.push('x' + i, () => {});
   assert.equal(p.size, 20);

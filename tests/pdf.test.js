@@ -13,7 +13,7 @@ async function make(W, H) {
   return Buffer.from(await blob.arrayBuffer());
 }
 
-test('PDF : taille de page exacte (8,5 × 11 po = 612 × 792 points)', async () => {
+test('PDF: exact page size (8.5 x 11 in = 612 x 792 points)', async () => {
   const buf = await make(2550, 3300);
   const txt = buf.toString('latin1');
   assert.match(txt, /^%PDF-1\.4/);
@@ -23,11 +23,11 @@ test('PDF : taille de page exacte (8,5 × 11 po = 612 × 792 points)', async () 
 });
 
 test('PDF : 22 × 24 po = 1584 × 1728 points', async () => {
-  const buf = await make(60, 40); // image minuscule, mais taille de page demandée en pixels
+  const buf = await make(60, 40); // tiny image, but page size requested in pixels
   assert.match(buf.toString('latin1'), /\/MediaBox \[0 0 14\.4 9\.6\]/);
 });
 
-test('PDF : table xref cohérente, chaque objet est à sa place', async () => {
+test('PDF: consistent xref table, each object is in its place', async () => {
   const buf = await make(30, 20),
     txt = buf.toString('latin1');
   const start = +/startxref\s+(\d+)/.exec(txt)[1];
@@ -44,7 +44,7 @@ test('PDF : table xref cohérente, chaque objet est à sa place', async () => {
   });
 });
 
-test('PDF : couleurs RVB et transparence décodées = pixels fournis', async () => {
+test('PDF: decoded RGB colours and transparency = the supplied pixels', async () => {
   const W = 30,
     H = 20,
     buf = await make(W, H),

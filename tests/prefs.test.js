@@ -13,19 +13,19 @@ const fakeStorage = (init = {}) => {
   };
 };
 
-test("sans rien d'enregistré : les défauts, Graphite menthe, Sublimation", () => {
+test('nothing saved: the defaults, Graphite menthe, Sublimation', () => {
   const p = loadPrefs(fakeStorage());
   assert.deepEqual(p, DEFAULTS);
-  assert.equal(p.theme, 'graphite-menthe');
+  assert.equal(p.theme, 'graphite-mint');
   assert.equal(p.mode, 'sublimation');
   assert.equal(p.scheme, 'auto');
 });
-test("on retrouve ce qu'on a enregistré (feuille, marge, espace, mode, thème)", () => {
+test('what was saved is found again (sheet, margin, gap, mode, theme)', () => {
   const s = fakeStorage();
   assert.equal(
     savePrefs(s, {
       ...DEFAULTS,
-      theme: 'lavande',
+      theme: 'lavender',
       mode: 'dtf',
       sheet: '22x24',
       margin: '5',
@@ -36,7 +36,7 @@ test("on retrouve ce qu'on a enregistré (feuille, marge, espace, mode, thème)"
   );
   assert.deepEqual(loadPrefs(s), {
     ...DEFAULTS,
-    theme: 'lavande',
+    theme: 'lavender',
     mode: 'dtf',
     sheet: '22x24',
     margin: '5',
@@ -44,7 +44,7 @@ test("on retrouve ce qu'on a enregistré (feuille, marge, espace, mode, thème)"
     scheme: 'dark'
   });
 });
-test('valeurs invalides ou JSON cassé : retombe sur les défauts, sans planter', () => {
+test('invalid values or broken JSON: falls back to the defaults, without crashing', () => {
   assert.deepEqual(loadPrefs(fakeStorage({'gsg.prefs': '{pas du json'})), DEFAULTS);
   const p = loadPrefs(
     fakeStorage({
@@ -60,7 +60,7 @@ test('valeurs invalides ou JSON cassé : retombe sur les défauts, sans planter'
   );
   assert.deepEqual(p, DEFAULTS);
 });
-test("stockage indisponible : pas d'exception, enregistrer renvoie false", () => {
+test('storage unavailable: no exception, save returns false', () => {
   const corrupted = {
     getItem() {
       throw new Error('non');
@@ -73,7 +73,7 @@ test("stockage indisponible : pas d'exception, enregistrer renvoie false", () =>
   assert.equal(savePrefs(corrupted, DEFAULTS), false);
   assert.deepEqual(loadPrefs(null), DEFAULTS);
 });
-test('modes : sublimation = miroir + 13×19, DTF = sans miroir + 22×24', () => {
+test('modes: sublimation = mirror + 13x19, DTF = no mirror + 22x24', () => {
   assert.deepEqual(modeSettings('sublimation'), {mirror: true, sheet: '13x19'});
   assert.deepEqual(modeSettings('dtf'), {mirror: false, sheet: '22x24'});
   assert.deepEqual(Object.keys(MODES), ['sublimation', 'dtf']);

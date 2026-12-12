@@ -5,10 +5,10 @@ import {planVariants, VARIANT_SIZES} from '../js/variants.js';
 const src = (id, srcPx) => ({id, srcPx});
 const e = (id, name, widthIn, s, qty = 1) => ({id, name, widthIn, qty, rotate: true, source: s});
 
-test('par défaut 2, 3 et 4 po', () => {
+test('2, 3 and 4 in by default', () => {
   assert.deepEqual(VARIANT_SIZES, [2, 3, 4]);
 });
-test('crée une variante par taille manquante, avec la même image source (pas de réimport)', () => {
+test('creates one variant per missing size, with the same source image (no re-import)', () => {
   const s = src('s1', 2400),
     l = [e(1, 'chat', 3, s, 5)];
   const p = planVariants(l, new Set([1]), [2, 3, 4]);
@@ -26,7 +26,7 @@ test('crée une variante par taille manquante, avec la même image source (pas d
     'garde la quantité de départ'
   );
 });
-test('ne recrée pas une taille déjà présente pour la même image (même ré-exécutée)', () => {
+test('does not recreate a size already present for the same image (even when run again)', () => {
   const s = src('s1', 2400),
     l = [e(1, 'chat', 3, s), e(2, 'chat 2 po', 2, s)];
   assert.deepEqual(
@@ -34,14 +34,14 @@ test('ne recrée pas une taille déjà présente pour la même image (même ré-
     [4]
   );
 });
-test('une autre image avec la même taille ne bloque pas', () => {
+test('another image with the same size does not block', () => {
   const l = [e(1, 'a', 3, src('s1', 2400)), e(2, 'b', 2, src('s2', 2400))];
   assert.deepEqual(
     planVariants(l, new Set([1]), [2]).map(x => x.widthIn),
     [2]
   );
 });
-test("plusieurs designs sélectionnés : variantes de chacun, dans l'ordre", () => {
+test('several selected designs: variants of each, in order', () => {
   const l = [e(1, 'a', 3, src('s1', 2400)), e(2, 'b', 3, src('s2', 2400))];
   const p = planVariants(l, new Set([1, 2]), [2, 4]);
   assert.deepEqual(
@@ -49,8 +49,8 @@ test("plusieurs designs sélectionnés : variantes de chacun, dans l'ordre", () 
     ['a 2 po', 'a 4 po', 'b 2 po', 'b 4 po']
   );
 });
-test('signale les variantes trop grandes pour la résolution (sous 200 DPI), sans les bloquer', () => {
-  const l = [e(1, 'petit', 2, src('s1', 600))]; // 600 px : 300 DPI à 2 po, 150 DPI à 4 po
+test('reports variants too big for the resolution (under 200 DPI), without blocking them', () => {
+  const l = [e(1, 'small', 2, src('s1', 600))]; // 600 px: 300 DPI at 2 in, 150 DPI at 4 in
   const p = planVariants(l, new Set([1]), [3, 4]);
   assert.deepEqual(
     p.map(x => [x.widthIn, x.lowDpi]),
@@ -60,26 +60,26 @@ test('signale les variantes trop grandes pour la résolution (sous 200 DPI), san
     ]
   );
 });
-test("un SVG n'a jamais de problème de DPI", () => {
+test('an SVG never has a DPI problem', () => {
   const l = [e(1, 'logo', 2, src('s1', Infinity))];
   const p = planVariants(l, new Set([1]), [4, 20]);
   assert.ok(p.every(x => !x.lowDpi));
 });
-test('tailles invalides ignorées, doublons fusionnés, tri croissant', () => {
+test('invalid sizes ignored, duplicates merged, ascending sort', () => {
   const l = [e(1, 'a', 10, src('s1', 9000))];
   assert.deepEqual(
     planVariants(l, new Set([1]), [4, 'x', -1, 0, 3, 3, 99]).map(x => x.widthIn),
     [3, 4]
   );
 });
-test("le nom ne s'accumule pas : « chat 3 po » → « chat 2 po », pas « chat 3 po 2 po »", () => {
+test('the name does not pile up: "chat 3 po" -> "chat 2 po", not "chat 3 po 2 po"', () => {
   const l = [e(1, 'chat 3 po', 3, src('s1', 2400))];
   assert.equal(planVariants(l, new Set([1]), [2])[0].name, 'chat 2 po');
 });
-test('tailles décimales : nom lisible en français', () => {
+test('decimal sizes: readable name in French', () => {
   const l = [e(1, 'a', 3, src('s1', 2400))];
   assert.equal(planVariants(l, new Set([1]), [2.5])[0].name, 'a 2,5 po');
 });
-test('rien de sélectionné → rien à faire', () => {
+test('nothing selected -> nothing to do', () => {
   assert.deepEqual(planVariants([e(1, 'a', 3, src('s', 2400))], new Set(), [2]), []);
 });

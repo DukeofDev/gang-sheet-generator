@@ -3,9 +3,9 @@
 import {t} from './i18n.js';
 import {PRESETS} from './sheets.js';
 import {MODES} from './prefs.js';
-import {upgradeRecipe} from './legacy.js';
+import {upgradeRecipe, LEGACY_RECIPES_STORAGE_KEY} from './legacy.js';
 
-const STORAGE_KEY = 'gsg.recettes';
+const STORAGE_KEY = 'gsg.recipes';
 const OUTPUT_KEYS = ['indiv', 'svg', 'png', 'psd', 'pdf'];
 
 export const RECIPES = [
@@ -88,7 +88,10 @@ const slug = text =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'recette';
 
-/** A valid personal recipe (known sheet, known mode, readable margins, sizes and exports present), cleaned; otherwise null. */
+/**
+ * A valid personal recipe (known sheet, known mode, readable margins, sizes and exports present), cleaned; otherwise
+ * null.
+ */
 function sanitizeRecipe(r) {
   if (
     !r ||
@@ -124,7 +127,7 @@ export function recipeFromSettings({name, mode, sheet, mirror, margin, gap, size
     .trim();
   if (!label) throw new Error(t('recipe.nameRequired'));
   const r = sanitizeRecipe({
-    id: 'perso-' + slug(label),
+    id: 'custom-' + slug(label),
     label,
     mode,
     sheet,
@@ -144,7 +147,9 @@ export function recipeFromSettings({name, mode, sheet, mirror, margin, gap, size
 export function loadRecipes(storage) {
   let raw = [];
   try {
-    raw = JSON.parse((storage && storage.getItem(STORAGE_KEY)) || '[]');
+    raw = JSON.parse(
+      (storage && (storage.getItem(STORAGE_KEY) ?? storage.getItem(LEGACY_RECIPES_STORAGE_KEY))) || '[]'
+    );
   } catch {
     raw = [];
   }

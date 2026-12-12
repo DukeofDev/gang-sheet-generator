@@ -7,7 +7,7 @@ with sync_playwright() as p:
     pg.click('.tab[data-go=designs]')
     pg.set_input_files('#file',['asym.png','logo.svg','subject.jpg','small.png']); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=60000); pg.wait_for_timeout(1200)
     cards=pg.locator('#list .item')
-    # asym grand x3, les autres petits
+    # asym big x3, the others small
     for i,(w,q) in enumerate([('5',3),('1.5',1),('1.2',1),('1',1)]):
         c=cards.nth(i); c.locator('.w').fill(w); c.locator('.w').press('Enter'); c.locator('.q').fill(str(q)); c.locator('.q').press('Enter')
     pg.wait_for_timeout(800)

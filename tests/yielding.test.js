@@ -5,7 +5,7 @@ import {encodePngRows} from '../js/pngstream.js';
 import {buildPdfRows} from '../js/pdf.js';
 import {buildPSD, buildPSDAsync} from '../js/psd.js';
 
-test("budget : ne cède pas tant que le temps alloué n'est pas écoulé, puis cède et repart de zéro", async () => {
+test('budget: does not yield until the allotted time has elapsed, then yields and restarts from zero', async () => {
   let t = 0,
     yields = 0;
   const c = budget(
@@ -28,7 +28,7 @@ test("budget : ne cède pas tant que le temps alloué n'est pas écoulé, puis c
   assert.equal(await c(), true);
   assert.equal(yields, 2);
 });
-test('PNG : le résultat est identique avec ou sans cession, et on cède régulièrement', async () => {
+test('PNG: the result is identical with or without yielding, and it yields regularly', async () => {
   const W = 40,
     H = 200,
     row = y => new Uint8Array(W * 4).fill(y % 256);
@@ -41,7 +41,7 @@ test('PNG : le résultat est identique avec ou sans cession, et on cède réguli
   assert.deepEqual(Buffer.from(await a.arrayBuffer()), Buffer.from(await b.arrayBuffer()));
   assert.ok(yields >= 1);
 });
-test('PDF : le résultat est identique avec ou sans cession', async () => {
+test('PDF: the result is identical with or without yielding', async () => {
   const W = 40,
     H = 100,
     row = y => new Uint8Array(W * 4).fill(y % 256);
@@ -49,7 +49,7 @@ test('PDF : le résultat est identique avec ou sans cession', async () => {
     b = await buildPdfRows(W, H, row, {yieldNow: async () => true});
   assert.deepEqual(Buffer.from(await a.arrayBuffer()), Buffer.from(await b.arrayBuffer()));
 });
-test('PSD asynchrone : mêmes octets que la version synchrone, avec cessions', async () => {
+test('async PSD: same bytes as the sync version, with yielding', async () => {
   const n = 10 * 10,
     s = {w: 10, h: 10, p: [0, 1, 2, 3].map(k => new Uint8Array(n).fill(k * 60 + 10))};
   const items = [

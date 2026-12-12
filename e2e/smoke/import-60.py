@@ -10,7 +10,7 @@ with sync_playwright() as p:
     t=time.time(); pg.set_input_files('#file',files); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=180000); t1=time.time()-t
     pg.wait_for_function("document.getElementById('gauge') && !document.getElementById('gauge').hidden",timeout=60000); t2=time.time()-t
     print('60 designs PNG/JPG/WebP/SVG : import',round(t1,1),'s | première feuille + jauge',round(t2,1),'s | cartes',pg.locator('#list .item').count())
-    # replan seul : changer une quantité
+    # re-plan only: change a quantity
     c=pg.locator('#list .item').nth(5); t=time.time(); c.locator('.qp').click()
     pg.wait_for_function("document.getElementById('gaugetxt').textContent.length>0"); pg.wait_for_timeout(600)
     print('gauge:',pg.inner_text('#gaugetxt'),'| longtasks (ms):',sorted(pg.evaluate('window.__lt'),reverse=True)[:6],'| mémoire JS (Mo):',round(pg.evaluate('performance.memory?performance.memory.usedJSHeapSize/1048576:-1')))

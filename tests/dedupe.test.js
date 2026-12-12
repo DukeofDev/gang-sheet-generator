@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fnv1a, grayOf, dhash, hamming, groupDuplicates} from '../js/dedupe.js';
 
-// Image de test : disque + barre, dessinée à n'importe quelle taille.
+// Test image: disc + bar, drawn at any size.
 function scene(w, h, {noise = 0, mirror = false, inverted = false} = {}) {
   const px = new Uint8Array(w * h * 4);
   let s = 12345;
@@ -26,7 +26,7 @@ function scene(w, h, {noise = 0, mirror = false, inverted = false} = {}) {
 }
 const h = (w, hh, o) => dhash(grayOf(scene(w, hh, o), w, hh), w, hh);
 
-test("fnv1a : mêmes octets, même empreinte ; un octet change, l'empreinte change", () => {
+test('fnv1a: same bytes, same fingerprint; one byte changes, the fingerprint changes', () => {
   const a = new Uint8Array([1, 2, 3, 4]),
     b = new Uint8Array([1, 2, 3, 4]),
     c = new Uint8Array([1, 2, 3, 5]);
@@ -34,22 +34,22 @@ test("fnv1a : mêmes octets, même empreinte ; un octet change, l'empreinte chan
   assert.notEqual(fnv1a(a), fnv1a(c));
   assert.match(fnv1a(a), /^[0-9a-f]{16}$/);
 });
-test('grayOf : un pixel transparent devient gris moyen, un pixel opaque garde sa luminance', () => {
+test('grayOf: a transparent pixel becomes mid grey, an opaque pixel keeps its luminance', () => {
   const g = grayOf(new Uint8Array([255, 255, 255, 0, 0, 0, 0, 255]), 2, 1);
   assert.equal(g[0], 128);
   assert.equal(g[1], 0);
 });
-test('la même image à deux tailles donne presque la même empreinte', () => {
+test('the same image at two sizes gives almost the same fingerprint', () => {
   assert.ok(hamming(h(400, 400), h(97, 97)) <= 4);
 });
-test('un peu de bruit JPG ne change presque rien', () => {
+test('a little JPG noise changes almost nothing', () => {
   assert.ok(hamming(h(300, 300), h(300, 300, {noise: 24})) <= 6);
 });
-test('une image différente (miroir, négatif) est loin', () => {
+test('a different image (mirror, negative) is far away', () => {
   assert.ok(hamming(h(300, 300), h(300, 300, {mirror: true})) > 10);
   assert.ok(hamming(h(300, 300), h(300, 300, {inverted: true})) > 10);
 });
-test("groupes : doublons exacts d'un côté, quasi-doublons de l'autre, chacun avec ses id", () => {
+test('groups: exact duplicates on one side, near-duplicates on the other, each with its ids', () => {
   const A = h(300, 300),
     A2 = h(120, 120),
     B = h(300, 300, {mirror: true});
@@ -60,10 +60,10 @@ test("groupes : doublons exacts d'un côté, quasi-doublons de l'autre, chacun a
     {id: 4, exact: 'cc', dh: B}
   ]);
   assert.deepEqual(out.exactGroups, [[1, 2]]);
-  assert.deepEqual(out.near, [[1, 3]]); // 2 est déjà un doublon exact de 1 : pas répété
+  assert.deepEqual(out.near, [[1, 3]]); // 2 is already an exact duplicate of 1: not repeated
   assert.ok(!JSON.stringify(out).includes('4'));
 });
-test('groupes : sans empreinte, pas de comparaison (SVG, erreur) et pas de plantage', () => {
+test('groups: without a fingerprint, no comparison (SVG, error) and no crash', () => {
   const out = groupDuplicates([
     {id: 1, exact: 'aa', dh: null},
     {id: 2, exact: 'bb', dh: null}
@@ -71,10 +71,10 @@ test('groupes : sans empreinte, pas de comparaison (SVG, erreur) et pas de plant
   assert.deepEqual(out, {exactGroups: [], near: []});
 });
 
-test('un design réduit, dont le bord anticrénelé est différent, reste un quasi-doublon', () => {
+test('a reduced design, whose anti-aliased edge is different, stays a near-duplicate', () => {
   const large = scene(600, 300),
     renderSmallSprite = scene(246, 126);
-  // bord flou : 2 pixels de contour semi-transparents sur la petite version seulement
+  // blurred edge: 2 semi-transparent outline pixels on the small version only
   for (let x = 0; x < 246; x++)
     for (const y of [0, 1, 124, 125]) renderSmallSprite[(y * 246 + x) * 4 + 3] = 90;
   for (let y = 0; y < 126; y++)

@@ -9,7 +9,7 @@ const PW = 2550,
   G = 36;
 const plan = (designs, o = {}) => planSheet({pageW: PW, pageH: PH, margin: M, gap: G, designs, ...o});
 
-/** Aucun chevauchement, `gap` entre deux designs, marge respectée. */
+/** No overlap, `gap` between two designs, margin respected. */
 function verify(pages) {
   for (const pg of pages) {
     const it = pg.items;
@@ -31,14 +31,14 @@ function verify(pages) {
 }
 const count = pages => pages.reduce((t, p) => t + p.items.length, 0);
 
-test("un seul design : même capacité que l'ancien remplissage (15 carrés de 2 po)", () => {
+test('a single design: same capacity as the old fill (15 squares of 2 in)', () => {
   const r = plan([{id: 'a', w: 600, h: 600, qty: 15, rotate: false}]);
   assert.equal(r.pages.length, 1);
   assert.equal(r.pages[0].items.length, 15);
   verify(r.pages);
 });
 
-test('un seul design : le 16e passe sur la page 2', () => {
+test('a single design: the 16th goes on page 2', () => {
   const r = plan([{id: 'a', w: 600, h: 600, qty: 16, rotate: false}]);
   assert.equal(r.pages.length, 2);
   assert.deepEqual(
@@ -48,7 +48,7 @@ test('un seul design : le 16e passe sur la page 2', () => {
   verify(r.pages);
 });
 
-test('un seul design avec rotation : autant que le meilleur remplissage exact', () => {
+test('a single design with rotation: as many as the best exact fill', () => {
   const cap = pack(PW - 2 * M, PH - 2 * M, 1000, 700, G, true).length;
   const r = plan([{id: 'a', w: 1000, h: 700, qty: cap, rotate: true}]);
   assert.equal(r.pages.length, 1);
@@ -56,7 +56,7 @@ test('un seul design avec rotation : autant que le meilleur remplissage exact', 
   verify(r.pages);
 });
 
-test('plusieurs designs différents : tout est placé, sans chevauchement', () => {
+test('several different designs: everything is placed, without overlap', () => {
   const r = plan([
     {id: 'a', w: 900, h: 600, qty: 4, rotate: true},
     {id: 'b', w: 450, h: 450, qty: 9, rotate: true},
@@ -70,7 +70,7 @@ test('plusieurs designs différents : tout est placé, sans chevauchement', () =
     assert.equal(r.pages.flatMap(p => p.items).filter(i => i.id === id).length, {a: 4, b: 9, c: 3, d: 6}[id]);
 });
 
-test("débordement : une page 2 s'ouvre automatiquement", () => {
+test('overflow: a page 2 opens automatically', () => {
   const r = plan([
     {id: 'a', w: 750, h: 750, qty: 20, rotate: true},
     {id: 'b', w: 500, h: 900, qty: 12, rotate: true}
@@ -80,7 +80,7 @@ test("débordement : une page 2 s'ouvre automatiquement", () => {
   verify(r.pages);
 });
 
-test("rotation automatique quand c'est la seule façon de rentrer", () => {
+test('automatic rotation when it is the only way to fit', () => {
   const r = plan([
     {id: 'a', w: 3000, h: 400, qty: 2, rotate: true},
     {id: 'b', w: 500, h: 500, qty: 2, rotate: true}
@@ -91,7 +91,7 @@ test("rotation automatique quand c'est la seule façon de rentrer", () => {
   verify(r.pages);
 });
 
-test('rotation désactivée : un design trop long est refusé, pas tourné', () => {
+test('rotation disabled: a design too long is refused, not rotated', () => {
   const r = plan([
     {id: 'a', w: 3000, h: 400, qty: 2, rotate: false},
     {id: 'b', w: 500, h: 500, qty: 1, rotate: true}
@@ -100,13 +100,13 @@ test('rotation désactivée : un design trop long est refusé, pas tourné', () 
   assert.equal(count(r.pages), 1);
 });
 
-test('un design plus grand que la feuille est signalé', () => {
+test('a design bigger than the sheet is reported', () => {
   const r = plan([{id: 'x', w: 2600, h: 3400, qty: 1, rotate: true}]);
   assert.equal(r.unplaced[0].reason, 'too-large');
   assert.equal(r.pages.length, 0);
 });
 
-test('chaque copie a son numéro et son design', () => {
+test('each copy has its number and its design', () => {
   const r = plan([
     {id: 'a', w: 600, h: 600, qty: 3, rotate: false},
     {id: 'b', w: 400, h: 400, qty: 2, rotate: false}
@@ -128,7 +128,7 @@ test('chaque copie a son numéro et son design', () => {
   );
 });
 
-test('quantité 0 ou design sans taille : ignoré', () => {
+test('quantity 0 or design without a size: ignored', () => {
   const r = plan([
     {id: 'a', w: 600, h: 600, qty: 0, rotate: true},
     {id: 'b', w: 500, h: 500, qty: 2, rotate: true}
@@ -137,7 +137,7 @@ test('quantité 0 ou design sans taille : ignoré', () => {
   assert.deepEqual(r.unplaced, []);
 });
 
-test('résultat identique à chaque calcul (déterministe)', () => {
+test('identical result at each computation (deterministic)', () => {
   const d = [
     {id: 'a', w: 813, h: 517, qty: 7, rotate: true},
     {id: 'b', w: 433, h: 701, qty: 5, rotate: true},
@@ -146,7 +146,7 @@ test('résultat identique à chaque calcul (déterministe)', () => {
   assert.deepEqual(plan(d), plan(d));
 });
 
-test('cas aléatoires : jamais de chevauchement, toutes les copies comptées', () => {
+test('random cases: never any overlap, all copies counted', () => {
   let seed = 11;
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let n = 0; n < 12; n++) {
@@ -165,7 +165,7 @@ test('cas aléatoires : jamais de chevauchement, toutes les copies comptées', (
   }
 });
 
-test('taux de remplissage : surface des designs ÷ surface de la feuille', () => {
+test('fill rate: area of the designs / area of the sheet', () => {
   const r = plan([{id: 'a', w: 600, h: 600, qty: 15, rotate: false}]);
   assert.equal(r.pages[0].fill, fillPercent(r.pages[0].items, PW, PH));
   assert.ok(Math.abs(r.pages[0].fill - ((15 * 600 * 600) / (PW * PH)) * 100) < 1e-9);

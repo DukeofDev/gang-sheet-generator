@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {buildZip} from '../js/zip.js';
 import {crc32} from '../js/png.js';
 
-/** Lecture indépendante d'un ZIP (répertoire central). */
+/** Independent reading of a ZIP (central directory). */
 function readZip(buf) {
   const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   assert.ok(eocd >= 0, 'fin de répertoire');
@@ -31,7 +31,7 @@ function readZip(buf) {
   return out;
 }
 
-test('ZIP : fichiers lisibles, contenu et CRC exacts', async () => {
+test('ZIP: readable files, exact content and CRC', async () => {
   const a = new Uint8Array([1, 2, 3, 4, 5]),
     b = new TextEncoder().encode('bonjour le monde');
   const blob = await buildZip(
@@ -55,7 +55,7 @@ test('ZIP : fichiers lisibles, contenu et CRC exacts', async () => {
   assert.equal(files[1].size, b.length);
 });
 
-test("ZIP : plusieurs fichiers de taille variée dans l'ordre donné", async () => {
+test('ZIP: several files of varied size in the given order', async () => {
   const big = new Uint8Array(300000).map((_, i) => (i * 7) & 255);
   const blob = await buildZip([
     {name: 'x.png', data: big},

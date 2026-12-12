@@ -79,7 +79,7 @@ export function checklist(s) {
 /**
  * Files of the ZIP, in the order they are written.
  * @param {{pack:string, sheet:string, pages:number, mirror:boolean,
- *   designs:{widthIn:number, vector:boolean, numero?:number}[],
+ *   designs:{widthIn:number, vector:boolean, position?:number}[],
  *   options:{indiv:boolean, svg:boolean, png:boolean, psd:boolean, pdf:boolean, mock:boolean}}} s
  */
 export function zipContents(s) {
@@ -87,11 +87,11 @@ export function zipContents(s) {
     o = s.options;
   if (o.indiv)
     s.designs.forEach((d, i) =>
-      out.push({name: pngFileName(s.pack, d.numero || i + 1, d.widthIn, 300, s.mirror), type: 'png'})
+      out.push({name: pngFileName(s.pack, d.position || i + 1, d.widthIn, 300, s.mirror), type: 'png'})
     );
   if (o.svg)
     s.designs.forEach((d, i) => {
-      if (d.vector) out.push({name: svgFileName(s.pack, d.numero || i + 1, d.widthIn), type: 'svg'});
+      if (d.vector) out.push({name: svgFileName(s.pack, d.position || i + 1, d.widthIn), type: 'svg'});
     });
   for (let n = 1; n <= s.pages; n++)
     for (const k of ['png', 'psd', 'pdf'])

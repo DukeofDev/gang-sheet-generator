@@ -414,7 +414,9 @@ export class Source {
     return this._sig;
   }
 
-  /** Automatic cut-out computed by `runner(wk, tol)` (for example in a Worker); ignored if the image changed meanwhile. */
+  /**
+   * Automatic cut-out computed by `runner(wk, tol)` (for example in a Worker); ignored if the image changed meanwhile.
+   */
   async initMaskAsync(runner) {
     const wk = this.wk,
       m = await runner({d: wk.d, W: wk.W, H: wk.H}, this.tolDist());

@@ -33,7 +33,7 @@ test('rognage : image vide → null', () =>
     ),
     null
   ));
-test('rognage : seuil respecté (alpha ≤ 2 compte comme vide)', () => {
+test('trimming: threshold respected (alpha <= 2 counts as empty)', () => {
   assert.equal(
     opaqueBounds(
       img(5, 5, () => 2),
@@ -53,7 +53,7 @@ test('rognage : seuil respecté (alpha ≤ 2 compte comme vide)', () => {
     {x0: 3, y0: 1, x1: 3, y1: 1}
   );
 });
-test('rognage : image pleine → tout le cadre', () =>
+test('trimming: full image -> the whole frame', () =>
   assert.deepEqual(
     opaqueBounds(
       img(7, 4, () => 255),
@@ -63,7 +63,7 @@ test('rognage : image pleine → tout le cadre', () =>
     ),
     {x0: 0, y0: 0, x1: 6, y1: 3}
   ));
-test('rognage : même résultat que le balayage complet sur 300 images au hasard', () => {
+test('trimming: same result as the full scan on 300 random images', () => {
   let seed = 12345;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   for (let k = 0; k < 300; k++) {
@@ -88,7 +88,7 @@ test('rognage : marge transparente 2000 × 2000, cadre exact', () => {
     d = img(w, h, (x, y) => (x > 300 && x < 1700 && y > 200 && y < 1800 ? 255 : 0));
   assert.deepEqual(opaqueBounds(d, w, h, 2), {x0: 301, y0: 201, x1: 1699, y1: 1799});
 });
-test('rognage : image pleine 2000 × 2000 (cas courant des photos) : au moins 10 fois plus rapide que le balayage complet', () => {
+test('trimming: full 2000 x 2000 image (common case for photos): at least 10 times faster than the full scan', () => {
   const w = 2000,
     h = 2000,
     d = img(w, h, () => 255);

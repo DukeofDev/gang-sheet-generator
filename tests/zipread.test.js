@@ -8,7 +8,7 @@ import {crc32} from '../js/png.js';
 const enc = new TextEncoder();
 const inflateNode = async b => new Uint8Array(zlib.inflateRawSync(b));
 
-/** ZIP minimal avec compression deflate (méthode 8), fabriqué à la main pour le test. */
+/** Minimal ZIP with deflate compression (method 8), made by hand for the test. */
 function zipDeflate(files) {
   const parts = [],
     centralDirectory = [];
@@ -50,7 +50,7 @@ function zipDeflate(files) {
   return new Uint8Array(Buffer.concat([...parts, ...centralDirectory, end]));
 }
 
-test('lit un ZIP sans compression produit par notre propre export', async () => {
+test('reads an uncompressed ZIP produced by our own export', async () => {
   const blob = await buildZip([
     {name: 'a.png', data: new Uint8Array([1, 2, 3])},
     {name: 'dossier/b.txt', data: enc.encode('bonjour')}
@@ -64,14 +64,14 @@ test('lit un ZIP sans compression produit par notre propre export', async () => 
   assert.equal(new TextDecoder().decode(out[1].data), 'bonjour');
 });
 
-test('lit un ZIP compressé (deflate), le cas des ZIP faits par Windows, macOS ou Android', async () => {
+test('reads a compressed (deflate) ZIP, the case of ZIPs made by Windows, macOS or Android', async () => {
   const text = enc.encode('abcabcabc'.repeat(500));
   const out = await readZip(zipDeflate([{name: 'x.png', data: text}]), inflateNode);
   assert.equal(out.length, 1);
   assert.deepEqual([...out[0].data], [...text]);
 });
 
-test("ignore les dossiers et refuse un fichier qui n'est pas un ZIP", async () => {
+test('ignores folders and refuses a file that is not a ZIP', async () => {
   const blob = await buildZip([
     {name: 'dossier/', data: new Uint8Array(0)},
     {name: 'dossier/a.png', data: new Uint8Array([9])}
@@ -84,14 +84,14 @@ test("ignore les dossiers et refuse un fichier qui n'est pas un ZIP", async () =
   await assert.rejects(readZip(new Uint8Array([1, 2, 3, 4, 5]), inflateNode), /ZIP/);
 });
 
-test('détecte un CRC corrompu au lieu de livrer une image abîmée', async () => {
+test('detects a corrupted CRC instead of delivering a damaged image', async () => {
   const blob = await buildZip([{name: 'a.png', data: new Uint8Array([1, 2, 3, 4])}]);
   const b = new Uint8Array(await blob.arrayBuffer());
-  b[b.length - 22 - 46 - 5 - 1] ^= 0xff; // un octet de données
+  b[b.length - 22 - 46 - 5 - 1] ^= 0xff; // one byte of data
   await assert.rejects(readZip(b, inflateNode), /corrompu|CRC/);
 });
 
-test('estImageZip garde les images, ignore __MACOSX, fichiers cachés et autres formats', () => {
+test('isZipImage keeps the images, ignores __MACOSX, hidden files and other formats', () => {
   assert.equal(isZipImage('mes designs/chat.PNG'), true);
   assert.equal(isZipImage('a.jpeg'), true);
   assert.equal(isZipImage('a.webp'), true);

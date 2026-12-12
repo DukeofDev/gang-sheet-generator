@@ -5,7 +5,8 @@ import {traceRgba} from './vector.js';
 import {enhance} from './enhance.js';
 
 /**
- * @param type 'enhance' ({data,width,height,denoiseLevel,sharpness} -> corrected RGBA), 'mask' (automatic cut-out: payload {img:{d,W,H}, tol}) or 'trace' (vectorisation: {img:{data,width,height}, opts})
+ * @param type 'enhance' ({data,width,height,denoiseLevel,sharpness} -> corrected RGBA), 'mask' (automatic cut-out:
+ * payload {img:{d,W,H}, tol}) or 'trace' (vectorisation: {img:{data,width,height}, opts})
  * @param progress function called with the text of the current stage
  * @param tools {tracer}: the ImageTracer tracer, depending on where this runs
  */

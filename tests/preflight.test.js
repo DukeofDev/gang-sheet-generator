@@ -171,5 +171,5 @@ test('"To fix": nothing abnormal -> nothing more; SVG ignored; fixes already mad
     }).length,
     0
   );
-  assert.equal(listProblems(base).length, 0, 'pas encore analysé');
+  assert.equal(listProblems(base).length, 0, 'not analysed yet');
 });

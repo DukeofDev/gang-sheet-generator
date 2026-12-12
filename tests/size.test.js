@@ -13,45 +13,45 @@ import {
 
 const e = (w, heightScale, ratio = 2) => ({widthIn: w, heightScale, source: {ratio}});
 
-test("hauteur = largeur ÷ ratio de l'image, × étirement (1 par défaut)", () => {
+test('height = width / image ratio, x stretch (1 by default)', () => {
   assert.equal(heightIn(e(4, undefined)), 2);
   assert.equal(heightIn(e(4, 1)), 2);
   assert.equal(heightIn(e(4, 1.5)), 3);
 });
-test('lié : changer la largeur change la hauteur dans les mêmes proportions', () => {
+test('linked: changing the width changes the height in the same proportions', () => {
   const x = e(4, 1);
   changeWidth(x, 6, true);
   assert.equal(x.widthIn, 6);
   assert.equal(heightIn(x), 3);
   assert.equal(x.heightScale, 1);
 });
-test('lié : changer la hauteur change la largeur', () => {
+test('linked: changing the height changes the width', () => {
   const x = e(4, 1);
   changeHeight(x, 1, true);
   assert.equal(heightIn(x), 1);
   assert.equal(x.widthIn, 2);
 });
-test("lié garde l'étirement déjà choisi", () => {
+test('linked keeps the stretch already chosen', () => {
   const x = e(4, 1.5);
   changeWidth(x, 8, true);
   assert.equal(x.heightScale, 1.5);
   assert.equal(heightIn(x), 6);
 });
-test("délié : changer la largeur ne touche pas la hauteur (l'image s'étire)", () => {
+test('unlinked: changing the width does not touch the height (the image stretches)', () => {
   const x = e(4, 1);
   changeWidth(x, 6, false);
   assert.equal(x.widthIn, 6);
   assert.equal(heightIn(x), 2);
   assert.ok(Math.abs(x.heightScale - 2 / 3) < 1e-9);
 });
-test('délié : changer la hauteur ne touche pas la largeur', () => {
+test('unlinked: changing the height does not touch the width', () => {
   const x = e(4, 1);
   changeHeight(x, 4, false);
   assert.equal(x.widthIn, 4);
   assert.equal(heightIn(x), 4);
   assert.equal(x.heightScale, 2);
 });
-test('valeurs invalides ignorées (NaN, 0, négatif)', () => {
+test('invalid values ignored (NaN, 0, negative)', () => {
   const x = e(4, 1);
   for (const v of [NaN, 0, -3, Infinity]) {
     assert.equal(changeWidth(x, v, true), false);
@@ -59,7 +59,7 @@ test('valeurs invalides ignorées (NaN, 0, négatif)', () => {
   }
   assert.deepEqual([x.widthIn, x.heightScale], [4, 1]);
 });
-test('bornes : largeur 0,25 à 40 po, hauteur au moins 0,25 po', () => {
+test('limits: width 0.25 to 40 in, height at least 0.25 in', () => {
   const x = e(4, 1);
   changeWidth(x, 100, true);
   assert.equal(x.widthIn, 40);
@@ -69,7 +69,7 @@ test('bornes : largeur 0,25 à 40 po, hauteur au moins 0,25 po', () => {
   changeHeight(y, 0.01, true);
   assert.ok(heightIn(y) >= 0.25 - 1e-9);
 });
-test('étirement limité (jamais plus de ×5 ni moins de ×0,2) quand on délie', () => {
+test('stretch limited (never more than x5 nor less than x0.2) when unlinking', () => {
   const x = e(4, 1);
   changeHeight(x, 100, false);
   assert.equal(x.heightScale, HEIGHT_SCALE_MAX);
@@ -78,7 +78,7 @@ test('étirement limité (jamais plus de ×5 ni moins de ×0,2) quand on délie'
   changeHeight(y, 0.25, false);
   assert.ok(y.heightScale >= HEIGHT_SCALE_MIN);
 });
-test("« proportions d'origine » remet l'étirement à 1 en gardant la largeur", () => {
+test('"original proportions" resets the stretch to 1 while keeping the width', () => {
   const x = e(4, 1.5);
   assert.equal(isStretched(x), true);
   restoreOriginalProportions(x);
@@ -88,9 +88,11 @@ test("« proportions d'origine » remet l'étirement à 1 en gardant la largeur"
   assert.equal(isStretched(e(4, undefined)), false);
   assert.equal(isStretched(e(4, 1.0000001)), false);
 });
-test('DPI : la plus mauvaise des deux directions compte (largeur équivalente)', () => {
-  // image 2:1 ; 4 po large mais 1 po haut = la hauteur est étirée ×(2 po de hauteur d'origine / 1 po)… équivalent 4 po de large en hauteur
+test('DPI: the worse of the two directions counts (equivalent width)', () => {
+  // 2:1 image; 4 in wide but 1 in high = the height is stretched (2 in of original height / 1 in)... equivalent to 4 in
+  // wide in height
   assert.equal(inchesForDpi(e(4, 1)), 4);
-  assert.equal(inchesForDpi(e(4, 0.5)), 4); // hauteur 1 po ↔ largeur équivalente 2 po : la largeur (4) est la plus étirée
-  assert.equal(inchesForDpi(e(2, 2)), 4); // hauteur 2 po ↔ équivalent 4 po de large : la hauteur est la plus étirée
+  // height 1 in <-> equivalent width 2 in: the width (4) is the most stretched
+  assert.equal(inchesForDpi(e(4, 0.5)), 4);
+  assert.equal(inchesForDpi(e(2, 2)), 4); // height 2 in <-> equivalent to 4 in wide: the height is the most stretched
 });

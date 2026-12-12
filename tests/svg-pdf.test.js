@@ -70,7 +70,7 @@ test('path: arcs with glued flags (a1 1 0 00 1 1) give curves', () => {
         .join(' ')
     );
   assert.ok(/ c\b/.test(r.ops));
-  assert.ok(Math.max(...n) <= 20.01 && Math.min(...n) >= 4.99, 'reste dans le cercle de rayon 5');
+  assert.ok(Math.max(...n) <= 20.01 && Math.min(...n) >= 4.99, 'stays inside the circle of radius 5');
 });
 test('circle and ellipse: 4 curves, exact bounds', () => {
   const r = ok('<circle cx="50" cy="25" r="10" fill="red"/>');
@@ -175,7 +175,8 @@ test('pdfMatrix: 90° clockwise rotation like the sprites (top-left -> top-right
       dpi: 72
     }),
     p = (u, v) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
-  assert.deepEqual(p(0, 0), [100, 300]); // top-left corner of the design -> top-right corner of the rotated box (100 wide, 200 high)
+  // top-left corner of the design -> top-right corner of the rotated box (100 wide, 200 high)
+  assert.deepEqual(p(0, 0), [100, 300]);
   assert.deepEqual(p(100, 0), [100, 100]); // coin haut-droit → coin bas-droit
 });
 test('shifted viewBox: (minx, miny) lands at the top left', () => {

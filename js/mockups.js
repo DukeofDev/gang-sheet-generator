@@ -61,7 +61,9 @@ function gridColumns(count) {
   if (count <= 4) return 2;
   return count <= 9 ? 3 : 4;
 }
-/** Cover: grid of the designs, pack name and number of designs. designs: canvases (one per design, at most 12 shown). */
+/**
+ * Cover: grid of the designs, pack name and number of designs. designs: canvases (one per design, at most 12 shown).
+ */
 export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
   const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d');
@@ -219,7 +221,8 @@ export async function createMockupImages(designs, opts, yieldNow = async () => {
     ['mug', () => mockupMug(first)]
   ]) {
     await yieldNow();
-    results.push({mockupKind, blob: await jpeg(draw())}); // one image at a time: the main thread breathes between the three
+    // one image at a time: the main thread breathes between the three
+    results.push({mockupKind, blob: await jpeg(draw())});
   }
   return results;
 }

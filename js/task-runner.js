@@ -1,4 +1,5 @@
-// Runs a heavy computation in a Web Worker (cancellable); without Worker, or if the Worker fails to start, it runs on the main thread.
+// Runs a heavy computation in a Web Worker (cancellable); without Worker, or if the Worker fails to start, it runs on
+// the main thread.
 import {t} from './i18n.js';
 import {executeTask} from './tasks.js';
 
@@ -20,7 +21,8 @@ const createDefaultWorker = () => {
 };
 
 /**
- * @param opts {progress(text), signal: AbortSignal, createWorker(): Worker|null, tools: {tracer}} (fallback to the main thread)
+ * @param opts {progress(text), signal: AbortSignal, createWorker(): Worker|null, tools: {tracer}} (fallback to the main
+ * thread)
  * Cancelling terminates the Worker at once: nothing keeps running.
  */
 export function runTask(

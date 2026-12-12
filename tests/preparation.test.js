@@ -15,7 +15,7 @@ const ok = {
 };
 const row = (l, id) => l.find(r => r.id === id);
 
-test("tout est prêt : toutes les lignes vertes, dans l'ordre", () => {
+test('everything is ready: all rows green, in order', () => {
   const l = checklist(ok);
   assert.deepEqual(
     l.map(r => r.id),
@@ -27,7 +27,7 @@ test("tout est prêt : toutes les lignes vertes, dans l'ordre", () => {
   );
   assert.match(row(l, 'designs').text, /5 designs.*20 exemplaires.*2 pages/);
 });
-test("chaque problème rend sa ligne rouge et renvoie vers l'écran qui corrige", () => {
+test('each problem turns its row red and points to the screen that fixes it', () => {
   const l = checklist({
     ...ok,
     designs: 0,
@@ -54,14 +54,14 @@ test("chaque problème rend sa ligne rouge et renvoie vers l'écran qui corrige"
   assert.match(row(l, 'dpi').text, /1 design sous 200 DPI/);
   assert.match(row(l, 'size').text, /3 designs plus grands/);
 });
-test('le miroir dépend du mode : requis en sublimation, inutile en DTF', () => {
+test('the mirror depends on the mode: required for sublimation, useless for DTF', () => {
   assert.equal(row(checklist({...ok, mode: 'sublimation', mirror: false}), 'mirror').ok, false);
   assert.equal(row(checklist({...ok, mode: 'dtf', mirror: false}), 'mirror').ok, true);
   const dtf = row(checklist({...ok, mode: 'dtf', mirror: true}), 'mirror');
   assert.equal(dtf.ok, false);
   assert.match(dtf.text, /DTF/);
 });
-test('singulier et pluriel', () => {
+test('singular and plural', () => {
   assert.match(
     row(checklist({...ok, designs: 1, copies: 1, pages: 1}), 'designs').text,
     /1 design · 1 exemplaire · 1 page$/
@@ -80,7 +80,7 @@ const base = {
   ],
   options: {indiv: true, svg: false, png: true, psd: true, pdf: true}
 };
-test("contenuZip liste exactement les fichiers, avec les noms constants de l'export", () => {
+test('zipContents lists exactly the files, with the constant export names', () => {
   assert.deepEqual(
     zipContents(base).map(f => f.name),
     [
@@ -95,7 +95,7 @@ test("contenuZip liste exactement les fichiers, avec les noms constants de l'exp
     ]
   );
 });
-test('contenuZip : miroir, options désactivées et SVG gardés', () => {
+test('zipContents: mirror, disabled options and kept SVGs', () => {
   const l = zipContents({
     ...base,
     mirror: true,
@@ -107,14 +107,14 @@ test('contenuZip : miroir, options désactivées et SVG gardés', () => {
     ['ete-2027_02_2.5po.svg', 'ete-2027_gangsheet-8.5x11_page1_miroir.psd']
   );
 });
-test('contenuZip : rien de coché = liste vide', () => {
+test('zipContents: nothing ticked = empty list', () => {
   assert.deepEqual(
     zipContents({...base, options: {indiv: false, svg: false, png: false, psd: false, pdf: false}}),
     []
   );
 });
 
-test("préflight : ligne rouge qui renvoie à l'écran Pack quand des designs sont à vérifier", () => {
+test('preflight: red row that points to the Pack screen when designs need checking', () => {
   const l = checklist({...ok, preflight: 2}),
     r = row(l, 'preflight');
   assert.equal(r.ok, false);
@@ -124,5 +124,5 @@ test("préflight : ligne rouge qui renvoie à l'écran Pack quand des designs so
     row(checklist({...ok, preflight: 1}), 'preflight').text.startsWith('1 design à vérifier'),
     true
   );
-  assert.equal(row(checklist({...ok}), 'preflight').ok, true, 'pas de valeur : ne bloque pas');
+  assert.equal(row(checklist({...ok}), 'preflight').ok, true, 'no value: does not block');
 });

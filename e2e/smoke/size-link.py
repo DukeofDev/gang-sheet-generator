@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.screenshot(path='t2.png')
     c.locator('.lkhint').click(); pg.wait_for_timeout(200); print('proportions d origine:',g(),'| hint visible',c.locator('.lkhint').is_visible())
     c.locator('.lk').click(); c.locator('.hp').click(); c.locator('.hp').click(); pg.wait_for_timeout(200); print('re-lie puis hauteur +0,2:',g())
-    # etirer puis exporter : verifie les pixels du PNG individuel
+    # stretch then export: check the pixels of the individual PNG
     c.locator('.lk').click(); c.locator('.h').fill('1'); c.locator('.h').dispatch_event('input'); pg.wait_for_timeout(300); c.locator('.w').fill('2'); c.locator('.w').dispatch_event('input'); pg.wait_for_timeout(300)
     print('etire 2 x 1 :',g())
     c.locator('.ed').click(); pg.wait_for_selector('#subj:not([hidden])'); pg.wait_for_timeout(500); print('editeur label:',pg.inner_text('#wval'),'| edwv/edhv',pg.input_value('#edwv'),pg.input_value('#edhv'),'| lien',pg.get_attribute('#edlink','aria-pressed'),'| hint',pg.inner_text('#edreset'))
@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(2500); pg.reload(); pg.wait_for_timeout(1500)
     if pg.is_visible('#resumeyes'): pg.click('#resumeyes'); pg.wait_for_timeout(1500)
     pg.click('.tab[data-go=designs]'); c=pg.locator('#list .item').nth(0); print('apres rechargement:',(c.locator('.w').input_value(),c.locator('.h').input_value(),c.locator('.lk').get_attribute('aria-pressed')))
-    # export : dimensions du PNG individuel
+    # export: dimensions of the individual PNG
     pg.click('.tab[data-go=export]'); pg.wait_for_timeout(600)
     with pg.expect_download(timeout=120000) as dl: pg.click('#zip')
     z=zipfile.ZipFile(dl.value.path())

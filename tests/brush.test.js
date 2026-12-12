@@ -4,20 +4,20 @@ import {stroke} from '../js/brush.js';
 
 const sum = m => m.reduce((a, b) => a + b, 0);
 
-test('pinceau : un point efface un disque de rayon r', () => {
+test('brush: a point erases a disc of radius r', () => {
   const W = 21,
     H = 21,
     m = new Uint8Array(W * H).fill(1);
   stroke(m, {W: W, H: H, x0: 10, y0: 10, x1: 10, y1: 10, r: 3, value: 0});
   assert.equal(m[10 * W + 10], 0);
-  assert.equal(m[10 * W + 13], 0); // à 3 px : dedans
-  assert.equal(m[10 * W + 14], 1); // à 4 px : dehors
-  assert.equal(m[13 * W + 13], 1); // coin du carré : hors du disque
+  assert.equal(m[10 * W + 13], 0); // at 3 px: inside
+  assert.equal(m[10 * W + 14], 1); // at 4 px: outside
+  assert.equal(m[13 * W + 13], 1); // corner of the square: outside the disc
   const n = W * H - sum(m);
   assert.ok(n >= 25 && n <= 37, 'surface du disque : ' + n);
 });
 
-test('pinceau : un trait continu sans trou entre deux points éloignés', () => {
+test('brush: a continuous stroke with no gap between two distant points', () => {
   const W = 60,
     H = 20,
     m = new Uint8Array(W * H).fill(1);
@@ -26,7 +26,7 @@ test('pinceau : un trait continu sans trou entre deux points éloignés', () => 
   assert.equal(m[10 * W + 2], 1);
 });
 
-test("pinceau : restaurer remet à 1, et rien ne sort de l'image", () => {
+test('brush: restoring sets back to 1, and nothing goes outside the image', () => {
   const W = 10,
     H = 10,
     m = new Uint8Array(W * H);
@@ -38,7 +38,7 @@ test("pinceau : restaurer remet à 1, et rien ne sort de l'image", () => {
   assert.equal(m.length, 100);
 });
 
-test("pinceau : les pixels verrouillés (déjà transparents dans l'image d'origine) ne sont jamais restaurés", () => {
+test('brush: locked pixels (already transparent in the original image) are never restored', () => {
   const W = 9,
     H = 1,
     m = new Uint8Array(W),
@@ -50,7 +50,7 @@ test("pinceau : les pixels verrouillés (déjà transparents dans l'image d'orig
   assert.equal(m[5], 1);
 });
 
-test('pinceau : renvoie le nombre de pixels modifiés', () => {
+test('brush: returns the number of pixels changed', () => {
   const m = new Uint8Array(100).fill(1);
   const n = stroke(m, {W: 10, H: 10, x0: 5, y0: 5, x1: 5, y1: 5, r: 1, value: 0});
   assert.equal(n, 100 - sum(m));

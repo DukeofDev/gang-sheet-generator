@@ -21,14 +21,14 @@ with sync_playwright() as p:
     pg.click('#bulkAll'); print('tout:',pg.inner_text('#bulkCount')); pg.click('#bulkRotate'); pg.wait_for_timeout(200); print('rotation toast:',pg.inner_text('#toast').split('\n')[0])
     pg.click('#bulkUndo'); pg.wait_for_timeout(200)
     pg.click('#bulkNone'); pg.click('#bulkProblems'); pg.wait_for_timeout(300); print('problemes:',pg.inner_text('#bulkCount'),'|',pg.inner_text('#toast').split('\n')[0])
-    # detourage en lot : on coupe le detourage de la photo dans l'editeur
+    # bulk cut-out: the photo's cut-out is turned off in the editor
     pg.click('#bulkNone'); pg.click('#bulkDone'); pg.locator('#list .item').nth(2).locator('.ed').click(); pg.wait_for_selector('#subj:not([hidden])'); pg.click('#edtools [data-tool=cutout]'); pg.wait_for_timeout(300)
     pg.uncheck('#rmbg'); pg.wait_for_timeout(300); pg.click('#eddone'); pg.wait_for_timeout(500)
     print('etat photo:',pg.locator('#list .item').nth(2).locator('.chip.st').inner_text())
     pg.click('#selmode'); pg.click('#bulkAll'); pg.click('#bulkCutout'); pg.wait_for_function("document.getElementById('toast').textContent.includes('détour')",timeout=60000); pg.wait_for_timeout(500)
     print('apres detourer:',pg.locator('#list .item').nth(2).locator('.chip.st').inner_text(),'|',pg.inner_text('#toast').split('\n')[0])
     pg.click('#bulkUndo'); pg.wait_for_timeout(1500); print('apres annuler:',pg.locator('#list .item').nth(2).locator('.chip.st').inner_text())
-    # retirer en lot + annuler
+    # bulk remove + undo
     pg.click('#bulkNone'); pg.locator('#list .item').nth(0).locator('.in').click(position={'x':200,'y':20}); pg.locator('#list .item').nth(1).locator('.in').click(position={'x':200,'y':20})
     pg.click('#bulkDelete'); pg.wait_for_timeout(300); print('retirer 2 ->',n(),'|',pg.inner_text('#toast').split('\n')[0])
     pg.click('#bulkUndo'); pg.wait_for_timeout(500); print('annuler ->',n(),[v[0] for v in vals()])

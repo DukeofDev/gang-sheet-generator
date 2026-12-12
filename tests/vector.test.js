@@ -75,7 +75,7 @@ test('denoise: erases the noise but keeps a sharp edge', () => {
     }
   const out = denoise(d, W, H, 1, 26, 1);
   assert.ok(Math.abs(out[(1 * W + 1) * 4] - out[(1 * W + 2) * 4]) <= 3, 'zone gauche lissée');
-  assert.ok(out[(1 * W + 6) * 4] - out[(1 * W + 1) * 4] > 150, 'le bord reste net');
+  assert.ok(out[(1 * W + 6) * 4] - out[(1 * W + 1) * 4] > 150, 'the edge stays sharp');
 });
 
 test('solidify: a semi-transparent join inside becomes opaque, not the edge', () => {

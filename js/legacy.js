@@ -26,10 +26,20 @@ const SETTINGS_KEYS = {bord: 'outline', bordCol: 'outlineColor', decoupe: 'cutLi
 const ENTRY_KEYS = {hk: 'heightScale', lie: 'linked'};
 const PREFS_KEYS = {...SETTINGS_KEYS, prix: 'price'};
 const SCHEME_NAMES = {clair: 'light', sombre: 'dark'};
+const THEME_IDS = {
+  'graphite-menthe': 'graphite-mint',
+  'chaud-famille': 'warm-family',
+  'foret-douce': 'soft-forest',
+  'bord-de-mer': 'seaside',
+  lavande: 'lavender',
+  framboise: 'raspberry'
+};
 const RECIPE_KEYS = {tailles: 'sizes', sorties: 'outputs', perso: 'custom'};
 const LIBRARY_META_KEYS = {nom: 'name', nbDesigns: 'designCount', octets: 'bytes'};
 const LIBRARY_TYPES = {copie: 'copy', modele: 'template'};
 
+/** localStorage key under which personal recipes used to be saved. */
+export const LEGACY_RECIPES_STORAGE_KEY = 'gsg.recettes';
 export const LEGACY_PROJECT_FILE_NAME = 'projet.json';
 export const LEGACY_PROJECT_FORMAT = 'gang-sheet-projet';
 
@@ -60,12 +70,17 @@ export function upgradePrefs(raw) {
   if (!raw || typeof raw !== 'object') return raw;
   const prefs = moveKeys({...raw}, PREFS_KEYS);
   if (prefs.scheme in SCHEME_NAMES) prefs.scheme = SCHEME_NAMES[prefs.scheme];
+  if (prefs.theme in THEME_IDS) prefs.theme = THEME_IDS[prefs.theme];
   return prefs;
 }
 
 /** One personal recipe from localStorage. */
 export function upgradeRecipe(raw) {
-  return raw && typeof raw === 'object' ? moveKeys({...raw}, RECIPE_KEYS) : raw;
+  if (!raw || typeof raw !== 'object') return raw;
+  const recipe = moveKeys({...raw}, RECIPE_KEYS);
+  if (typeof recipe.id === 'string' && recipe.id.startsWith('perso-'))
+    recipe.id = 'custom-' + recipe.id.slice(6);
+  return recipe;
 }
 
 /** One lightweight library entry (name, counts, type). */

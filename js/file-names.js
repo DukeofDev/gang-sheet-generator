@@ -20,9 +20,9 @@ const pad2 = n => String(n).padStart(2, '0');
 const formatNumber = n => String(Math.round(n * 100) / 100);
 
 /** Individual design of the pack: pack-name_01_3po_300dpi.png (+ _miroir when the mirror is on). */
-export const pngFileName = (pack, numero, widthIn, dpi, mirror) =>
+export const pngFileName = (pack, position, widthIn, dpi, mirror) =>
   withMirrorSuffix(
-    slug(pack, 'pack') + '_' + pad2(numero) + '_' + formatNumber(widthIn) + 'po_' + dpi + 'dpi',
+    slug(pack, 'pack') + '_' + pad2(position) + '_' + formatNumber(widthIn) + 'po_' + dpi + 'dpi',
     mirror
   ) + '.png';
 
@@ -33,8 +33,8 @@ export const sheetFileName = (pack, sheet, page, ext, mirror) =>
 export const psdFileName = (pack, sheet, page, mirror) => sheetFileName(pack, sheet, page, 'psd', mirror);
 
 /** SVG kept from a vector design: pack-name_01_3po.svg */
-export const svgFileName = (pack, numero, widthIn) =>
-  slug(pack, 'pack') + '_' + pad2(numero) + '_' + formatNumber(widthIn) + 'po.svg';
+export const svgFileName = (pack, position, widthIn) =>
+  slug(pack, 'pack') + '_' + pad2(position) + '_' + formatNumber(widthIn) + 'po.svg';
 
 /** Listing images: pack-name_couverture.jpg, pack-name_mockup-tshirt.jpg, pack-name_mockup-mug.jpg. */
 export const mockupFileName = (pack, mockupKind) =>

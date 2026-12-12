@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.click('#edtools [data-tool=cutout]'); print('SVG detour: note visible',pg.is_visible('#svgNote'),'| tools cachés',pg.is_hidden('#rasterOnly'))
     pg.click('#edtools [data-tool=size]'); print('SVG taille:',pg.inner_text('#dpiexp'),'| max dpi visible',pg.is_visible('#maxdpi'))
     pg.screenshot(path='u7_editeur_svg.png'); pg.click('#edclose'); pg.wait_for_timeout(200)
-    # JPG : editeur detourage + avant/apres
+    # JPG: cut-out editor + before/after
     pg.locator('#list .item').nth(2).locator('.ed').click(); pg.wait_for_selector('#subj:not([hidden])'); pg.wait_for_timeout(500)
     pg.click('#edtools [data-tool=cutout]'); pg.wait_for_timeout(300)
     h=lambda: pg.evaluate("(()=>{const c=document.getElementById('ed');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>0)n++;return [n,c.width*c.height]})()")
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     # Feuille
     pg.click('.tab[data-go=sheet]'); pg.wait_for_timeout(900); pg.screenshot(path='u8_feuille.png')
     print('count:',pg.inner_text('#count'),'| pageinfo',pg.inner_text('#pageinfo'),'| chips pages',pg.locator('#pagechips .chip').count())
-    # tap tuile : centre du premier item
+    # tap a tile: centre of the first item
     pv=pg.locator('#pv'); bb=pv.bounding_box(); pg.mouse.click(bb['x']+bb['width']*0.2, bb['y']+bb['height']*0.15); pg.wait_for_timeout(700)
     print('tap tuile -> editeur ouvert:',pg.is_visible('#subj'),pg.inner_text('#subjTitle') if pg.is_visible('#subj') else '')
     if pg.is_visible('#subj'): pg.click('#edclose')
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     liste=[x for x in pg.inner_text('#ziplist').split('\n') if x]; print('zip liste:',liste)
     with pg.expect_download(timeout=120000) as dl: pg.click('#zip')
     path=dl.value.path(); z=zipfile.ZipFile(path); names=z.namelist(); print('zip reel:',names,'| testzip',z.testzip(),'| identique a la liste:',sorted(names)==sorted(liste))
-    # swipe retirer + annuler
+    # swipe remove + undo
     pg.click('.tab[data-go=designs]'); pg.wait_for_timeout(300)
     n0=pg.locator('#list .item').count(); it=pg.locator('#list .item').nth(1).locator('.in'); bx=it.bounding_box()
     cdp=ctx.new_cdp_session(pg); y=bx['y']+40; x0=bx['x']+25
@@ -73,9 +73,9 @@ with sync_playwright() as p:
     pg.screenshot(path='u12_toast.png')
     pg.click('#toast button'); pg.wait_for_timeout(500); print('apres Annuler: cartes',pg.locator('#list .item').count())
     # theme
-    pg.click('#themebtn'); pg.click('.th-opt[data-theme=lavande]'); pg.wait_for_timeout(300); acc=pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--acc')")
+    pg.click('#themebtn'); pg.click('.th-opt[data-theme=lavender]'); pg.wait_for_timeout(300); acc=pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--acc')")
     pg.screenshot(path='u13_themes.png'); pg.reload(); pg.wait_for_timeout(1200); acc2=pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--acc')")
-    print('theme lavande',acc.strip(),'-> apres rechargement',acc2.strip())
+    print('theme lavender',acc.strip(),'-> apres rechargement',acc2.strip())
     print('scrollWidth',pg.evaluate("document.documentElement.scrollWidth"))
     b.close()
 print('errors',errs)

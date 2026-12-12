@@ -8,7 +8,7 @@ export const MODES = {
   dtf: {label: 'DTF', mirror: false, sheet: '22x24'}
 };
 export const DEFAULTS = {
-  theme: 'graphite-menthe',
+  theme: 'graphite-mint',
   scheme: 'auto',
   language: 'auto',
   mode: 'sublimation',

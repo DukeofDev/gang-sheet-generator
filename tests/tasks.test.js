@@ -5,7 +5,7 @@ import {executeTask} from '../js/tasks.js';
 import {runTask, CancellationError} from '../js/task-runner.js';
 import {autoMask} from '../js/mask.js';
 
-// Même chargement que dans le Worker : la bibliothèque classique se range dans self.ImageTracer.
+// Same loading as in the Worker: the classic library registers itself as self.ImageTracer.
 const tracer = (() => {
   const self = {};
   new Function('self', readFileSync(new URL('../js/vendor/imagetracer.min.js', import.meta.url), 'utf8'))(
@@ -26,12 +26,12 @@ function image(W, H, f) {
 }
 const circle = (x, y) => ((x - 20) ** 2 + (y - 20) ** 2 < 150 ? [200, 30, 30, 255] : [255, 255, 255, 255]);
 
-test('executer « masque » donne le même résultat que autoMask', async () => {
+test('executeTask "mask" gives the same result as autoMask', async () => {
   const img = image(40, 40, circle);
   const r = await executeTask('mask', {img, tol: 30}, () => {}, {});
   assert.deepEqual([...r], [...autoMask(img, 30)]);
 });
-test('executer « trace » produit un SVG et signale les étapes', async () => {
+test('executeTask "trace" produces an SVG and reports the stages', async () => {
   const W = 40,
     H = 40,
     im = image(W, H, (x, y) => (circle(x, y)[0] === 200 ? [200, 30, 30, 255] : [0, 0, 0, 0]));
@@ -46,7 +46,7 @@ test('executer « trace » produit un SVG et signale les étapes', async () => {
   assert.ok(r.shapes > 0);
   assert.ok(recordedSteps.length >= 1);
 });
-test('tâche inconnue : erreur claire', async () => {
+test('unknown task: clear error', async () => {
   await assert.rejects(() => executeTask('nimportequoi', {}, () => {}, {}), /inconnue/);
 });
 
@@ -71,7 +71,7 @@ class FakeWorker {
 }
 FakeWorker.lastInstances = [];
 
-test('lancerTache : résultat et progression via le Worker, qui est terminé ensuite', async () => {
+test('runTask: result and progress through the Worker, which is terminated afterwards', async () => {
   FakeWorker.auto = true;
   FakeWorker.lastInstances.length = 0;
   const seen = [];
@@ -85,7 +85,7 @@ test('lancerTache : résultat et progression via le Worker, qui est terminé ens
   assert.equal(FakeWorker.lastInstances[0].received.type, 'trace');
   assert.ok(FakeWorker.lastInstances[0].terminated);
 });
-test('lancerTache : annuler termine le Worker et rejette avec CancellationError', async () => {
+test('runTask: cancelling terminates the Worker and rejects with CancellationError', async () => {
   FakeWorker.auto = false;
   FakeWorker.lastInstances.length = 0;
   const ctl = new AbortController();
@@ -94,7 +94,7 @@ test('lancerTache : annuler termine le Worker et rejette avec CancellationError'
   await assert.rejects(p, CancellationError);
   assert.ok(FakeWorker.lastInstances[0].terminated);
 });
-test('lancerTache : déjà annulé avant le départ, aucun Worker créé', async () => {
+test('runTask: already cancelled before the start, no Worker created', async () => {
   FakeWorker.lastInstances.length = 0;
   const ctl = new AbortController();
   ctl.abort();
@@ -104,12 +104,12 @@ test('lancerTache : déjà annulé avant le départ, aucun Worker créé', async
   );
   assert.equal(FakeWorker.lastInstances.length, 0);
 });
-test('lancerTache : sans Worker, repli sur le fil principal avec le même résultat', async () => {
+test('runTask: without Worker, falls back to the main thread with the same result', async () => {
   const img = image(40, 40, circle);
   const r = await runTask('mask', {img, tol: 30}, {createWorker: () => null, tools: {}});
   assert.deepEqual([...r], [...autoMask(img, 30)]);
 });
-test('lancerTache : un Worker qui plante au démarrage bascule sur le fil principal', async () => {
+test('runTask: a Worker that crashes at start-up falls back to the main thread', async () => {
   const img = image(40, 40, circle);
   class BrokenWorker {
     constructor() {}
@@ -121,7 +121,7 @@ test('lancerTache : un Worker qui plante au démarrage bascule sur le fil princi
   const r = await runTask('mask', {img, tol: 30}, {createWorker: () => new BrokenWorker(), tools: {}});
   assert.deepEqual([...r], [...autoMask(img, 30)]);
 });
-test('lancerTache : une erreur du calcul dans le Worker est transmise telle quelle', async () => {
+test('runTask: a computation error inside the Worker is passed on as is', async () => {
   class FailingWorker {
     postMessage() {
       queueMicrotask(() =>

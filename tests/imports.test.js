@@ -6,7 +6,9 @@ const dir = new URL('../js/', import.meta.url);
 const files = readdirSync(dir).filter(f => f.endsWith('.js'));
 const source = Object.fromEntries(files.map(f => [f, readFileSync(new URL(f, dir), 'utf8')]));
 
-/** True when `name` is exported by the module source (declaration, export list, or later item of an export const list). */
+/**
+ * True when `name` is exported by the module source (declaration, export list, or later item of an export const list).
+ */
 function exports(text, name) {
   const declared = new RegExp('export\\s+(?:async\\s+)?(?:function\\*?|class|const|let)\\s+' + name + '\\b');
   const listed = new RegExp('export\\s*\\{[^}]*\\b' + name + '\\b');

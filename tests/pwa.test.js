@@ -9,7 +9,7 @@ const read = p => readFileSync(join(root, p), 'utf8');
 const sw = () => read('sw.js');
 const listed = () => [...sw().matchAll(/^\s*'(\.\/[^']*)',?\s*$/gm)].map(m => m[1]);
 
-test('la version du service worker est la même que celle de js/version.js', async () => {
+test('the service worker version is the same as js/version.js', async () => {
   const {VERSION} = await import('../js/version.js');
   assert.match(VERSION, /^\d{4}-\d{2}-\d{2}\.\d+$/);
   assert.ok(
@@ -18,13 +18,13 @@ test('la version du service worker est la même que celle de js/version.js', asy
   );
 });
 
-test('chaque fichier listé dans le cache hors-ligne existe', () => {
+test('every file listed in the offline cache exists', () => {
   const files = listed();
   assert.ok(files.length > 20);
   for (const f of files) if (f !== './') assert.ok(existsSync(join(root, f)), f + ' est listé mais absent');
 });
 
-test('tous les modules js, la feuille de style, la page et le manifeste sont dans le cache', () => {
+test('all js modules, the stylesheet, the page and the manifest are in the cache', () => {
   const files = new Set(listed());
   const must = [
     './',
@@ -39,7 +39,7 @@ test('tous les modules js, la feuille de style, la page et le manifeste sont dan
   for (const f of must) assert.ok(files.has(f), f + ' manque dans la liste du cache');
 });
 
-test('le service worker va chercher le réseau en premier, sans cache HTTP, pour ne jamais servir une vieille version', () => {
+test('the service worker goes to the network first, without the HTTP cache, to never serve an old version', () => {
   const s = sw();
   assert.match(s, /cache:\s*'no-cache'/);
   assert.match(s, /caches\.delete/);
@@ -47,7 +47,7 @@ test('le service worker va chercher le réseau en premier, sans cache HTTP, pour
   assert.match(s, /clients\.claim/);
 });
 
-test('le manifeste est valide et ses icônes existent', () => {
+test('the manifest is valid and its icons exist', () => {
   const m = JSON.parse(read('manifest.webmanifest'));
   assert.equal(m.lang, 'fr');
   assert.equal(m.display, 'standalone');
@@ -57,7 +57,7 @@ test('le manifeste est valide et ses icônes existent', () => {
   for (const i of m.icons) assert.ok(existsSync(join(root, i.src)), i.src);
 });
 
-test("index.html relie le manifeste, l'icône iOS et enregistre le service worker", () => {
+test('index.html links the manifest, the iOS icon and registers the service worker', () => {
   const h = read('index.html');
   assert.match(h, /rel="manifest" href="manifest\.webmanifest"/);
   assert.match(h, /rel="apple-touch-icon"/);

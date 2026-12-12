@@ -10,7 +10,7 @@ const img = (w, h, f) => {
 };
 const at = (d, w, x, y) => [...d.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)];
 
-test('miroir horizontal : le pixel (x, y) va en (w-1-x, y)', () => {
+test('horizontal mirror: pixel (x, y) goes to (w-1-x, y)', () => {
   const d = img(3, 2, (x, y) => px(x * 10, y * 10, 0, 255));
   const m = mirrorRgba(d, 3, 2);
   assert.deepEqual(at(m, 3, 0, 0), [20, 0, 0, 255]);
@@ -18,7 +18,7 @@ test('miroir horizontal : le pixel (x, y) va en (w-1-x, y)', () => {
   assert.deepEqual(at(m, 3, 1, 1), [10, 10, 0, 255]);
 });
 
-test("miroir : deux fois = image d'origine, et l'original n'est pas modifié", () => {
+test('mirror: twice = original image, and the original is not modified', () => {
   const d = img(5, 4, (x, y) => px(x * 7, y * 9, x + y, 200));
   const copy = d.slice();
   assert.deepEqual([...mirrorRgba(mirrorRgba(d, 5, 4), 5, 4)], [...d]);
@@ -28,11 +28,11 @@ test("miroir : deux fois = image d'origine, et l'original n'est pas modifié", (
 test('rotation 90° horaire : gauche -> haut', () => {
   const d = img(2, 1, x => px(x ? 200 : 100, 0, 0, 255)); // [A][B]
   const r = rotate90Rgba(d, 2, 1);
-  assert.deepEqual(at(r, 1, 0, 0), [100, 0, 0, 255]); // A en haut
-  assert.deepEqual(at(r, 1, 0, 1), [200, 0, 0, 255]); // B en bas
+  assert.deepEqual(at(r, 1, 0, 0), [100, 0, 0, 255]); // A at the top
+  assert.deepEqual(at(r, 1, 0, 1), [200, 0, 0, 255]); // B at the bottom
 });
 
-test("rotation : quatre quarts de tour = image d'origine", () => {
+test('rotation: four quarter turns = original image', () => {
   const d = img(3, 5, (x, y) => px(x, y, x * y, 255));
   let r = d,
     w = 3,

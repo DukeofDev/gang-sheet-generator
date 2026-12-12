@@ -8,7 +8,7 @@ const solid = (w, h, c) => {
   return d;
 };
 
-test('une ligne contient les designs qui la traversent, le reste est transparent', () => {
+test('a row contains the designs that cross it, the rest is transparent', () => {
   const items = [
     {x: 1, y: 1, w: 2, h: 2, rgba: solid(2, 2, [255, 0, 0, 255])},
     {x: 5, y: 2, w: 2, h: 3, rgba: solid(2, 3, [0, 0, 255, 255])}
@@ -26,7 +26,7 @@ test('une ligne contient les designs qui la traversent, le reste est transparent
   assert.deepEqual([...row.subarray(24, 28)], [0, 0, 255, 255]);
 });
 
-test('la ligne est bien remise à zéro entre deux appels', () => {
+test('the row is properly reset between two calls', () => {
   const items = [{x: 0, y: 0, w: 1, h: 1, rgba: solid(1, 1, [9, 9, 9, 255])}];
   const row = new Uint8ClampedArray(4 * 4);
   composeRow(items, 0, 4, row);
@@ -34,7 +34,7 @@ test('la ligne est bien remise à zéro entre deux appels', () => {
   assert.ok(row.every(v => v === 0));
 });
 
-test("chaque ligne d'un design utilise la bonne ligne de ses pixels", () => {
+test('each row of a design uses the right row of its pixels', () => {
   const rgba = new Uint8ClampedArray([1, 0, 0, 255, 2, 0, 0, 255, 3, 0, 0, 255, 4, 0, 0, 255]); // 2 x 2
   const row = new Uint8ClampedArray(2 * 4);
   composeRow([{x: 0, y: 10, w: 2, h: 2, rgba}], 11, 2, row);

@@ -22,7 +22,7 @@ const src = (id, extra = {}) => ({
   ...extra
 });
 
-test('packSource : réglages et masque compressé, sans les gros objets du navigateur', () => {
+test('packSource: settings and compressed mask, without the big browser objects', () => {
   const r = packSource(src(7));
   assert.equal(r.id, 7);
   assert.equal(r.tol, 30);
@@ -33,7 +33,7 @@ test('packSource : réglages et masque compressé, sans les gros objets du navig
   assert.equal(packSource(src(8, {mask: null})).maskRuns, null);
 });
 
-test('packProject / readProject : les designs gardent leur ordre, leur taille et leur quantité', () => {
+test('packProject / readProject: designs keep their order, size and quantity', () => {
   const rec = packProject({
     settings: {sheet: '13x19', margin: '6,35', gap: '3', mirror: true, pack: 'hiver'},
     entries: [
@@ -55,7 +55,7 @@ test('packProject / readProject : les designs gardent leur ordre, leur taille et
   assert.equal(back.settings.pack, 'hiver');
 });
 
-test("readProject : un enregistrement d'une autre version ou abîmé est refusé", () => {
+test('readProject: a record of another version or damaged is refused', () => {
   assert.equal(readProject(null), null);
   assert.equal(readProject({schema: 999, entries: []}), null);
   assert.equal(readProject({schema: SCHEMA, entries: 'oups'}), null);
@@ -93,7 +93,7 @@ function fakeStore() {
   };
 }
 
-test('sauvegarde auto : seuls les designs modifiés sont réécrits', async () => {
+test('autosave: only modified designs are rewritten', async () => {
   const store = fakeStore(),
     sources = new Map([
       [1, src(1)],
@@ -125,7 +125,7 @@ test('sauvegarde auto : seuls les designs modifiés sont réécrits', async () =
   assert.equal(writes, 3);
 });
 
-test('sauvegarde auto : retirer un design supprime sa copie et charger relit tout', async () => {
+test('autosave: removing a design deletes its copy and loading reads everything back', async () => {
   const store = fakeStore(),
     sources = new Map([
       [1, src(1)],
@@ -155,7 +155,7 @@ test('sauvegarde auto : retirer un design supprime sa copie et charger relit tou
   assert.equal(await a.load(), null);
 });
 
-test("sauvegarde auto : une erreur d'écriture est signalée sans tout casser", async () => {
+test('autosave: a write error is reported without breaking everything', async () => {
   const store = fakeStore();
   store.put = async () => {
     throw new Error('quota');
@@ -167,7 +167,7 @@ test("sauvegarde auto : une erreur d'écriture est signalée sans tout casser", 
   assert.match(r.error, /quota/);
 });
 
-test("l'étirement (hauteur déliée) et le cadenas sont enregistrés et relus ; valeurs folles ramenées à 1", () => {
+test('the stretch (unlinked height) and the padlock are saved and read back; wild values brought back to 1', () => {
   const rec = packProject({
     settings: {},
     entries: [

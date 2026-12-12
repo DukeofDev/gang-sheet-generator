@@ -413,7 +413,10 @@ function removeEntry(e) {
   });
 }
 
-/** Removes several designs at once; returns the function that puts them back. Data is erased only when the undo window closes. */
+/**
+ * Removes several designs at once; returns the function that puts them back. Data is erased only when the undo window
+ * closes.
+ */
 function removeEntries(list) {
   const pos = list
     .map(e => [e, entries.indexOf(e)])
@@ -444,7 +447,10 @@ function removeEntries(list) {
     later();
   };
 }
-/** Creates the variants (same image, other width) right after their original design; returns the function that removes them. */
+/**
+ * Creates the variants (same image, other width) right after their original design; returns the function that removes
+ * them.
+ */
 function createVariants(variantPlan) {
   const created = [];
   for (const p of variantPlan) {
@@ -1982,7 +1988,7 @@ function uiState() {
       name: e.name,
       widthIn: e.widthIn,
       vector: e.source.kind === 'svg' || !!e.source.traced,
-      numero: entries.indexOf(e) + 1
+      position: entries.indexOf(e) + 1
     }))
   };
 }
@@ -2365,7 +2371,10 @@ const polysCache = new WeakMap();
 const vecCache = new Map(),
   svgFallbacks = new Map(); // SVG -> PDF conversion by source; designs left as an image (with the reason)
 let vectorCount = 0;
-/** Vector conversion of a design for the PDF, or null (disabled, raster outline, SVG too complex: the design stays an image). */
+/**
+ * Vector conversion of a design for the PDF, or null (disabled, raster outline, SVG too complex: the design stays an
+ * image).
+ */
 function vectorOf(e, outline) {
   if (prefs.pdfVec === false || outline.px > 0 || !e.source.vec || !e.source.vec.text) return null;
   const k = e.source.id + ':' + e.source.version;

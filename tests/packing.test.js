@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {pack, layout} from '../js/packing.js';
 import {mmToPx} from '../js/units.js';
 
-/** Vérifie : tout est dans la zone, aucun chevauchement, `gap` px entre deux designs. */
+/** Checks: everything is inside the area, no overlap, `gap` px between two designs. */
 function check(items, areaW, areaH, gap) {
   for (const p of items) {
     assert.ok(
@@ -21,18 +21,18 @@ function check(items, areaW, areaH, gap) {
     }
 }
 
-test('pack : grille simple sans rotation', () => {
-  // zone 2400 x 3150, carrés de 600 px, 36 px d'espace : 3 colonnes x 5 lignes
+test('pack: simple grid without rotation', () => {
+  // 2400 x 3150 area, 600 px squares, 36 px gap: 3 columns x 5 rows
   const items = pack(2400, 3150, 600, 600, 36, false);
   assert.equal(items.length, 15);
   check(items, 2400, 3150, 36);
 });
 
-test('pack : trop grand pour la zone -> rien', () => {
+test('pack: too big for the area -> nothing', () => {
   assert.deepEqual(pack(1000, 1000, 1200, 1200, 36, true), []);
 });
 
-test('pack : la rotation à 90° peut en faire entrer plus et reste valide', () => {
+test('pack: 90° rotation can fit more and stays valid', () => {
   const areaW = 2400,
     areaH = 3150,
     gap = 36;
@@ -43,8 +43,8 @@ test('pack : la rotation à 90° peut en faire entrer plus et reste valide', () 
   check(flat, areaW, areaH, gap);
 });
 
-test('pack : la rotation est utilisée quand elle est la seule façon de rentrer', () => {
-  // 3000 px de long ne rentre pas dans 2400 de large : seul le sens tourné passe
+test('pack: rotation is used when it is the only way to fit', () => {
+  // 3000 px long does not fit in 2400 wide: only the rotated orientation fits
   const items = pack(2400, 3150, 3000, 500, 36, true);
   assert.ok(items.length >= 1);
   assert.ok(items.every(p => p.rot));
@@ -52,11 +52,11 @@ test('pack : la rotation est utilisée quand elle est la seule façon de rentrer
   assert.deepEqual(pack(2400, 3150, 3000, 500, 36, false).length, 0);
 });
 
-test('pack : résultat stable (même entrée, même sortie)', () => {
+test('pack: stable result (same input, same output)', () => {
   assert.deepEqual(pack(2400, 3150, 613, 417, 36, true), pack(2400, 3150, 613, 417, 36, true));
 });
 
-test('pack : cas aléatoires, jamais de chevauchement', () => {
+test('pack: random cases, never any overlap', () => {
   let seed = 7;
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let n = 0; n < 25; n++) {
@@ -66,9 +66,9 @@ test('pack : cas aléatoires, jamais de chevauchement', () => {
   }
 });
 
-test('layout : marge de page respectée, bloc centré', () => {
+test('layout: page margin respected, block centred', () => {
   const margin = mmToPx(6.35),
-    gap = mmToPx(3); // 75 et 36 px
+    gap = mmToPx(3); // 75 and 36 px
   const L = layout({pageW: 2550, pageH: 3300, w: 600, h: 600, margin, gap, rotate: false});
   assert.equal(L.H, 3300);
   assert.equal(L.items.length, 15);
@@ -82,7 +82,7 @@ test('layout : marge de page respectée, bloc centré', () => {
   );
   const left = Math.min(...L.items.map(p => p.x)),
     right = 2550 - Math.max(...L.items.map(p => p.x + p.w));
-  assert.ok(Math.abs(left - right) <= 1, 'bloc centré');
+  assert.ok(Math.abs(left - right) <= 1, 'block centred');
 });
 
 test('layout : marge trop grande -> aucun design', () => {

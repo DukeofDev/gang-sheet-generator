@@ -25,7 +25,7 @@ with sync_playwright() as p:
         if 'gangsheet' in n and n.endswith('.png'): open('ct_sheet.png','wb').write(z.read(n)); print('png',Image.open(io.BytesIO(z.read(n))).size)
         if n.endswith('.pdf'):
             d=z.read(n); open('ct_sheet.pdf','wb').write(d); t=d.decode('latin1'); print('pdf',len(d),'CutContour' in t, t.count(' h S'))
-    # reprise après rechargement
+    # resume after reload
     pg.wait_for_timeout(2500); pg.reload(); pg.wait_for_timeout(1500)
     if pg.is_visible('#resumeyes'): pg.click('#resumeyes'); pg.wait_for_timeout(1500)
     pg.click('.tab[data-go=sheet]'); pg.wait_for_timeout(500); pg.click('#openSet'); pg.wait_for_timeout(300); print('persisté outlineWidth:',pg.input_value('#outlineWidth'),'cutLines:',pg.is_checked('#cutLines'),'noir:',pg.get_attribute('#outlineColor [data-c="#000000"]','aria-checked'))

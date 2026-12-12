@@ -64,7 +64,8 @@ test('global vs connected flood', () => {
   } // black column in the middle
   const a = m.slice();
   flood(img, a, {seeds: [0], ref: [255, 255, 255], tol: 10, value: 0, contig: true});
-  assert.equal(sum(a), 12); // connected: only the white on the left goes; the black column and the right side (cut off from the start) stay
+  // connected: only the white on the left goes; the black column and the right side (cut off from the start) stay
+  assert.equal(sum(a), 12);
   const g = m.slice();
   flood(img, g, {seeds: [0], ref: [255, 255, 255], tol: 10, value: 0, contig: false});
   assert.equal(sum(g), 3); // global: all the white is removed, the black column stays
@@ -118,8 +119,8 @@ test('softened edges: 2 px gives a longer gradient than 1 px, without spilling o
   const a = (c, x, y) => c[(y * W + x) * 4 + 3];
   const one = buildCutData(img, m, 1),
     two = buildCutData(img, m, 2);
-  assert.ok(a(two, 5, 10) < 255 && a(two, 6, 10) < 255 && a(two, 7, 10) === 255, 'dégradé sur 2 px');
-  assert.ok(a(one, 5, 10) < 255 && a(one, 6, 10) === 255, 'dégradé sur 1 px');
+  assert.ok(a(two, 5, 10) < 255 && a(two, 6, 10) < 255 && a(two, 7, 10) === 255, '2 px gradient');
+  assert.ok(a(one, 5, 10) < 255 && a(one, 6, 10) === 255, '1 px gradient');
   assert.ok(a(two, 5, 10) < a(two, 6, 10), "plus on s'éloigne du bord, plus c'est opaque");
   assert.equal(a(two, 4, 10), 0);
   assert.equal(a(two, 10, 10), 255);

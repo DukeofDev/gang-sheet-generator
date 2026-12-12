@@ -13,7 +13,10 @@ export function restoreOriginalProportions(e) {
   e.heightScale = 1;
 }
 
-/** Width in inches. Linked: the height follows. Unlinked: the height stays, the image stretches. Returns false if the value is refused. */
+/**
+ * Width in inches. Linked: the height follows. Unlinked: the height stays, the image stretches. Returns false if the
+ * value is refused.
+ */
 export function changeWidth(e, w, linked) {
   if (!bestCandidate(w)) return false;
   const h = heightIn(e);

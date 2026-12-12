@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readProject} from '../js/project.js';
 import {loadPrefs} from '../js/prefs.js';
-import {loadRecipes} from '../js/recipes.js';
+import {loadRecipes, saveRecipe} from '../js/recipes.js';
 import {Library} from '../js/library.js';
 import {unpackProjectFile} from '../js/project-file.js';
 import {readZip} from '../js/zipread.js';
@@ -65,11 +65,12 @@ test('legacy: old preferences are read, including the light/dark scheme names', 
   assert.equal(prefs.placement, 'contour');
   assert.equal(prefs.pdfVec, false);
   assert.equal(loadPrefs(memoryStorage('gsg.prefs', {scheme: 'clair'})).scheme, 'light');
+  assert.equal(prefs.theme, 'graphite-mint');
 });
 
 test('legacy: old personal recipes keep their sizes and outputs', () => {
   const [recipe] = loadRecipes(memoryStorage('gsg.recettes', readJson('recipes-storage.json')));
-  assert.equal(recipe.id, 'perso-ma-recette');
+  assert.equal(recipe.id, 'custom-ma-recette');
   assert.equal(recipe.custom, true);
   assert.deepEqual(recipe.sizes, [2, 3]);
   assert.equal(recipe.outputs.png, true);
@@ -104,4 +105,26 @@ test('legacy: an old .gangsheet file still opens', async () => {
   assert.equal(records[0].fixDenoise, 1);
   assert.equal(records[0].useSvg, true);
   assert.equal('file' in records[0], false);
+});
+
+test('legacy: the six old theme ids are renamed', () => {
+  const ids = {
+    'chaud-famille': 'warm-family',
+    'foret-douce': 'soft-forest',
+    'bord-de-mer': 'seaside',
+    lavande: 'lavender',
+    framboise: 'raspberry'
+  };
+  for (const [oldId, newId] of Object.entries(ids)) {
+    assert.equal(loadPrefs(memoryStorage('gsg.prefs', {theme: oldId})).theme, newId);
+  }
+});
+
+test('legacy: recipes written under the old key are still read, and new saves use the new key', () => {
+  const store = new Map([['gsg.recettes', JSON.stringify(readJson('recipes-storage.json'))]]);
+  const storage = {getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value)};
+  assert.equal(loadRecipes(storage).length, 1);
+  saveRecipe(storage, loadRecipes(storage)[0]);
+  assert.ok(store.has('gsg.recipes'));
+  assert.equal(loadRecipes(storage)[0].id, 'custom-ma-recette');
 });
