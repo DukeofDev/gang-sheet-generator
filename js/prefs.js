@@ -6,7 +6,7 @@ export const MODES = {
   sublimation: {label: 'Sublimation', mirror: true, sheet: '13x19'},
   dtf: {label: 'DTF', mirror: false, sheet: '22x24'},
 };
-export const DEFAUTS = {theme: 'graphite-menthe', scheme: 'auto', mode: 'sublimation', sheet: '8.5x11', margin: '6,35', gap: '3', prix: '', bord: '0', bordCol: '#ffffff', decoupe: false};
+export const DEFAUTS = {theme: 'graphite-menthe', scheme: 'auto', mode: 'sublimation', sheet: '8.5x11', margin: '6,35', gap: '3', prix: '', bord: '0', bordCol: '#ffffff', decoupe: false, placement: 'rect'};
 const CLE = 'gsg.prefs';
 
 export const reglagesDuMode = mode => { const m = MODES[mode] || MODES.sublimation; return {mirror: m.mirror, sheet: m.sheet}; };
@@ -28,6 +28,7 @@ export function chargerPrefs(stockage) {
   if (mm(brut.bord) && parseFloat(String(brut.bord).replace(',', '.')) <= 5) p.bord = String(brut.bord);
   if (typeof brut.bordCol === 'string' && /^#[0-9a-f]{6}$/i.test(brut.bordCol)) p.bordCol = brut.bordCol.toLowerCase();
   if (brut.decoupe === true) p.decoupe = true;
+  if (brut.placement === 'contour') p.placement = 'contour';
   return p;
 }
 

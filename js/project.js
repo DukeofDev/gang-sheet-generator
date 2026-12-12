@@ -21,7 +21,7 @@ export function readProject(rec) {
   if (!rec || rec.schema !== SCHEMA || !Array.isArray(rec.entries)) return null;
   const s = rec.settings || {};
   const settings = {sheet: str(s.sheet), cw: str(s.cw), ch: str(s.ch), margin: str(s.margin), gap: str(s.gap), pack: str(s.pack), bg: str(s.bg),
-    bord: str(s.bord), bordCol: str(s.bordCol), decoupe: typeof s.decoupe === 'boolean' ? s.decoupe : undefined,
+    bord: str(s.bord), bordCol: str(s.bordCol), decoupe: typeof s.decoupe === 'boolean' ? s.decoupe : undefined, placement: s.placement === 'contour' || s.placement === 'rect' ? s.placement : undefined,
     mirror: typeof s.mirror === 'boolean' ? s.mirror : undefined, outputs: Array.isArray(s.outputs) ? s.outputs.filter(x => ['psd', 'png', 'pdf'].includes(x)) : undefined};
   for (const k of Object.keys(settings)) if (settings[k] === undefined) delete settings[k];
   const entries = rec.entries.map(e => ({id: e.id, sourceId: e.sourceId, name: String(e.name ?? 'design'),

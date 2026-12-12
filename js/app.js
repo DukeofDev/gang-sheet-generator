@@ -37,7 +37,8 @@ import {nomPropre, nomUnique} from './nettoyage.js';
 import {groupes} from './dedupe.js';
 import {problemes, resumeCorriger} from './acorriger.js';
 import {maxInches} from './dpi.js';
-import {previewSprites, entrySprites, entryRgba, planesOf} from './render.js';
+import {previewSprites, entrySprites, entryRgba, planesOf, masqueSilhouette} from './render.js';
+import {planChoisi} from './emboitage.js';
 
 const MAX_DESIGN_PX = 16e6;      // limite des canvas des navigateurs mobiles
 const $ = id => document.getElementById(id);
@@ -71,10 +72,24 @@ function settings() {
   if (!(margin >= 0 && margin <= 50 && gap >= 0 && gap <= 50)) return null;
   return {margin: mmToPx(margin), gap: mmToPx(gap)};
 }
-function planFor(sh, st) {
+/** Taille d'une cellule de la grille du placement serré : 1 mm, plus grosse sur les très grandes feuilles pour rester rapide. */
+const celluleSerre = (W, H) => Math.max(12, Math.ceil(W / 300), Math.ceil(H / 420));
+const masques = new Map();
+/** Silhouette de chaque design (en cache) : seulement si le placement serré est activé. */
+async function calculerMasques(cell, mirror) {
+  const bord = bordure(), out = new Map();
+  for (const e of entries.filter(x => validW(x) && x.qty > 0)) {
+    const {w, h} = entryPx(e), k = [e.id, e.source.version, w, h, mirror, cell, bord.px, bord.couleur.join()].join(':');
+    if (!masques.has(k)) { masques.set(k, await masqueSilhouette(e.source, w, h, mirror, cell, bord)); if (masques.size > 120) masques.delete(masques.keys().next().value); }
+    out.set(e.id, masques.get(k));
+  }
+  return out;
+}
+function planFor(sh, st, masks) {
   const {W, H} = sheetPx(sh);
-  const designs = entries.filter(validW).map(e => ({id: e.id, ...slotPx(e), qty: e.qty, rotate: e.rotate}));
-  return planSheet({pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs});
+  const designs = entries.filter(validW).map(e => ({id: e.id, ...slotPx(e), qty: e.qty, rotate: e.rotate, mask: masks ? masks.get(e.id) || null : null}));
+  const opts = {pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs};
+  return masks ? planChoisi({...opts, cell: celluleSerre(W, H)}) : {...planSheet(opts), mode: 'rect'};
 }
 function capacity(e, st) {
   const sh = sheet(); if (!sh.ok) return 1;
@@ -221,14 +236,14 @@ const markP = () => { if (saver) saver.markProject(); };
 Source.runner = (type, charge) => lancerTache(type, charge);
 const markS = src => { if (saver) saver.markSource(src.id); };
 function settingsNow() {
-  return {sheet: $('sheet').value, cw: $('cw').value, ch: $('ch').value, margin: $('margin').value, gap: $('gap').value, bord: $('bord').value, bordCol: prefs.bordCol, decoupe: !!prefs.decoupe, mirror: $('mirror').checked,
+  return {sheet: $('sheet').value, cw: $('cw').value, ch: $('ch').value, margin: $('margin').value, gap: $('gap').value, bord: $('bord').value, bordCol: prefs.bordCol, decoupe: !!prefs.decoupe, placement: prefs.placement, mirror: $('mirror').checked,
     pack: $('pack').value, bg: document.querySelector('input[name=bg]:checked').value, outputs: wanted()};
 }
 function applySettings(st) {
   if (st.sheet && [...$('sheet').options].some(o => o.value === st.sheet)) $('sheet').value = st.sheet;
   $('customRow').hidden = $('sheet').value !== 'custom';
   for (const [k, id] of [['cw', 'cw'], ['ch', 'ch'], ['margin', 'margin'], ['gap', 'gap'], ['bord', 'bord'], ['pack', 'pack']]) if (st[k] !== undefined) $(id).value = st[k];
-  if (st.bordCol) prefs.bordCol = st.bordCol; if (st.decoupe !== undefined) prefs.decoupe = !!st.decoupe;
+  if (st.bordCol) prefs.bordCol = st.bordCol; if (st.decoupe !== undefined) prefs.decoupe = !!st.decoupe; if (st.placement) prefs.placement = st.placement;
   if (st.mirror !== undefined) $('mirror').checked = st.mirror;
   if (st.outputs) for (const [k, id] of [['psd', 'outpsd'], ['png', 'outpng'], ['pdf', 'outpdf']]) $(id).checked = st.outputs.includes(k);
   const bg = document.querySelector('input[name=bg][value="' + st.bg + '"]');
@@ -846,7 +861,13 @@ async function updateInner() {
   if (!sh.ok) { blank(); $('count').textContent = sh.why; goLabel(); return; }
   if (!entries.length) { blank(); $('count').textContent = 'Ajoute une image pour commencer'; goLabel(); return; }
   if (!st) { blank(); $('count').textContent = 'Marge et espace : entre 0 et 50 mm'; goLabel(); return; }
-  plan = planFor(sh, st);
+  let masks = null;
+  if (prefs.placement === 'contour') {
+    say('Calcul du placement serré…');
+    try { masks = await calculerMasques(celluleSerre(W, H), $('mirror').checked); } catch { masks = null; }
+    say(''); if (my !== upTok) return;
+  }
+  plan = planFor(sh, st, masks);
   const bad = entries.filter(e => !validW(e));
   const notes = [];
   if (bad.length) notes.push('Taille invalide (largeur d\'au moins 0,25 po, et au plus ~16 millions de pixels soit 13 × 13 po) : ' + bad.map(e => e.name).join(', ') + '.');
@@ -858,7 +879,7 @@ async function updateInner() {
   const total = plan.pages.reduce((t, x) => t + x.items.length, 0);
   if (!plan.pages.length) { blank(); $('count').textContent = notes.length ? 'Rien à placer sur cette feuille' : 'Quantité à 0 : rien à placer'; goLabel(); return; }
   page = Math.min(page, plan.pages.length - 1);
-  $('count').textContent = plural(total, 'design', 'designs') + ' sur ' + plural(plan.pages.length, 'page', 'pages') + ' · ' + sheetText(sh);
+  $('count').textContent = plural(total, 'design', 'designs') + ' sur ' + plural(plan.pages.length, 'page', 'pages') + ' · ' + sheetText(sh) + (plan.mode === 'contour' ? ' · placement serré' : '');
   await drawPage(my, scale);
 }
 
@@ -895,7 +916,9 @@ $('pvwrap').addEventListener('click', ev => {
   if (!plan || !view) return;
   const pg = plan.pages[page]; if (!pg) return;
   const r = $('pv').getBoundingClientRect(), {W, H} = sheetPx(sheet()), x = (ev.clientX - r.left) / r.width * W, y = (ev.clientY - r.top) / r.height * H;
-  for (let i = pg.items.length - 1; i >= 0; i--) { const p = pg.items[i]; if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) { openEditor(p.id); return; } }
+  let pris = null;   // plusieurs cadres peuvent se chevaucher (placement serré) : on prend le plus petit sous le doigt
+  for (const p of pg.items) if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h && (!pris || p.w * p.h < pris.w * pris.h)) pris = p;
+  if (pris) openEditor(pris.id);
 });
 $('prev').addEventListener('click', () => turn(-1));
 $('next').addEventListener('click', () => turn(1));
@@ -959,7 +982,7 @@ async function sheetFile(v, sprites, planes, n, kind, packName, cede) {
     });
     return {name, blob: await buildPSDAsync(W, H, items, cede)};
   }
-  const row = new Uint8ClampedArray(W * 4), rows = y => { composeRow(placed, y, W, row); return row; };
+  const row = new Uint8ClampedArray(W * 4), rows = y => { composeRow(placed, y, W, row, v.plan.mode === 'contour'); return row; };
   if (kind === 'png') return {name, blob: await encodePngRows(W, H, rows, DPI, cede)};
   const cuts = [];
   if (prefs.decoupe) for (const it of pg.items) {   // lignes de découpe : contour de chaque copie, décalé à sa place sur la page
@@ -1072,7 +1095,7 @@ initLot({
 });
 initRecettes({
   appliquer: r => { appliquerReglages(r); },
-  reglagesActuels: () => ({mode: prefs.mode, sheet: $('sheet').value, mirror: $('mirror').checked, margin: $('margin').value, gap: $('gap').value, bord: $('bord').value, bordCol: prefs.bordCol, decoupe: !!prefs.decoupe,
+  reglagesActuels: () => ({mode: prefs.mode, sheet: $('sheet').value, mirror: $('mirror').checked, margin: $('margin').value, gap: $('gap').value, bord: $('bord').value, bordCol: prefs.bordCol, decoupe: !!prefs.decoupe, placement: prefs.placement,
     sorties: {indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked}}),
   largeurPourTous: po => { const l = entries.filter(e => e.source.srcPx !== undefined); for (const e of l) setWidth(e, po); later(); return l.length; },
   toast, buzz,

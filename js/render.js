@@ -21,10 +21,8 @@ export const canvasOf = s => putRgba(s.rgba, s.w, s.h);
 
 /** Aperçu réduit au quart (sens normal et tourné), avec le miroir. */
 const cache = new Map();
-export async function previewSprites(source, w, h, mirror, scale, bord) {
-  const bp = bord && bord.px > 0 ? Math.max(1, Math.round(bord.px / scale)) : 0;
-  const slot = source.id + ':' + w + 'x' + h, key = [source.version, mirror, scale, bp, bp ? bord.couleur.join(',') : ''].join(':'), hit = cache.get(slot);
-  if (hit && hit.key === key) return hit;
+/** Le design réduit à l'échelle de l'aperçu (miroir et contour compris). */
+async function petit(source, w, h, mirror, scale, bp, bord) {
   const sw = Math.max(1, Math.round(w / scale)), sh = Math.max(1, Math.round(h / scale));
   let small = resize(await source.upright(w, h), sw, sh);
   if (mirror) {
@@ -35,6 +33,20 @@ export async function previewSprites(source, w, h, mirror, scale, bord) {
     const c = ajouterContour(small.getContext('2d').getImageData(0, 0, sw, sh).data, sw, sh, bp, bord.couleur);
     small = putRgba(c.rgba, c.w, c.h);
   }
+  return small;
+}
+/** Silhouette visible du design (contour compris), une cellule = `cell` pixels : sert au placement serré. */
+export async function masqueSilhouette(source, w, h, mirror, cell, bord) {
+  const bp = bord && bord.px > 0 ? Math.max(1, Math.round(bord.px / cell)) : 0, c = await petit(source, w, h, mirror, cell, bp, bord);
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, data = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < data.length; i++) data[i] = d[i * 4 + 3] >= 32 ? 1 : 0;
+  return {gw: c.width, gh: c.height, data};
+}
+export async function previewSprites(source, w, h, mirror, scale, bord) {
+  const bp = bord && bord.px > 0 ? Math.max(1, Math.round(bord.px / scale)) : 0;
+  const slot = source.id + ':' + w + 'x' + h, key = [source.version, mirror, scale, bp, bp ? bord.couleur.join(',') : ''].join(':'), hit = cache.get(slot);
+  if (hit && hit.key === key) return hit;
+  const small = await petit(source, w, h, mirror, scale, bp, bord);
   const out = {key, up: small, rot: rotated(small)};
   cache.delete(slot); cache.set(slot, out);
   if (cache.size > 60) cache.delete(cache.keys().next().value);

@@ -90,6 +90,7 @@ function initSettings() {
   for (const b of $('bordcol').querySelectorAll('button')) b.addEventListener('click', () => { setCol(b.dataset.c); buzz(); });
   $('bordpick').addEventListener('input', () => setCol($('bordpick').value));
   $('decoupe').addEventListener('change', () => { prefs.decoupe = $('decoupe').checked; sauve(); });
+  $('serre').addEventListener('change', () => { prefs.placement = $('serre').checked ? 'contour' : 'rect'; sauve(); fire($('bord'), 'change'); });
   $('bord').addEventListener('input', () => syncControls());
 }
 /** Remet les contrôles de la feuille d'accord avec les champs (après une reprise de projet, par exemple). */
@@ -101,7 +102,7 @@ export function syncControls() {
   const bc = (prefs.bordCol || '#ffffff').toLowerCase(), std = bc === '#ffffff' || bc === '#000000';
   for (const b of $('bordcol').querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.c === bc));
   $('bordpickl').setAttribute('aria-checked', String(!std)); if (!std) $('bordpick').value = bc;
-  $('decoupe').checked = !!prefs.decoupe; $('bordcol').hidden = !(parseNum($('bord').value) > 0);
+  $('decoupe').checked = !!prefs.decoupe; $('serre').checked = prefs.placement === 'contour'; $('bordcol').hidden = !(parseNum($('bord').value) > 0);
   for (const b of document.querySelectorAll('#modeSeg .segb')) b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode));
   const m = MODES[prefs.mode]; $('modeHint').textContent = m.mirror ? 'Miroir activé · feuille 13 × 19 po proposée' : 'Sans miroir · grande feuille 22 × 24 po proposée';
 }
@@ -120,6 +121,7 @@ export function appliquerReglages(r) {
   for (const id of ['margin', 'gap', 'bord']) if (r[id] !== undefined) { $(id).value = r[id]; fire($(id), 'input'); }
   if (r.bordCol) { prefs.bordCol = r.bordCol; fire($('bord'), 'change'); }
   if (r.decoupe !== undefined) { prefs.decoupe = !!r.decoupe; fire($('decoupe'), 'change'); }
+  if (r.placement) { prefs.placement = r.placement; fire($('serre'), 'change'); }
   for (const [k, id] of [['indiv', 'zindiv'], ['svg', 'zsvg'], ['png', 'outpng'], ['psd', 'outpsd'], ['pdf', 'outpdf']]) { $(id).checked = !!r.sorties[k]; fire($(id), 'change'); }
   sauve(); syncControls();
 }
