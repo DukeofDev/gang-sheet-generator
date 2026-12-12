@@ -13,6 +13,8 @@ import {analyser, appliquerSeuilAlpha, retirerIsoles} from './preflight.js';
 import {fnv1a, grayOf, dhash} from './dedupe.js';
 
 const MAXWORK = 3000;
+/** Laisse le navigateur répondre au toucher entre deux gros calculs (un import de 60 images ne doit pas figer l'écran). */
+const rendLaMain = () => new Promise(r => setTimeout(r, 0));
 
 function makeWork(bmp) {
   const k = Math.min(1, MAXWORK / Math.max(bmp.width, bmp.height));
@@ -50,9 +52,9 @@ export class Source {
       s.kind = 'svg'; s.svgRaw = {text, vb, id: nextId()};
     } else {
       if (/jpe?g|webp/.test(file.type) || /\.(jpe?g|webp)$/i.test(file.name || '')) s.vopts = {ncol: PRESETS.photo.ncol, simp: PRESETS.photo.simp, minArea: PRESETS.photo.minArea, noise: PRESETS.photo.noise};
-      await s.ensureWork();
+      await s.ensureWork(); await rendLaMain();
       s.rmbg = s.wk.clearRatio < 0.002;
-      if (s.rmbg) s.initMask();
+      if (s.rmbg) { s.initMask(); await rendLaMain(); }
     }
     await s.prepare();
     return s;

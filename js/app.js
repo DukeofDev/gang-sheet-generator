@@ -9,6 +9,7 @@ import {encodePngRows} from './pngstream.js';
 import {buildPdfRows} from './pdf.js';
 import {pxContour, parseCouleur} from './contour.js';
 import {polygones} from './decoupe.js';
+import {estimerExportMo, niveauMemoire} from './memoire.js';
 import {buildZip} from './zip.js';
 import {composeRow} from './compose.js';
 import {PRESETS, presetById, customSheet, sheetPx as toPx} from './sheets.js';
@@ -818,6 +819,18 @@ function goLabel() {
   $('go').textContent = 'Télécharger ' + (w.length ? w.map(k => names[k]).join(', ').replace(/, ([^,]*)$/, ' et $1') : 'les fichiers') + more;
   $('go').disabled = !view || !w.length;
   $('zip').disabled = !view;
+  majMemoire();
+}
+/** Prévient quand l'export risque de dépasser la mémoire de l'appareil (surtout sur téléphone). */
+function majMemoire() {
+  const el = $('memwarn'); el.hidden = true; if (!plan || !plan.pages.length) return;
+  const b = bordure().px, sprites = [...new Set(plan.pages.flatMap(p => p.items.map(i => i.id)))].map(id => {
+    const e = getEntry(id), {w, h} = entryPx(e); return e ? {w: w + 2 * b, h: h + 2 * b, rot: plan.pages.some(p => p.items.some(i => i.id === id && i.rot))} : null;
+  }).filter(Boolean);
+  const {W: pageW, H: pageH} = sheetPx(sheet()), mo = estimerExportMo({sprites, psd: $('outpsd').checked, pageW, pageH}), n = niveauMemoire(mo, navigator.deviceMemory);
+  if (n === 'ok') return;
+  el.hidden = false; el.classList.toggle('trop', n === 'trop');
+  el.textContent = (n === 'trop' ? 'Export très lourd' : 'Export lourd') + ' (environ ' + Math.round(mo) + ' Mo de mémoire) : ' + ($('outpsd').checked ? 'décoche le PSD, ' : '') + 'réduis la taille des designs ou exporte une page à la fois pour éviter un plantage.';
 }
 
 const tick = () => document.dispatchEvent(new Event('gsg:update'));

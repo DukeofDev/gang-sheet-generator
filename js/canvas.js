@@ -1,5 +1,6 @@
 // Aides canvas (navigateur seulement) : rognage, mise à l'échelle, rotation, dessin d'un SVG à la taille exacte.
 import {sizedSvg, solidify} from './vector.js';
+import {limitesOpaques} from './rognage.js';
 
 export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
@@ -7,10 +8,9 @@ export function trimmed(img) {
   const c = canvas(img.width, img.height), g = c.getContext('2d', {willReadFrequently: true});
   g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height).data;
-  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
-  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++)
-    if (d[(y * c.width + x) * 4 + 3] > 2) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
-  if (x1 < 0) return c;
+  const r = limitesOpaques(d, c.width, c.height, 2);
+  if (!r) return c;
+  const {x0, y0, x1, y1} = r;
   const out = canvas(x1 - x0 + 1, y1 - y0 + 1);
   out.getContext('2d').drawImage(c, -x0, -y0);
   return out;
