@@ -1,4 +1,4 @@
-// Présentation : thèmes, onglets, toasts, feuille de réglages, zoom, contrôle avant export. Aucune logique d'impression ici.
+// Presentation: themes, tabs, toasts, settings sheet, zoom, pre-export check. No printing logic here.
 import {gauge} from './gauge.js';
 import {estimateCost, parsePrice} from './cost.js';
 import {THEMES, tokens} from './themes.js';
@@ -164,72 +164,91 @@ function closeSettings() {
   $('bsheet').classList.remove('open');
   $('scrim').hidden = true;
 }
-function initSettings() {
-  $('openSet').addEventListener('click', openSettings);
-  $('closeSet').addEventListener('click', closeSettings);
-  $('scrim').addEventListener('click', closeSettings);
-  let y0 = null;
+/** Swipe down on the sheet's handle or header to close the settings sheet. */
+function initSwipeToClose() {
+  let startY = null;
   for (const el of [$('grab'), document.querySelector('.bshead')]) {
     el.addEventListener('pointerdown', e => {
-      y0 = e.clientY;
+      startY = e.clientY;
     });
     el.addEventListener('pointerup', e => {
-      if (y0 !== null && e.clientY - y0 > 50) closeSettings();
-      y0 = null;
+      if (startY !== null && e.clientY - startY > 50) closeSettings();
+      startY = null;
     });
   }
-  // Formats en chips, branchés sur le <select> existant
-  const sheetSelect = $('sheet'),
-    box = $('sheetchips');
-  for (const o of sheetSelect.options) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.dataset.v = o.value;
-    b.setAttribute('role', 'radio');
-    b.textContent =
-      o.value === 'custom'
+}
+
+/** Sheet-size chips, wired to the existing <select>. */
+function initSheetChips(sheetSelect) {
+  const box = $('sheetchips');
+  for (const option of sheetSelect.options) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.dataset.v = option.value;
+    chip.setAttribute('role', 'radio');
+    chip.textContent =
+      option.value === 'custom'
         ? t('ui.otherSize')
-        : o.textContent.replace(/ \(.*\)$/, '').replace(' ' + t('unit.in'), '');
-    b.addEventListener('click', () => {
-      sheetSelect.value = o.value;
+        : option.textContent.replace(/ \(.*\)$/, '').replace(' ' + t('unit.in'), '');
+    chip.addEventListener('click', () => {
+      sheetSelect.value = option.value;
       fire(sheetSelect, 'change');
       syncControls();
       buzz();
     });
-    box.append(b);
+    box.append(chip);
   }
-  // Marge et espace : curseurs reliés aux champs texte (qui restent la source de vérité)
+}
+
+/** Margin, gap and outline width: sliders linked to the text fields (which stay the source of truth). */
+function initSliders() {
   for (const id of ['margin', 'gap', 'outlineWidth']) {
-    const r = $(id + '_r'),
-      el = $(id);
-    r.addEventListener('input', () => {
-      el.value = String(r.value).replace('.', ',');
-      fire(el, 'input');
-      $(id + '_v').textContent = fmt(+r.value) + ' mm';
+    const slider = $(id + '_r'),
+      field = $(id);
+    slider.addEventListener('input', () => {
+      field.value = String(slider.value).replace('.', ',');
+      fire(field, 'input');
+      $(id + '_v').textContent = fmt(+slider.value) + ' mm';
     });
-    el.addEventListener('input', () => {
-      prefs[id] = el.value;
+    field.addEventListener('input', () => {
+      prefs[id] = field.value;
       persistPrefs();
     });
   }
+}
+
+/** Outline colour swatches and the free colour picker. */
+function initOutlineColor() {
+  const setColor = color => {
+    prefs.outlineColor = color;
+    persistPrefs();
+    syncControls();
+    fire($('outlineWidth'), 'change');
+  };
+  for (const button of $('outlineColor').querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      setColor(button.dataset.c);
+      buzz();
+    });
+  }
+  $('outlinePick').addEventListener('input', () => setColor($('outlinePick').value));
+}
+
+function initSettings() {
+  $('openSet').addEventListener('click', openSettings);
+  $('closeSet').addEventListener('click', closeSettings);
+  $('scrim').addEventListener('click', closeSettings);
+  initSwipeToClose();
+  const sheetSelect = $('sheet');
+  initSheetChips(sheetSelect);
+  initSliders();
   sheetSelect.addEventListener('change', () => {
     prefs.sheet = sheetSelect.value;
     persistPrefs();
     syncControls();
   });
-  const setCol = c => {
-    prefs.outlineColor = c;
-    persistPrefs();
-    syncControls();
-    fire($('outlineWidth'), 'change');
-  };
-  for (const b of $('outlineColor').querySelectorAll('button'))
-    b.addEventListener('click', () => {
-      setCol(b.dataset.c);
-      buzz();
-    });
-  $('outlinePick').addEventListener('input', () => setCol($('outlinePick').value));
+  initOutlineColor();
   $('cutLines').addEventListener('change', () => {
     prefs.cutLines = $('cutLines').checked;
     persistPrefs();
@@ -340,115 +359,154 @@ function initMode() {
     });
 }
 
-/* ---------- Zoom de l'aperçu (pincement, glisser, boutons, molette) ---------- */
-function initZoom() {
-  const wrap = $('pvwrap'),
-    cv = $('pv'),
-    pts = new Map();
-  let z = 1,
-    tx = 0,
-    ty = 0,
-    moved = 0,
-    t0 = 0,
-    lastTap = 0,
-    d0 = 0,
-    suppress = false;
-  const apply = () => {
-    const r = cv.getBoundingClientRect(),
-      w = r.width / z,
-      h = r.height / z,
-      mx = ((z - 1) * w) / 2,
-      my = ((z - 1) * h) / 2;
-    tx = Math.max(-mx, Math.min(mx, tx));
-    ty = Math.max(-my, Math.min(my, ty));
-    cv.style.transform = z === 1 ? '' : 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')';
-    wrap.style.cursor = z > 1 ? 'grab' : '';
-  };
-  const zoomTo = (nz, cx, cy) => {
-    nz = Math.max(1, Math.min(6, nz));
-    const r = cv.getBoundingClientRect(),
-      ox = r.left + r.width / 2 - tx,
-      oy = r.top + r.height / 2 - ty;
-    if (cx !== undefined) {
-      tx += (cx - ox - tx) * (1 - nz / z);
-      ty += (cy - oy - ty) * (1 - nz / z);
+/* ---------- Preview zoom (pinch, drag, buttons, wheel) ---------- */
+const MAX_ZOOM = 6;
+const TAP_MAX_MOVE = 8; // px of finger travel above which a touch is a drag, not a tap
+const TAP_MAX_MS = 350;
+const DOUBLE_TAP_MS = 300;
+
+/** Zoom / pan state of the preview canvas and the gestures that drive it. */
+class PreviewZoom {
+  constructor(wrap, canvas) {
+    this.wrap = wrap;
+    this.canvas = canvas;
+    this.pointers = new Map();
+    this.scale = 1;
+    this.tx = 0;
+    this.ty = 0;
+    this.moved = 0;
+    this.touchStart = 0;
+    this.lastTap = 0;
+    this.pinchDistance = 0;
+    this.suppressClick = false;
+  }
+
+  /** Clamps the pan to the zoomed canvas and writes the CSS transform. */
+  apply() {
+    const r = this.canvas.getBoundingClientRect(),
+      maxX = ((this.scale - 1) * (r.width / this.scale)) / 2,
+      maxY = ((this.scale - 1) * (r.height / this.scale)) / 2;
+    this.tx = Math.max(-maxX, Math.min(maxX, this.tx));
+    this.ty = Math.max(-maxY, Math.min(maxY, this.ty));
+    this.canvas.style.transform =
+      this.scale === 1 ? '' : 'translate(' + this.tx + 'px,' + this.ty + 'px) scale(' + this.scale + ')';
+    this.wrap.style.cursor = this.scale > 1 ? 'grab' : '';
+  }
+
+  /** Zooms to `newScale`, keeping the point (clientX, clientY) fixed when given. */
+  zoomTo(newScale, clientX, clientY) {
+    newScale = Math.max(1, Math.min(MAX_ZOOM, newScale));
+    const r = this.canvas.getBoundingClientRect(),
+      originX = r.left + r.width / 2 - this.tx,
+      originY = r.top + r.height / 2 - this.ty;
+    if (clientX !== undefined) {
+      this.tx += (clientX - originX - this.tx) * (1 - newScale / this.scale);
+      this.ty += (clientY - originY - this.ty) * (1 - newScale / this.scale);
     }
-    z = nz;
-    if (z === 1) {
-      tx = ty = 0;
-    }
-    apply();
-  };
-  $('zin').addEventListener('click', () => zoomTo(z * 1.5));
-  $('zout').addEventListener('click', () => zoomTo(z / 1.5));
-  $('zreset').addEventListener('click', () => zoomTo(1));
-  wrap.addEventListener(
-    'wheel',
-    e => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      zoomTo(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
-    },
-    {passive: false}
-  );
-  wrap.addEventListener('pointerdown', e => {
-    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
-    wrap.setPointerCapture(e.pointerId);
-    if (pts.size === 1) {
-      moved = 0;
-      t0 = Date.now();
-      suppress = false;
+    this.scale = newScale;
+    if (this.scale === 1) this.tx = this.ty = 0;
+    this.apply();
+  }
+
+  /** Distance between the first two active pointers (pinch gesture). */
+  pinchSpan() {
+    const [a, b] = [...this.pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  onPointerDown(e) {
+    this.pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    this.wrap.setPointerCapture(e.pointerId);
+    if (this.pointers.size === 1) {
+      this.moved = 0;
+      this.touchStart = Date.now();
+      this.suppressClick = false;
     } else {
-      const [a, b] = [...pts.values()];
-      d0 = Math.hypot(a.x - b.x, a.y - b.y);
-      suppress = true;
+      this.pinchDistance = this.pinchSpan();
+      this.suppressClick = true;
     }
-  });
-  wrap.addEventListener('pointermove', e => {
-    const p = pts.get(e.pointerId);
+  }
+
+  onPointerMove(e) {
+    const p = this.pointers.get(e.pointerId);
     if (!p) return;
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;
     p.x = e.clientX;
     p.y = e.clientY;
-    moved += Math.abs(dx) + Math.abs(dy);
-    if (pts.size === 2) {
-      const [a, b] = [...pts.values()],
-        d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d0) zoomTo((z * d) / d0, (a.x + b.x) / 2, (a.y + b.y) / 2);
-      d0 = d;
-    } else if (z > 1) {
-      tx += dx;
-      ty += dy;
-      apply();
-      if (moved > 8) suppress = true;
+    this.moved += Math.abs(dx) + Math.abs(dy);
+    if (this.pointers.size === 2) this.pinch();
+    else if (this.scale > 1) {
+      this.tx += dx;
+      this.ty += dy;
+      this.apply();
+      if (this.moved > TAP_MAX_MOVE) this.suppressClick = true;
     }
-  });
-  const endGesture = e => {
-    if (!pts.has(e.pointerId)) return;
-    pts.delete(e.pointerId);
-    if (!pts.size && e.type === 'pointerup' && moved < 8 && Date.now() - t0 < 350) {
-      if (Date.now() - lastTap < 300) {
-        zoomTo(z > 1 ? 1 : 2.5, e.clientX, e.clientY);
-        suppress = true;
-        lastTap = 0;
-      } else lastTap = Date.now();
+  }
+
+  /** Two-finger move: scales by the change of finger distance, around the midpoint. */
+  pinch() {
+    const [a, b] = [...this.pointers.values()],
+      span = this.pinchSpan();
+    if (this.pinchDistance) {
+      this.zoomTo((this.scale * span) / this.pinchDistance, (a.x + b.x) / 2, (a.y + b.y) / 2);
     }
-    if (pts.size < 2) d0 = 0;
-  };
-  wrap.addEventListener('pointerup', endGesture);
-  wrap.addEventListener('pointercancel', endGesture);
+    this.pinchDistance = span;
+  }
+
+  /** Pointer up / cancel: a quick still tap, twice in a row, toggles between fit and 2.5x. */
+  endGesture(e) {
+    if (!this.pointers.has(e.pointerId)) return;
+    this.pointers.delete(e.pointerId);
+    const isTap =
+      !this.pointers.size &&
+      e.type === 'pointerup' &&
+      this.moved < TAP_MAX_MOVE &&
+      Date.now() - this.touchStart < TAP_MAX_MS;
+    if (isTap) this.registerTap(e);
+    if (this.pointers.size < 2) this.pinchDistance = 0;
+  }
+
+  registerTap(e) {
+    if (Date.now() - this.lastTap < DOUBLE_TAP_MS) {
+      this.zoomTo(this.scale > 1 ? 1 : 2.5, e.clientX, e.clientY);
+      this.suppressClick = true;
+      this.lastTap = 0;
+    } else this.lastTap = Date.now();
+  }
+}
+
+function initZoom() {
+  const wrap = $('pvwrap'),
+    zoom = new PreviewZoom(wrap, $('pv'));
+  $('zin').addEventListener('click', () => zoom.zoomTo(zoom.scale * 1.5));
+  $('zout').addEventListener('click', () => zoom.zoomTo(zoom.scale / 1.5));
+  $('zreset').addEventListener('click', () => zoom.zoomTo(1));
+  wrap.addEventListener(
+    'wheel',
+    e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoom.zoomTo(zoom.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+    },
+    {passive: false}
+  );
+  wrap.addEventListener('pointerdown', e => zoom.onPointerDown(e));
+  wrap.addEventListener('pointermove', e => zoom.onPointerMove(e));
+  wrap.addEventListener('pointerup', e => zoom.endGesture(e));
+  wrap.addEventListener('pointercancel', e => zoom.endGesture(e));
+  // after a pinch or drag the browser still sends a click: swallow it so it does not open the page
   wrap.addEventListener(
     'click',
     e => {
-      if (suppress) {
+      if (zoom.suppressClick) {
         e.stopImmediatePropagation();
-        suppress = false;
+        zoom.suppressClick = false;
       }
     },
     true
   );
-  window.addEventListener('resize', apply);
+  window.addEventListener('resize', () => zoom.apply());
 }
 
 /* ---------- Résumé du pack, aperçu miniature, pages, contrôle avant export ---------- */
@@ -514,10 +572,68 @@ function renderPages(s) {
     box.append(b);
   }
 }
+/** One row of the pre-export checklist; a failing row is a button that takes the user to the fix. */
+function checklistItem(row) {
+  const li = document.createElement('li');
+  li.className = 'chk ' + (row.ok ? 'ok' : 'bad');
+  li.innerHTML = '<span class="mk"></span><span class="tx"></span><span class="go"></span>';
+  li.querySelector('.mk').textContent = row.ok ? '✓' : '!';
+  li.querySelector('.tx').textContent = row.text;
+  if (row.ok) return li;
+  li.querySelector('.go').textContent = '›';
+  li.tabIndex = 0;
+  li.setAttribute('role', 'button');
+  const fix = () => {
+    if (row.id === 'name') {
+      $('pack').focus();
+      $('pack').select();
+    } else goTab(row.screen);
+  };
+  li.addEventListener('click', fix);
+  li.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fix();
+    }
+  });
+  return li;
+}
+
+/** Lists the files the ZIP will contain, for the options currently ticked. */
+function renderZipList(s) {
+  const options = {
+      indiv: $('zindiv').checked,
+      svg: $('zsvg').checked,
+      png: $('outpng').checked,
+      psd: $('outpsd').checked,
+      pdf: $('outpdf').checked,
+      mock: $('zmock').checked
+    },
+    files = s.pages
+      ? zipContents({
+          pack: s.exportBaseName,
+          sheet: s.sheetId,
+          pages: s.pages,
+          mirror: s.mirror,
+          designs: s.zipDesigns,
+          options
+        })
+      : [],
+    list = $('ziplist');
+  list.textContent = '';
+  for (const file of files) {
+    const li = document.createElement('li');
+    li.textContent = file.name;
+    list.append(li);
+  }
+  $('zipsum').textContent = files.length ? t('count.filesInZip', {count: files.length}) : t('ui.tickOneType');
+  $('zip').dataset.empty = files.length ? '' : '1';
+}
+
 function renderExport(s) {
   const ul = $('check');
   ul.textContent = '';
-  for (const r of checklist({
+  const rows = checklist({
     designs: s.designs,
     copies: s.copies,
     pages: s.pages,
@@ -527,60 +643,11 @@ function renderExport(s) {
     mode: prefs.mode,
     mirror: s.mirror,
     packName: $('pack').value
-  })) {
-    const li = document.createElement('li');
-    li.className = 'chk ' + (r.ok ? 'ok' : 'bad');
-    li.innerHTML = '<span class="mk"></span><span class="tx"></span><span class="go"></span>';
-    li.querySelector('.mk').textContent = r.ok ? '✓' : '!';
-    li.querySelector('.tx').textContent = r.text;
-    if (!r.ok) {
-      li.querySelector('.go').textContent = '›';
-      li.tabIndex = 0;
-      li.setAttribute('role', 'button');
-      const go = () => {
-        if (r.id === 'nom') {
-          $('pack').focus();
-          $('pack').select();
-        } else goTab(r.screen);
-      };
-      li.addEventListener('click', go);
-      li.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          go();
-        }
-      });
-    }
-    ul.append(li);
-  }
-  if (!mockEdited) $('zmock').checked = s.zipDesigns.length > 0 && s.zipDesigns.length <= 12; // coché d'office seulement si le pack est léger
-  const o = {
-    indiv: $('zindiv').checked,
-    svg: $('zsvg').checked,
-    png: $('outpng').checked,
-    psd: $('outpsd').checked,
-    pdf: $('outpdf').checked,
-    mock: $('zmock').checked
-  };
-  const files = s.pages
-    ? zipContents({
-        pack: s.exportBaseName,
-        sheet: s.sheetId,
-        pages: s.pages,
-        mirror: s.mirror,
-        designs: s.zipDesigns,
-        options: o
-      })
-    : [];
-  const zl = $('ziplist');
-  zl.textContent = '';
-  for (const f of files) {
-    const li = document.createElement('li');
-    li.textContent = f.name;
-    zl.append(li);
-  }
-  $('zipsum').textContent = files.length ? t('count.filesInZip', {count: files.length}) : t('ui.tickOneType');
-  $('zip').dataset.empty = files.length ? '' : '1';
+  });
+  for (const row of rows) ul.append(checklistItem(row));
+  // ticked by default only when the pack is light
+  if (!mockEdited) $('zmock').checked = s.zipDesigns.length > 0 && s.zipDesigns.length <= 12;
+  renderZipList(s);
 }
 const formatMoney = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' $';
 function renderCost(s) {

@@ -19,7 +19,7 @@ test("tout est prêt : toutes les lignes vertes, dans l'ordre", () => {
   const l = checklist(ok);
   assert.deepEqual(
     l.map(r => r.id),
-    ['designs', 'detourage', 'dpi', 'preflight', 'taille', 'miroir', 'nom']
+    ['designs', 'cutout', 'dpi', 'preflight', 'size', 'mirror', 'name']
   );
   assert.ok(
     l.every(r => r.ok),
@@ -43,21 +43,21 @@ test("chaque problème rend sa ligne rouge et renvoie vers l'écran qui corrige"
     l.filter(r => !r.ok).map(r => [r.id, r.screen]),
     [
       ['designs', 'designs'],
-      ['detourage', 'designs'],
+      ['cutout', 'designs'],
       ['dpi', 'designs'],
-      ['taille', 'sheet'],
-      ['miroir', 'sheet'],
-      ['nom', 'export']
+      ['size', 'sheet'],
+      ['mirror', 'sheet'],
+      ['name', 'export']
     ]
   );
-  assert.match(row(l, 'detourage').text, /2 images à détourer/);
+  assert.match(row(l, 'cutout').text, /2 images à détourer/);
   assert.match(row(l, 'dpi').text, /1 design sous 200 DPI/);
-  assert.match(row(l, 'taille').text, /3 designs plus grands/);
+  assert.match(row(l, 'size').text, /3 designs plus grands/);
 });
 test('le miroir dépend du mode : requis en sublimation, inutile en DTF', () => {
-  assert.equal(row(checklist({...ok, mode: 'sublimation', mirror: false}), 'miroir').ok, false);
-  assert.equal(row(checklist({...ok, mode: 'dtf', mirror: false}), 'miroir').ok, true);
-  const dtf = row(checklist({...ok, mode: 'dtf', mirror: true}), 'miroir');
+  assert.equal(row(checklist({...ok, mode: 'sublimation', mirror: false}), 'mirror').ok, false);
+  assert.equal(row(checklist({...ok, mode: 'dtf', mirror: false}), 'mirror').ok, true);
+  const dtf = row(checklist({...ok, mode: 'dtf', mirror: true}), 'mirror');
   assert.equal(dtf.ok, false);
   assert.match(dtf.text, /DTF/);
 });
@@ -66,7 +66,7 @@ test('singulier et pluriel', () => {
     row(checklist({...ok, designs: 1, copies: 1, pages: 1}), 'designs').text,
     /1 design · 1 exemplaire · 1 page$/
   );
-  assert.match(row(checklist({...ok, needsCutout: 1}), 'detourage').text, /1 image à détourer/);
+  assert.match(row(checklist({...ok, needsCutout: 1}), 'cutout').text, /1 image à détourer/);
 });
 
 const base = {

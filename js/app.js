@@ -44,7 +44,7 @@ import {
   prefs
 } from './ui.js';
 import {initRecipes} from './recipes-ui.js';
-import {initLot} from './bulk-ui.js';
+import {initBulk} from './bulk-ui.js';
 import {
   heightIn,
   changeWidth,
@@ -2636,7 +2636,7 @@ document.querySelectorAll('input[name=bg]').forEach(r =>
 );
 goLabel();
 applyDefaults();
-initLot({
+initBulk({
   entries: () => entries,
   problemsOf: entryProblems,
   removeEntries,

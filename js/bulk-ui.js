@@ -1,4 +1,4 @@
-// Barre d'actions en lot de l'écran Designs. La logique est dans lot.js ; ici, l'affichage et la sélection.
+// Bulk-action bar of the Designs screen. The logic lives in bulk.js; this file handles display and selection.
 import {t} from './i18n.js';
 import {
   snapshot,
@@ -17,257 +17,321 @@ import {planVariants, VARIANT_SIZES} from './variants.js';
 
 const $ = id => document.getElementById(id);
 
-/** api : {entries(), problemesDe(e), refreshAll(), later(), retirerPlusieurs(list) → fonction qui annule, detourer(src), retablirFond(src), toast, buzz} */
-export function initLot(api) {
-  const ids = new Set(),
-    undoStack = new UndoStack();
-  let active = false,
-    panel = null,
-    snapPanel = null;
-  const selectedList = () => api.entries().filter(e => ids.has(e.id));
-  const render = () => {
-    const all = api.entries();
-    for (const id of [...ids]) if (!all.some(e => e.id === id)) ids.delete(id);
-    for (const li of document.querySelectorAll('#list .item'))
-      li.classList.toggle('picked', ids.has(+li.dataset.id));
-    const n = ids.size;
-    $('bulkCount').textContent = t('count.selected', {count: n});
-    for (const b of ['bulkWidth', 'bulkQuantity', 'bulkRotate', 'bulkCutout', 'bulkDelete'])
-      $(b).disabled = !n;
-    $('bulkVariants').disabled = !all.length;
-    $('bulkUndo').disabled = !undoStack.size;
-    $('bulkUndo').textContent = undoStack.size
-      ? t('bulk.undoLast', {last: undoStack.last()})
-      : t('common.undo');
-    $('selrow').hidden = !all.length && !active;
-  };
-  const mode = v => {
-    active = v;
-    document.body.classList.toggle('selecting', v);
-    $('bulkBar').hidden = !v;
-    $('selmode').setAttribute('aria-pressed', String(v));
-    $('selmode').textContent = v ? t('bulk.endSelection') : t('bulk.select');
-    if (!v) {
-      ids.clear();
-      closePanel();
+const PANEL_WIDTH = 'w';
+const PANEL_QUANTITY = 'q';
+const MIN_WIDTH_IN = 0.25;
+const WIDTH_STEP_IN = 0.1;
+const BULK_BUTTONS = ['bulkWidth', 'bulkQuantity', 'bulkRotate', 'bulkCutout', 'bulkDelete'];
+
+/** Selection mode, the "same width / quantity" panel, bulk actions and the variants panel, with one undo stack. */
+class BulkBar {
+  /**
+   * @param api {entries(), problemsOf(entry), removeEntries(list) -> undo function, cutout(source, signal),
+   *   restoreBackground(source), createVariants(plan) -> undo function, refreshAll(), later(), toast, buzz, progress}
+   */
+  constructor(api) {
+    this.api = api;
+    this.ids = new Set();
+    this.undoStack = new UndoStack();
+    this.active = false;
+    this.panel = null;
+    this.panelSnapshot = null;
+    this.variantChoices = new Set(VARIANT_SIZES);
+  }
+
+  selectedList() {
+    return this.api.entries().filter(e => this.ids.has(e.id));
+  }
+
+  /** Redraws the counter, the enabled state of the buttons and the picked items. */
+  render() {
+    const all = this.api.entries(),
+      undoSize = this.undoStack.size;
+    for (const id of [...this.ids]) if (!all.some(e => e.id === id)) this.ids.delete(id);
+    const n = this.ids.size;
+    for (const li of document.querySelectorAll('#list .item')) {
+      li.classList.toggle('picked', this.ids.has(+li.dataset.id));
     }
-    render();
-  };
-  const completed = (name, undoRemoval) => {
-    undoStack.push(name, undoRemoval);
-    api.buzz();
-    render();
-    api.toast(name, {
+    $('bulkCount').textContent = t('count.selected', {count: n});
+    for (const id of BULK_BUTTONS) $(id).disabled = !n;
+    $('bulkVariants').disabled = !all.length;
+    $('bulkUndo').disabled = !undoSize;
+    $('bulkUndo').textContent = undoSize
+      ? t('bulk.undoLast', {last: this.undoStack.last()})
+      : t('common.undo');
+    $('selrow').hidden = !all.length && !this.active;
+  }
+
+  setMode(on) {
+    this.active = on;
+    document.body.classList.toggle('selecting', on);
+    $('bulkBar').hidden = !on;
+    $('selmode').setAttribute('aria-pressed', String(on));
+    $('selmode').textContent = on ? t('bulk.endSelection') : t('bulk.select');
+    if (!on) {
+      this.ids.clear();
+      this.closePanel();
+    }
+    this.render();
+  }
+
+  /** Records an undoable batch, buzzes and shows a toast with an undo button. */
+  completed(name, undoRemoval) {
+    this.undoStack.push(name, undoRemoval);
+    this.api.buzz();
+    this.render();
+    this.api.toast(name, {
       label: t('common.undo'),
       run: async () => {
-        await undoStack.undo();
-        render();
+        await this.undoStack.undo();
+        this.render();
       }
     });
-  };
-  const closePanel = () => {
-    panel = null;
-    snapPanel = null;
+  }
+
+  closePanel() {
+    this.panel = null;
+    this.panelSnapshot = null;
     $('bulkPanel').hidden = true;
     $('varpanel').hidden = true;
-  };
+  }
 
-  $('selmode').addEventListener('click', () => mode(!active));
-  $('bulkDone').addEventListener('click', () => mode(false));
-  $('bulkAll').addEventListener('click', () => {
-    for (const e of api.entries()) ids.add(e.id);
-    render();
-  });
-  $('bulkNone').addEventListener('click', () => {
-    ids.clear();
-    render();
-  });
-  $('bulkProblems').addEventListener('click', () => {
-    const s = selectProblemEntries(api.entries(), api.problemsOf);
-    ids.clear();
-    for (const i of s) ids.add(i);
-    render();
-    api.toast(s.size ? t('count.designsToFixSelected', {count: s.size}) : t('bulk.noProblems'));
-  });
-  $('list').addEventListener('click', ev => {
-    if (!active) return;
+  /** Re-lays out the list and the sheet after the entries were changed. */
+  relayout() {
+    this.api.refreshAll();
+    this.api.later();
+  }
+
+  /* ---- selection ---- */
+
+  selectAll() {
+    for (const e of this.api.entries()) this.ids.add(e.id);
+    this.render();
+  }
+
+  selectNone() {
+    this.ids.clear();
+    this.render();
+  }
+
+  selectProblems() {
+    const problems = selectProblemEntries(this.api.entries(), this.api.problemsOf);
+    this.ids = new Set(problems);
+    this.render();
+    this.api.toast(
+      problems.size ? t('count.designsToFixSelected', {count: problems.size}) : t('bulk.noProblems')
+    );
+  }
+
+  toggleItem(ev) {
+    if (!this.active) return;
     const li = ev.target.closest('.item');
     if (!li) return;
     const id = +li.dataset.id;
-    if (ids.has(id)) ids.delete(id);
-    else ids.add(id);
-    api.buzz(6);
-    render();
-  });
+    if (this.ids.has(id)) this.ids.delete(id);
+    else this.ids.add(id);
+    this.api.buzz(6);
+    this.render();
+  }
 
-  // Panneau « même largeur » / « même quantité » : tout s'applique tout de suite, un seul « Annuler » pour la série.
-  const openPanel = type => {
-    if (!ids.size) return;
-    panel = type;
-    snapPanel = null;
-    const l = selectedList(),
-      firstSelected = l[0];
-    $('bulkPanelLabel').textContent = type === 'w' ? t('bulk.widthIn') : t('bulk.quantity');
-    $('bulkValue').value = type === 'w' ? fmt(firstSelected.widthIn) : String(firstSelected.qty);
+  /* ---- "same width" / "same quantity" panel: everything applies at once, one "Undo" for the series ---- */
+
+  openPanel(type) {
+    if (!this.ids.size) return;
+    this.panel = type;
+    this.panelSnapshot = null;
+    const first = this.selectedList()[0];
+    $('bulkPanelLabel').textContent = type === PANEL_WIDTH ? t('bulk.widthIn') : t('bulk.quantity');
+    $('bulkValue').value = type === PANEL_WIDTH ? fmt(first.widthIn) : String(first.qty);
     $('bulkPanel').hidden = false;
-  };
-  const applyBatch = v => {
-    if (!panel || !ids.size) return;
-    const all = api.entries();
-    if (!snapPanel) {
-      const s = snapshot(all),
-        name = panel === 'w' ? t('bulk.sameWidth') : t('bulk.sameQuantity');
-      snapPanel = s;
-      undoStack.push(name, () => {
-        restore(all, s);
-        api.refreshAll();
-        api.later();
+  }
+
+  /** Applies a value to the selection; the first change of a series takes the snapshot the undo restores. */
+  applyBatch(value) {
+    if (!this.panel || !this.ids.size) return;
+    const all = this.api.entries();
+    if (!this.panelSnapshot) {
+      const snap = snapshot(all);
+      this.panelSnapshot = snap;
+      const name = this.panel === PANEL_WIDTH ? t('bulk.sameWidth') : t('bulk.sameQuantity');
+      this.undoStack.push(name, () => {
+        restore(all, snap);
+        this.relayout();
       });
     }
-    const n = panel === 'w' ? applyWidth(all, ids, v) : applyQuantity(all, ids, v);
-    if (n) {
-      api.refreshAll();
-      api.later();
-      render();
+    const changed =
+      this.panel === PANEL_WIDTH ? applyWidth(all, this.ids, value) : applyQuantity(all, this.ids, value);
+    if (changed) {
+      this.relayout();
+      this.render();
     }
-  };
-  const currentValue = () => {
-    const l = selectedList();
-    if (!l.length) return 0;
-    return panel === 'w' ? l[0].widthIn : l[0].qty;
-  };
-  const stepBy = d => {
-    const n = currentValue() + d * (panel === 'w' ? 0.1 : 1),
-      v = panel === 'w' ? Math.min(MAX_WIDTH, Math.max(0.25, n)) : Math.min(MAX_QTY, Math.max(0, n));
-    applyBatch(v);
-    $('bulkValue').value = panel === 'w' ? fmt(Math.round(v * 100) / 100) : String(Math.round(v));
-  };
-  $('bulkMinus').addEventListener('click', () => {
-    stepBy(-1);
-    api.buzz(6);
-  });
-  $('bulkPlus').addEventListener('click', () => {
-    stepBy(1);
-    api.buzz(6);
-  });
-  $('bulkValue').addEventListener('input', () => {
-    const v = parseNum($('bulkValue').value);
-    if (Number.isFinite(v)) applyBatch(v);
-  });
-  $('bulkWidth').addEventListener('click', () => openPanel('w'));
-  $('bulkQuantity').addEventListener('click', () => openPanel('q'));
-  $('bulkRotate').addEventListener('click', () => {
-    if (!ids.size) return;
-    closePanel();
-    const all = api.entries(),
-      s = snapshot(all),
-      v = applyRotation(all, ids);
-    api.refreshAll();
-    api.later();
-    completed(v ? t('bulk.rotationOn') : t('bulk.rotationOff'), () => {
-      restore(all, s);
-      api.refreshAll();
-      api.later();
+  }
+
+  currentValue() {
+    const [first] = this.selectedList();
+    if (!first) return 0;
+    return this.panel === PANEL_WIDTH ? first.widthIn : first.qty;
+  }
+
+  /** The - / + buttons: +-0.1 in for the width, +-1 for the quantity, within the allowed range. */
+  stepBy(direction) {
+    const isWidth = this.panel === PANEL_WIDTH,
+      next = this.currentValue() + direction * (isWidth ? WIDTH_STEP_IN : 1),
+      value = isWidth
+        ? Math.min(MAX_WIDTH, Math.max(MIN_WIDTH_IN, next))
+        : Math.min(MAX_QTY, Math.max(0, next));
+    this.applyBatch(value);
+    $('bulkValue').value = isWidth ? fmt(Math.round(value * 100) / 100) : String(Math.round(value));
+  }
+
+  /* ---- actions ---- */
+
+  rotate() {
+    if (!this.ids.size) return;
+    this.closePanel();
+    const all = this.api.entries(),
+      snap = snapshot(all),
+      rotated = applyRotation(all, this.ids);
+    this.relayout();
+    this.completed(rotated ? t('bulk.rotationOn') : t('bulk.rotationOff'), () => {
+      restore(all, snap);
+      this.relayout();
     });
-  });
-  $('bulkDelete').addEventListener('click', () => {
-    const l = selectedList();
-    if (!l.length) return;
-    closePanel();
-    const undoRemoval = api.removeEntries(l);
-    ids.clear();
-    completed(t('count.designsRemoved', {count: l.length}), undoRemoval);
-  });
-  $('bulkCutout').addEventListener('click', async () => {
-    const src = sourcesNeedingCutout(api.entries(), ids);
-    closePanel();
-    if (!src.length) {
-      api.toast(t('bulk.nothingToCut'));
+  }
+
+  remove() {
+    const list = this.selectedList();
+    if (!list.length) return;
+    this.closePanel();
+    const undoRemoval = this.api.removeEntries(list);
+    this.ids.clear();
+    this.completed(t('count.designsRemoved', {count: list.length}), undoRemoval);
+  }
+
+  /** Cuts out the background of every selected image that still has one. Cancelling keeps the finished ones. */
+  async cutout() {
+    const sources = sourcesNeedingCutout(this.api.entries(), this.ids);
+    this.closePanel();
+    if (!sources.length) {
+      this.api.toast(t('bulk.nothingToCut'));
       return;
     }
     $('bulkCutout').disabled = true;
     try {
-      const finished = await api.progress(
+      const finished = await this.api.progress(
         t('editor.cutout'),
         async ({signal, update}) => {
-          let i = 0;
-          for (const s of src) {
+          for (const [i, source] of sources.entries()) {
             update(undefined, i);
-            await api.cutout(s, signal);
-            i++;
+            await this.api.cutout(source, signal);
           }
           return true;
         },
-        {total: src.length}
+        {total: sources.length}
       );
-      if (!finished) {
-        api.refreshAll();
-        api.later();
-        render();
-        $('bulkCutout').disabled = false;
-        return;
-      } // annulé : les images déjà faites restent détourées
-      completed(t('count.imagesCutOut', {count: src.length}), async () => {
-        for (const s of src) await api.restoreBackground(s);
-        api.refreshAll();
-        api.later();
-      });
+      if (finished) {
+        this.completed(t('count.imagesCutOut', {count: sources.length}), async () => {
+          for (const source of sources) await this.api.restoreBackground(source);
+          this.relayout();
+        });
+      }
     } catch (e) {
-      api.toast(t('editor.cutoutFailed', {e: (e && e.message) || e}));
+      this.api.toast(t('editor.cutoutFailed', {e: (e && e.message) || e}));
     }
     $('bulkCutout').disabled = false;
-    api.refreshAll();
-    api.later();
-    render();
-  });
-  // Variantes : mêmes images, autres tailles. Sans sélection, on part de tous les designs.
-  const variantChoices = new Set(VARIANT_SIZES);
-  for (const size of VARIANT_SIZES) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.textContent = inch(size);
-    b.setAttribute('aria-pressed', 'true');
-    b.addEventListener('click', () => {
-      if (variantChoices.has(size)) variantChoices.delete(size);
-      else variantChoices.add(size);
-      b.setAttribute('aria-pressed', String(variantChoices.has(size)));
-      b.classList.toggle('on', variantChoices.has(size));
-    });
-    b.classList.add('on');
-    $('varchips').append(b);
+    this.relayout();
+    this.render();
   }
-  $('bulkVariants').addEventListener('click', () => {
-    const v = $('varpanel').hidden;
-    closePanel();
-    $('varpanel').hidden = !v;
-  });
-  $('varcreate').addEventListener('click', () => {
-    const all = api.entries(),
-      base = ids.size ? ids : new Set(all.map(e => e.id)),
-      plan = planVariants(all, base, [...variantChoices]);
+
+  /* ---- variants: the same images in other sizes (all designs when nothing is selected) ---- */
+
+  buildVariantChips() {
+    for (const size of VARIANT_SIZES) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip on';
+      chip.textContent = inch(size);
+      chip.setAttribute('aria-pressed', 'true');
+      chip.addEventListener('click', () => {
+        if (this.variantChoices.has(size)) this.variantChoices.delete(size);
+        else this.variantChoices.add(size);
+        chip.setAttribute('aria-pressed', String(this.variantChoices.has(size)));
+        chip.classList.toggle('on', this.variantChoices.has(size));
+      });
+      $('varchips').append(chip);
+    }
+  }
+
+  toggleVariantPanel() {
+    const wasHidden = $('varpanel').hidden;
+    this.closePanel();
+    $('varpanel').hidden = !wasHidden;
+  }
+
+  createVariants() {
+    const all = this.api.entries(),
+      base = this.ids.size ? this.ids : new Set(all.map(e => e.id)),
+      plan = planVariants(all, base, [...this.variantChoices]);
     if (!plan.length) {
-      api.toast(variantChoices.size ? t('bulk.sizesExist') : t('bulk.pickOneSize'));
+      this.api.toast(this.variantChoices.size ? t('bulk.sizesExist') : t('bulk.pickOneSize'));
       return;
     }
-    const undoRemoval = api.createVariants(plan),
-      bottom = plan.filter(p => p.lowDpi).length;
+    const undoRemoval = this.api.createVariants(plan),
+      lowDpi = plan.filter(p => p.lowDpi).length;
     $('varpanel').hidden = true;
-    completed(
+    this.completed(
       t('count.variantsCreated', {count: plan.length}) +
-        (bottom ? ' · ' + t('bulk.variantsUnder200', {count: bottom}) : ''),
+        (lowDpi ? ' · ' + t('bulk.variantsUnder200', {count: lowDpi}) : ''),
       undoRemoval
     );
-  });
-  $('bulkUndo').addEventListener('click', async () => {
-    const n = await undoStack.undo();
+  }
+
+  async undo() {
+    const n = await this.undoStack.undo();
     if (n) {
-      api.buzz();
-      api.toast(t('bulk.cancelled', {n}));
+      this.api.buzz();
+      this.api.toast(t('bulk.cancelled', {n}));
     }
-    render();
-  });
-  document.addEventListener('gsg:update', render);
-  render();
-  return {active: () => active, render};
+    this.render();
+  }
+
+  /** Connects the DOM controls. */
+  bind() {
+    const on = (id, handler) => $(id).addEventListener('click', handler);
+    on('selmode', () => this.setMode(!this.active));
+    on('bulkDone', () => this.setMode(false));
+    on('bulkAll', () => this.selectAll());
+    on('bulkNone', () => this.selectNone());
+    on('bulkProblems', () => this.selectProblems());
+    $('list').addEventListener('click', ev => this.toggleItem(ev));
+    on('bulkWidth', () => this.openPanel(PANEL_WIDTH));
+    on('bulkQuantity', () => this.openPanel(PANEL_QUANTITY));
+    on('bulkMinus', () => {
+      this.stepBy(-1);
+      this.api.buzz(6);
+    });
+    on('bulkPlus', () => {
+      this.stepBy(1);
+      this.api.buzz(6);
+    });
+    $('bulkValue').addEventListener('input', () => {
+      const value = parseNum($('bulkValue').value);
+      if (Number.isFinite(value)) this.applyBatch(value);
+    });
+    on('bulkRotate', () => this.rotate());
+    on('bulkDelete', () => this.remove());
+    on('bulkCutout', () => this.cutout());
+    on('bulkVariants', () => this.toggleVariantPanel());
+    on('varcreate', () => this.createVariants());
+    on('bulkUndo', () => this.undo());
+    this.buildVariantChips();
+    document.addEventListener('gsg:update', () => this.render());
+  }
+}
+
+export function initBulk(api) {
+  const bar = new BulkBar(api);
+  bar.bind();
+  bar.render();
+  return {active: () => bar.active, render: () => bar.render()};
 }

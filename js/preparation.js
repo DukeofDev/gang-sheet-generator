@@ -1,4 +1,4 @@
-// Écran Export : contrôle avant export (lignes vertes/rouges) et liste du contenu du ZIP.
+// Export screen: the pre-export checklist (green / red rows) and the list of files in the ZIP.
 import {t} from './i18n.js';
 import {pngFileName, svgFileName, sheetFileName, mockupFileName, listingFileName} from './file-names.js';
 import {MODES} from './prefs.js';
@@ -11,9 +11,9 @@ function mirrorCheckText(matches, mode) {
   return t(keys[mode.mirror], {label: mode.label});
 }
 /**
- * @param {{designs:number, exemplaires:number, pages:number, aDetourer:number, dpiBas:number, tropGrands:number,
- *   mode:string, mirror:boolean, nomPack:string}} s
- * @returns {{id:string, ok:boolean, texte:string, ecran:'designs'|'feuille'|'export'}[]}
+ * @param {{designs:number, copies:number, pages:number, needsCutout:number, lowDpi:number, tooLarge:number,
+ *   preflight?:number, mode:string, mirror:boolean, packName:string}} s
+ * @returns {{id:string, ok:boolean, text:string, screen:'designs'|'pack'|'sheet'|'export'}[]}
  */
 export function checklist(s) {
   const mode = MODES[s.mode] || MODES.sublimation;
@@ -33,7 +33,7 @@ export function checklist(s) {
           : t('preparation.addDesignsAndQuantity')
     },
     {
-      id: 'detourage',
+      id: 'cutout',
       ok: s.needsCutout === 0,
       screen: 'designs',
       text: s.needsCutout
@@ -54,19 +54,19 @@ export function checklist(s) {
         s.preflight > 0 ? t('count.designsToCheck', {count: s.preflight}) : t('preparation.noPrintProblem')
     },
     {
-      id: 'taille',
+      id: 'size',
       ok: s.tooLarge === 0,
       screen: 'sheet',
       text: s.tooLarge ? t('count.designsTooLarge', {count: s.tooLarge}) : t('preparation.everythingFits')
     },
     {
-      id: 'miroir',
+      id: 'mirror',
       ok: mirrorMatches,
       screen: 'sheet',
       text: mirrorCheckText(mirrorMatches, mode)
     },
     {
-      id: 'nom',
+      id: 'name',
       ok: !!String(s.packName || '').trim(),
       screen: 'export',
       text: String(s.packName || '').trim()
@@ -77,9 +77,10 @@ export function checklist(s) {
 }
 
 /**
- * Fichiers du ZIP, dans l'ordre où ils y sont écrits.
- * @param {{pack:string, feuille:string, pages:number, mirror:boolean, designs:{nom:string, widthIn:number, vectoriel:boolean, numero?:number}[],
- *   options:{indiv:boolean, svg:boolean, png:boolean, psd:boolean, pdf:boolean}}} s
+ * Files of the ZIP, in the order they are written.
+ * @param {{pack:string, sheet:string, pages:number, mirror:boolean,
+ *   designs:{widthIn:number, vector:boolean, numero?:number}[],
+ *   options:{indiv:boolean, svg:boolean, png:boolean, psd:boolean, pdf:boolean, mock:boolean}}} s
  */
 export function zipContents(s) {
   const out = [],
