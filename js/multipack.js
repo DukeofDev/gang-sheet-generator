@@ -8,7 +8,7 @@ export function fillPercent(items, pageW, pageH) {
 }
 
 /* ---------- MaxRects (plusieurs designs différents) ---------- */
-function split(free, r) {
+export function split(free, r) {
   const out = [];
   for (const f of free) {
     if (r.x >= f.x + f.w || r.x + r.w <= f.x || r.y >= f.y + f.h || r.y + r.h <= f.y) { out.push(f); continue; }

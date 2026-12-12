@@ -23,6 +23,8 @@ import {listing} from './listing.js';
 import {lancerTache, AnnulationError} from './ouvrier.js';
 import {pourcent, libelle} from './progres.js';
 import {budget} from './cedeur.js';
+import {proposerRemplissage} from './remplissage.js';
+import {instantane, restaurer} from './lot.js';
 import {creerImages} from './mockups.js';
 import {withDpi} from './png.js';
 import {readZip, estImageZip} from './zipread.js';
@@ -716,7 +718,7 @@ function uiState() {
 }
 
 /* ---------- Aperçu ---------- */
-function later(ms = 250) { markP(); clearTimeout(timer); view = null; $('go').disabled = true; timer = setTimeout(update, ms); }
+function later(ms = 250) { fermerRemplissage(); markP(); clearTimeout(timer); view = null; $('go').disabled = true; timer = setTimeout(update, ms); }
 const wanted = () => [$('outpsd').checked && 'psd', $('outpng').checked && 'png', $('outpdf').checked && 'pdf'].filter(Boolean);
 function goLabel() {
   const w = wanted(), n = plan ? plan.pages.length : 0, more = n > 1 ? ' (' + n + ' pages)' : '';
@@ -792,6 +794,34 @@ $('pvwrap').addEventListener('click', ev => {
 });
 $('prev').addEventListener('click', () => turn(-1));
 $('next').addEventListener('click', () => turn(1));
+
+/* ---------- Remplir l'espace libre ---------- */
+let propositionRemplissage = null;
+const majToutesLesCartes = () => { for (const e of entries) { refreshItem(e); if (e.el) { e.el.querySelector('.w').value = fmt(e.widthIn); e.el.querySelector('.q').value = e.qty; } } syncTaille(); };
+function fermerRemplissage() { propositionRemplissage = null; $('fillcard').hidden = true; }
+$('fillgo').addEventListener('click', () => {
+  const st = settings(), sh = sheet();
+  if (!st || !sh.ok) { toast('Vérifie d\'abord la taille de la feuille et les marges'); return; }
+  const {W, H} = sheetPx(sh), designs = entries.filter(validW).map(e => ({id: e.id, ...entryPx(e), qty: e.qty, rotate: e.rotate}));
+  const r = proposerRemplissage({pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs});
+  const pts = x => fmt(Math.round(x));
+  if (!r) { propositionRemplissage = null; $('filltxt').textContent = designs.some(d => d.qty > 0) ? 'Rien à ajouter : il n\'y a pas de place pour une copie de plus dans la dernière page.' : 'Ajoute d\'abord un design à la feuille.'; $('fillok').hidden = true; $('fillno').textContent = 'Fermer'; }
+  else {
+    propositionRemplissage = r;
+    const total = r.ajouts.reduce((t, a) => t + a.count, 0);
+    $('filltxt').textContent = plural(total, 'copie', 'copies') + ' dans les trous de la dernière page : ' + r.ajouts.map(a => (getEntry(a.id) || {name: '?'}).name + ' ×' + a.count).join(', ') + '. Remplissage de la dernière page : ' + pts(r.avant) + ' % → ' + pts(r.apres) + ' % (+' + pts(r.gain) + ' points).';
+    $('fillok').hidden = false; $('fillno').textContent = 'Ne rien changer';
+  }
+  $('fillcard').hidden = false; $('fillcard').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+});
+$('fillno').addEventListener('click', fermerRemplissage);
+$('fillok').addEventListener('click', () => {
+  const r = propositionRemplissage; if (!r) return;
+  const snap = instantane(entries); let total = 0;
+  for (const a of r.ajouts) { const e = getEntry(a.id); if (e) { e.qty += a.count; total += a.count; } }
+  fermerRemplissage(); majToutesLesCartes(); later(0); buzz();
+  toast(plural(total, 'copie ajoutée', 'copies ajoutées'), {label: 'Annuler', run: () => { restaurer(entries, snap); majToutesLesCartes(); later(0); }});
+});
 
 /* ---------- Export ---------- */
 for (const id of ['outpsd', 'outpng', 'outpdf']) $(id).addEventListener('change', () => { goLabel(); markP(); });
