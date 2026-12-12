@@ -1,4 +1,4 @@
-// Estimation du coût d'impression : prix d'une feuille × nombre de pages, partagé entre les designs au prorata de leur surface.
+// Print cost estimate: price of a sheet x number of pages, shared between the designs in proportion to their area.
 export function parsePrice(text) {
   const n = parseFloat(
     String(text == null ? '' : text)
@@ -8,7 +8,7 @@ export function parsePrice(text) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** @param o {prixFeuille, pages, aireFeuilleIn2, designs:[{nom, aireIn2 (une copie), copies}]} */
+/** @param o {sheetPrice, pages, sheetAreaIn2, designs:[{name, areaIn2 (one copy), copies}]} */
 export function estimateCost({sheetPrice, pages, sheetAreaIn2, designs}) {
   if (sheetPrice == null) return null;
   const total = sheetPrice * pages,

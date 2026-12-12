@@ -1,5 +1,5 @@
-// Préflight d'impression : détecte ce qui s'imprime mal (pixels semi-transparents, poussière, blanc sur blanc, lignes trop fines)
-// et corrige ce qui peut l'être. Pixels RGBA seulement, aucune dépendance au navigateur.
+// Print preflight: detects what prints badly (semi-transparent pixels, dust, white on white, too-thin lines)
+// and fixes what can be fixed. RGBA pixels only, no browser dependency.
 const ALPHA_VISIBLE = 10,
   ALPHA_FULL = 245,
   ALPHA_SOLID = 128,
@@ -7,10 +7,10 @@ const ALPHA_VISIBLE = 10,
   MIN_SUBJECT_AREA = 200,
   WHITE = 240;
 
-/** Largeur minimale d'un trait, en pixels, pour un DPI donné (0,3 mm par défaut), jamais sous 2 px. */
+/** Minimum stroke width, in pixels, for a given DPI (0.3 mm by default), never under 2 px. */
 export const minPx = (dpi, mm = 0.3) => Math.max(2, Math.round((mm / 25.4) * dpi));
 
-/** Masque binaire des pixels solides (alpha ≥ 128), éventuellement sous-échantillonné par pas f. */
+/** Binary mask of the solid pixels (alpha >= 128), optionally subsampled by step f. */
 function mask(d, w, h, f) {
   const sw = Math.ceil(w / f),
     sh = Math.ceil(h / f),
@@ -88,7 +88,7 @@ function thinPixels(m, w, h, k) {
 
 /**
  * @param {Uint8ClampedArray} d RGBA, @param {number} w @param {number} h
- * @param {{dpi:number, maxPx?:number, mm?:number}} o  dpi = DPI réel de l'image à la taille d'impression
+ * @param {{dpi:number, maxPx?:number, mm?:number}} o  dpi = real DPI of the image at the print size
  * @returns {{semiRatio:number, isoles:number, whiteRatio:number, thinRatio:number}}
  */
 export function analyze(d, w, h, {dpi, maxPx = 4_000_000, mm = 0.3}) {
@@ -122,7 +122,7 @@ export function analyze(d, w, h, {dpi, maxPx = 4_000_000, mm = 0.3}) {
   return {semiRatio: semiTransparent / visible, isolated, whiteRatio: whites / solidMask, thinRatio};
 }
 
-/** Alpha tout ou rien : sous le seuil → transparent, sinon opaque. Renvoie le nombre de pixels changés. */
+/** All-or-nothing alpha: under the threshold -> transparent, otherwise opaque. Returns the number of pixels changed. */
 export function applyAlphaThreshold(d, threshold = 128) {
   let n = 0;
   for (let i = 3; i < d.length; i += 4) {
@@ -133,7 +133,7 @@ export function applyAlphaThreshold(d, threshold = 128) {
   }
   return n;
 }
-/** Efface les îlots minuscules loin du sujet (si le sujet est assez grand). Renvoie le nombre d'îlots retirés. */
+/** Erases tiny islands far from the subject (if the subject is big enough). Returns the number of islands removed. */
 export function removeIsolated(d, w, h) {
   const {m} = mask(d, w, h, 1),
     {label, areas} = components(m, w, h);

@@ -1,4 +1,4 @@
-// Lance un calcul lourd dans un Web Worker (annulable) ; sans Worker, ou si le Worker ne démarre pas, il tourne sur le fil principal.
+// Runs a heavy computation in a Web Worker (cancellable); without Worker, or if the Worker fails to start, it runs on the main thread.
 import {t} from './i18n.js';
 import {executeTask} from './tasks.js';
 
@@ -20,12 +20,12 @@ const createDefaultWorker = () => {
 };
 
 /**
- * @param opts {progres(texte), signal: AbortSignal, creerWorker(): Worker|null, outils: {tracer}} (repli sur le fil principal)
- * Annuler termine le Worker aussitôt : rien ne reste en route.
+ * @param opts {progress(text), signal: AbortSignal, createWorker(): Worker|null, tools: {tracer}} (fallback to the main thread)
+ * Cancelling terminates the Worker at once: nothing keeps running.
  */
 export function runTask(
   type,
-  charge,
+  payload,
   {progress = () => {}, signal, createWorker = createDefaultWorker, tools = {}} = {}
 ) {
   if (signal && signal.aborted) return Promise.reject(new CancellationError());
@@ -33,7 +33,7 @@ export function runTask(
   const runOnMainThread = () =>
     signal && signal.aborted
       ? Promise.reject(new CancellationError())
-      : executeTask(type, charge, progress, tools);
+      : executeTask(type, payload, progress, tools);
   if (!w) return runOnMainThread();
   return new Promise((ok, ko) => {
     let finished = false;
@@ -55,7 +55,7 @@ export function runTask(
     w.onmessage = e => {
       const m = e.data;
       if (finished || !m) return;
-      if (m.type === 'progres') progress(m.text);
+      if (m.type === 'progress') progress(m.text);
       else if (m.type === 'fini') {
         disposeWorker();
         ok(m.result);
@@ -64,14 +64,14 @@ export function runTask(
         ko(new Error(m.message));
       }
     };
-    // Le Worker n'a pas pu démarrer (module non supporté, fichier introuvable…) : on calcule sur le fil principal.
+    // The Worker could not start (module not supported, file not found...): compute on the main thread.
     w.onerror = () => {
       if (finished) return;
       disposeWorker();
       runOnMainThread().then(ok, ko);
     };
     try {
-      w.postMessage({type, charge});
+      w.postMessage({type, payload});
     } catch {
       disposeWorker();
       runOnMainThread().then(ok, ko);

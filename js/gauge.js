@@ -1,5 +1,5 @@
 import {t} from './i18n.js';
-// Mini jauge de l'écran Designs : combien de pages, et à quel point la dernière est remplie.
+// Mini gauge of the Designs screen: how many pages, and how full the last one is.
 export function gauge({pages, fills}) {
   if (!(pages > 0) || !fills || !fills.length) return {visible: false, pct: 0, text: '', level: 'ok'};
   const pct = Math.round(Math.min(100, Math.max(0, fills[fills.length - 1]))),

@@ -17,7 +17,7 @@ test('svgInfo : viewBox, sinon width/height, sinon rien', () => {
   assert.equal(svgInfo('<svg viewBox="0 0 0 10">'), null);
 });
 
-test('sizedSvg : taille exacte en pixels, remplit tout le cadre', () => {
+test('sizedSvg: exact size in pixels, fills the whole frame', () => {
   const out = sizedSvg(
     {
       text: '<?xml version="1.0"?><svg width="10" height="10" viewBox="0 0 1 1" stroke-width="2"><g/></svg>',
@@ -30,12 +30,12 @@ test('sizedSvg : taille exacte en pixels, remplit tout le cadre', () => {
     out,
     /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="600" height="300" viewBox="5 6 200 100" preserveAspectRatio="none"/
   );
-  assert.match(out, /stroke-width="2"/); // un autre attribut n'est pas touché
-  assert.equal((out.match(/width="/g) || []).length, 2); // width + stroke-width : pas de doublon
+  assert.match(out, /stroke-width="2"/); // another attribute is not touched
+  assert.equal((out.match(/width="/g) || []).length, 2); // width + stroke-width: no duplicate
   assert.equal((out.match(/viewBox=/g) || []).length, 1);
 });
 
-test('sizedSvg : garde un xmlns existant', () => {
+test('sizedSvg: keeps an existing xmlns', () => {
   const out = sizedSvg(
     {text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"></svg>', vb: [0, 0, 2, 2]},
     10,
@@ -44,7 +44,7 @@ test('sizedSvg : garde un xmlns existant', () => {
   assert.equal((out.match(/xmlns=/g) || []).length, 1);
 });
 
-test('medianCut : retrouve deux groupes de couleurs', () => {
+test('medianCut: finds two colour groups', () => {
   const pts = [];
   for (let i = 0; i < 50; i++) {
     pts.push([250, 5 + (i % 3), 5]);
@@ -59,7 +59,7 @@ test('medianCut : retrouve deux groupes de couleurs', () => {
   assert.ok(medianCut(pts, 8).length <= 8);
 });
 
-test('denoise : efface le bruit mais garde un bord net', () => {
+test('denoise: erases the noise but keeps a sharp edge', () => {
   const W = 8,
     H = 4,
     d = new Uint8ClampedArray(W * H * 4);
@@ -78,19 +78,19 @@ test('denoise : efface le bruit mais garde un bord net', () => {
   assert.ok(out[(1 * W + 6) * 4] - out[(1 * W + 1) * 4] > 150, 'le bord reste net');
 });
 
-test("solidify : une jointure semi-transparente à l'intérieur devient opaque, pas le bord", () => {
+test('solidify: a semi-transparent join inside becomes opaque, not the edge', () => {
   const W = 5,
     H = 5,
     d = new Uint8ClampedArray(W * H * 4);
   for (let i = 0; i < W * H; i++) d[i * 4 + 3] = 255;
-  d[(2 * W + 2) * 4 + 3] = 230; // jointure intérieure
-  d[(0 * W + 2) * 4 + 3] = 200; // bord de l'image : gardé tel quel
+  d[(2 * W + 2) * 4 + 3] = 230; // inner join
+  d[(0 * W + 2) * 4 + 3] = 200; // image edge: kept as is
   solidify(d, W, H);
   assert.equal(d[(2 * W + 2) * 4 + 3], 255);
   assert.equal(d[(0 * W + 2) * 4 + 3], 200);
 });
 
-test('traceRgba : un carré rouge sur fond transparent donne un SVG valide', async () => {
+test('traceRgba: a red square on a transparent background gives a valid SVG', async () => {
   const W = 40,
     H = 40,
     data = new Uint8ClampedArray(W * H * 4);
@@ -114,7 +114,7 @@ test('traceRgba : un carré rouge sur fond transparent donne un SVG valide', asy
     /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="40" height="40" viewBox="0 0 40 40">/
   );
   assert.match(r.text, /<\/svg>$/);
-  assert.doesNotMatch(r.text, /opacity="0"/); // pas de forme transparente
+  assert.doesNotMatch(r.text, /opacity="0"/); // no transparent shape
   assert.ok(stages.length >= 1);
 });
 
@@ -139,7 +139,7 @@ function speckled() {
   return {data, width: W, height: H};
 }
 
-test('traceRgba : « ignorer les petites formes » allège le SVG', async () => {
+test('traceRgba: "ignore small shapes" lightens the SVG', async () => {
   const base = {ncol: 4, prec: 'fine', noise: 0};
   const full = await traceRgba(tracer, speckled(), {...base, minArea: 0});
   const light = await traceRgba(tracer, speckled(), {...base, minArea: 20});
@@ -148,7 +148,7 @@ test('traceRgba : « ignorer les petites formes » allège le SVG', async () => 
   assert.ok(light.text.length < full.text.length / 2);
 });
 
-test('traceRgba : la simplification (curseur 0-100) réduit le poids du tracé', async () => {
+test('traceRgba: simplification (0-100 slider) reduces the weight of the trace', async () => {
   const W = 80,
     H = 80,
     data = new Uint8ClampedArray(W * H * 4);

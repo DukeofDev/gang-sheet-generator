@@ -47,13 +47,13 @@ const project = () =>
   });
 const bytes = async files => new Uint8Array(await (await buildZip(files)).arrayBuffer());
 
-test('readProject garde le contour et les lignes de découpe', () => {
+test('readProject keeps the outline and the cut lines', () => {
   const s = readProject(JSON.parse(JSON.stringify(project()))).settings;
   assert.equal(s.outline, '2');
   assert.equal(s.outlineColor, '#000000');
   assert.equal(s.cutLines, true);
 });
-test('fichier projet : aller-retour complet (réglages, designs, images, masque)', async () => {
+test('project file: full round trip (settings, designs, images, mask)', async () => {
   const f = await packProjectFile({
     project: project(),
     records: [
@@ -89,7 +89,7 @@ test('fichier projet : aller-retour complet (réglages, designs, images, masque)
   assert.equal(r8.maskRuns, null);
   assert.equal(r8.blob.type, 'image/svg+xml');
 });
-test("fichier projet : les images portent leur vraie extension, même si le nom n'en a pas", async () => {
+test('project file: images carry their real extension, even if the name has none', async () => {
   const f = await packProjectFile({
     project: project(),
     records: [
@@ -104,11 +104,11 @@ test("fichier projet : les images portent leur vraie extension, même si le nom 
   const back = unpackProjectFile(await readZip(await bytes(f)));
   assert.equal(back.records[0].blob.type, 'image/png');
 });
-test('fichier projet : un ZIP quelconque est refusé avec un message clair', async () => {
+test('project file: any other ZIP is refused with a clear message', async () => {
   const z = await readZip(await bytes([{name: 'a.txt', data: Uint8Array.from([65])}]));
   assert.throws(() => unpackProjectFile(z), /pas un projet/);
 });
-test('fichier projet : JSON abîmé, mauvaise version, image manquante', async () => {
+test('project file: damaged JSON, wrong version, missing image', async () => {
   const txt = o => new TextEncoder().encode(JSON.stringify(o));
   assert.throws(
     () => unpackProjectFile([{name: 'project.json', data: new TextEncoder().encode('{pas du json')}]),
@@ -125,7 +125,7 @@ test('fichier projet : JSON abîmé, mauvaise version, image manquante', async (
   const filesWithoutImage = (await readZip(await bytes(f))).filter(x => !x.name.includes('8'));
   assert.throws(() => unpackProjectFile(filesWithoutImage), /image manquante/i);
 });
-test('fichier projet : un projet sans design est refusé', async () => {
+test('project file: a project without designs is refused', async () => {
   const empty = packProject({settings: {}, entries: []});
   assert.throws(() => unpackProjectFile(projectFiles(empty)), /vide|aucun design/i);
 });
@@ -140,7 +140,7 @@ function projectFiles(projectRecord) {
   ];
 }
 
-/* ---------- Bibliothèque : versions, copies, modèles ---------- */
+/* ---------- Library: versions, copies, templates ---------- */
 const fakeStore = () => {
   const m = {};
   const t = s => m[s] || (m[s] = new Map());
@@ -157,22 +157,22 @@ const fakeStore = () => {
   };
 };
 
-test('nomCopie : « X (copie) », puis « X (copie 2) », sans écraser personne', () => {
+test('copyName: "X (copie)", then "X (copie 2)", without overwriting anyone', () => {
   assert.equal(copyName('Été', []), 'Été (copie)');
   assert.equal(copyName('Été', ['Été (copie)']), 'Été (copie 2)');
   assert.equal(copyName('Été (copie)', ['Été (copie)']), 'Été (copie 2)');
   assert.equal(copyName('', []), 'Projet (copie)');
 });
-test('nomVersion : date et heure lisibles', () =>
+test('versionName: readable date and time', () =>
   assert.match(versionName(new Date(2026, 11, 12, 1, 5)), /12.*déc.*01.*05|2026-12-12/i));
-test('aElaguer : garde les MAX_VERSIONS plus récentes versions, jamais les copies ni les modèles', () => {
+test('versionsToPrune: keeps the MAX_VERSIONS most recent versions, never the copies or templates', () => {
   const metaList = [];
   for (let i = 0; i < MAX_VERSIONS + 3; i++) metaList.push({id: 'v' + i, type: 'version', date: i});
   metaList.push({id: 'm', type: 'template', date: -5}, {id: 'c', type: 'copy', date: -9});
   assert.deepEqual(versionsToPrune(metaList).sort(), ['v0', 'v1', 'v2']);
   assert.deepEqual(versionsToPrune(metaList.slice(0, 4)), []);
 });
-test("Bibliotheque : enregistrer, lister (récent d'abord), ouvrir, supprimer", async () => {
+test('Library: save, list (most recent first), open, delete', async () => {
   const st = fakeStore(),
     b = new Library(st);
   const a = await b.save({
@@ -197,7 +197,7 @@ test("Bibliotheque : enregistrer, lister (récent d'abord), ouvrir, supprimer", 
   assert.equal(l[0].designCount, 2);
   assert.ok(l[0].bytes > 0);
   assert.equal(l[0].type, 'template');
-  assert.ok(!('records' in l[0]) && !('project' in l[0])); // la liste reste légère : pas d'images
+  assert.ok(!('records' in l[0]) && !('project' in l[0])); // the list stays light: no images
   const o = await b.open(a.id);
   assert.equal(o.project.entries.length, 2);
   assert.equal(o.records.length, 2);
@@ -206,7 +206,7 @@ test("Bibliotheque : enregistrer, lister (récent d'abord), ouvrir, supprimer", 
   assert.equal(st.size('library'), 1);
   assert.equal(await b.open(a.id), null);
 });
-test('Bibliotheque : les vieilles versions sont élaguées, les modèles restent', async () => {
+test('Library: old versions are pruned, templates stay', async () => {
   const st = fakeStore(),
     b = new Library(st);
   await b.save({type: 'template', name: 'M', project: project(), records: [rec(7)], now: 1});
@@ -219,7 +219,7 @@ test('Bibliotheque : les vieilles versions sont élaguées, les modèles restent
   assert.equal(l.filter(x => x.type === 'template').length, 1);
   assert.equal(st.size('library'), MAX_VERSIONS + 1);
 });
-test('Bibliotheque : un enregistrement abîmé ne casse pas la liste', async () => {
+test('Library: a damaged record does not break the list', async () => {
   const st = fakeStore(),
     b = new Library(st);
   await b.save({type: 'copy', name: 'ok', project: project(), records: [rec(7)], now: 1});

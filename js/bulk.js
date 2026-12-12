@@ -1,4 +1,4 @@
-// Actions en lot sur plusieurs designs sélectionnés. Aucune image modifiée : on ne change que largeur, quantité et rotation.
+// Bulk actions on several selected designs. No image is modified: only width, quantity and rotation change.
 export const MIN_WIDTH = 0.25,
   MAX_WIDTH = 40,
   MAX_QTY = 9999;
@@ -32,7 +32,7 @@ export function applyQuantity(entries, ids, n) {
   for (const e of l) e.qty = v;
   return l.length;
 }
-/** Active la rotation 90° pour tous ; si tous l'ont déjà, la coupe pour tous. Renvoie la nouvelle valeur. */
+/** Turns 90° rotation on for all; if all already have it, turns it off for all. Returns the new value. */
 export function applyRotation(entries, ids) {
   const l = selectedEntries(entries, ids),
     v = !l.every(e => e.rotate);
@@ -46,7 +46,7 @@ export function selectProblemEntries(entries, problemsOf) {
       .map(e => e.id)
   );
 }
-/** Images à fond plein encore à détourer, une seule fois chacune. */
+/** Solid-background images still to cut out, each one only once. */
 export function sourcesNeedingCutout(entries, ids) {
   const vu = new Set(),
     r = [];
@@ -57,7 +57,7 @@ export function sourcesNeedingCutout(entries, ids) {
     }
   return r;
 }
-/** Annuler global : chaque action en lot empile sa propre façon de revenir en arrière. */
+/** Global undo: each bulk action pushes its own way of going back. */
 export class UndoStack {
   #l = [];
   get size() {

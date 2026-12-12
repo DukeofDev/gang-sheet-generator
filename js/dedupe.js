@@ -1,6 +1,6 @@
-// Doublons : empreinte exacte (octets) et empreinte visuelle (dHash 64 bits) pour les quasi-doublons.
+// Duplicates: exact fingerprint (bytes) and visual fingerprint (64-bit dHash) for near-duplicates.
 
-/** FNV-1a 64 bits, en hexadécimal (16 caractères). */
+/** 64-bit FNV-1a, in hexadecimal (16 characters). */
 export function fnv1a(bytes) {
   let h = 0xcbf29ce484222325n;
   for (let i = 0; i < bytes.length; i++) {
@@ -10,7 +10,7 @@ export function fnv1a(bytes) {
   return h.toString(16).padStart(16, '0');
 }
 
-/** RGBA -> niveaux de gris, les pixels transparents sur gris moyen (128). */
+/** RGBA -> grey levels, transparent pixels on mid grey (128). */
 export function grayOf(rgba, w, h) {
   const g = new Uint8Array(w * h);
   for (let i = 0; i < g.length; i++) {
@@ -21,9 +21,9 @@ export function grayOf(rgba, w, h) {
   return g;
 }
 
-/** Empreinte visuelle de 64 bits (hex) : image réduite à 9×8, chaque case comparée à sa voisine de droite. */
+/** 64-bit visual fingerprint (hex): image shrunk to 9x8, each cell compared with its right neighbour. */
 export function dhash(gray, w, h) {
-  // On ignore 6 % de bord : l'anticrénelage des contours change d'une version à l'autre d'un même design.
+  // 6 % of the border is ignored: edge anti-aliasing changes from one version of the same design to another.
   const C = 9,
     R = 8,
     cell = new Float64Array(C * R),
@@ -64,8 +64,8 @@ export function hamming(a, b) {
 const NEAR_DUPLICATE_THRESHOLD = 6;
 
 /**
- * @param items [{id, exact, dh|null}] dans l'ordre d'import
- * @returns {{exacts: number[][], quasi: number[][]}} groupes d'au moins 2 ; le premier de chaque groupe est l'original.
+ * @param items [{id, exact, dh|null}] in import order
+ * @returns {{exacts: number[][], quasi: number[][]}} groups of at least 2; the first of each group is the original.
  */
 export function groupDuplicates(items) {
   const byExactKey = new Map();

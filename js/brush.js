@@ -1,9 +1,9 @@
-// Pinceau de détourage : peint un trait (suite de disques) dans le masque. Sans dépendance au navigateur.
+// Cut-out brush: paints a stroke (a series of discs) into the mask. No browser dependency.
 
 /**
- * Met `value` (0 efface, 1 restaure) dans le masque le long du segment (x0,y0)-(x1,y1), avec un pinceau de rayon r.
- * lock : pixels qui ne peuvent jamais être restaurés (transparents dans l'image d'origine).
- * @returns nombre de pixels modifiés
+ * Sets `value` (0 erases, 1 restores) in the mask along the segment (x0,y0)-(x1,y1), with a brush of radius r.
+ * lock: pixels that can never be restored (transparent in the original image).
+ * @returns number of pixels changed
  */
 export function stroke(m, {W, H, x0, y0, x1, y1, r, value, lock = null}) {
   let changed = 0;

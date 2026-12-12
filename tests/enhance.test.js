@@ -78,14 +78,14 @@ test('niveau 0 : rien ne change', () => {
   enhance(d, 8, 8, {denoiseLevel: 0, sharpness: 0});
   assert.deepEqual(d, c);
 });
-test('la tâche « ameliorer » du Worker donne le même résultat que le calcul direct', async () => {
+test('la tâche « enhance » du Worker donne le même résultat que le calcul direct', async () => {
   const W = 30,
     H = 30,
     d = img(W, H, () => [120 + Math.round((seededRandom() - 0.5) * 20), 100, 80, 255]),
     ref = d.slice();
   enhance(ref, W, H, {denoiseLevel: 1, sharpness: 1});
   const r = await executeTask(
-    'ameliorer',
+    'enhance',
     {data: d.slice(), width: W, height: H, denoiseLevel: 1, sharpness: 1},
     () => {},
     {}

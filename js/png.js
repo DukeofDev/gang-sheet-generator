@@ -1,4 +1,4 @@
-// Outils PNG : CRC32 et écriture de la densité (300 DPI) dans un PNG existant.
+// PNG tools: CRC32 and writing the density (300 DPI) into an existing PNG.
 
 const CRC = (() => {
   const t = new Uint32Array(256);
@@ -16,7 +16,7 @@ export function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** Insère le bloc pHYs (pixels par mètre) juste après IHDR. Renvoie un Blob PNG. */
+/** Inserts the pHYs chunk (pixels per metre) right after IHDR. Returns a PNG Blob. */
 export function withDpi(pngBytes, dpi) {
   const ppm = Math.round(dpi / 0.0254),
     chunk = new Uint8Array(21),
@@ -25,7 +25,7 @@ export function withDpi(pngBytes, dpi) {
   chunk.set([0x70, 0x48, 0x59, 0x73], 4); // 'pHYs'
   dv.setUint32(8, ppm);
   dv.setUint32(12, ppm);
-  chunk[16] = 1; // unité : mètre
+  chunk[16] = 1; // unit: metre
   dv.setUint32(17, crc32(chunk.subarray(4, 17)));
   const at = 8 + 25; // signature + IHDR
   return new Blob([pngBytes.subarray(0, at), chunk, pngBytes.subarray(at)], {type: 'image/png'});

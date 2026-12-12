@@ -1,11 +1,11 @@
-// Sauvegarde automatique du projet : mise en forme des enregistrements et écriture ciblée.
-// Rien ne quitte l'appareil : le stockage est l'IndexedDB du navigateur (voir idb.js).
+// Project autosave: record formatting and targeted writes.
+// Nothing leaves the device: storage is the browser's IndexedDB (see idb.js).
 import {rleEncode} from './maskrle.js';
 import {upgradeProjectRecord} from './legacy.js';
 
 export const SCHEMA = 1;
 
-/** Réglages d'une image (sans les gros objets calculés). Le fichier d'origine est gardé tel quel. */
+/** Settings of an image (without the big computed objects). The original file is kept as is. */
 export function packSource(s) {
   return {
     id: s.id,
@@ -49,7 +49,7 @@ export function packProject({settings, entries}) {
 }
 
 const str = v => (typeof v === 'string' ? v : undefined);
-/** Relit un enregistrement : null s'il est d'une autre version ou abîmé, sinon valeurs remises dans des limites sûres. */
+/** Reads a record back: null if it is from another version or damaged, otherwise values clamped to safe limits. */
 export function readProject(stored) {
   const rec = upgradeProjectRecord(stored);
   if (!rec || rec.schema !== SCHEMA || !Array.isArray(rec.entries)) return null;
@@ -83,7 +83,7 @@ export function readProject(stored) {
   return {savedAt: rec.savedAt || 0, settings, entries};
 }
 
-/** Écrit au bon moment, et seulement ce qui a changé. `store` : {put, get, del, clear, all}. */
+/** Writes at the right time, and only what changed. `store`: {put, get, del, clear, all}. */
 export class Autosaver {
   constructor(store, {getProject, getSource, delay = 0, onStatus = () => {}}) {
     Object.assign(this, {store, getProject, getSource, delay, onStatus});
@@ -91,7 +91,7 @@ export class Autosaver {
     this.removed = new Set();
     this.projectDirty = false;
     this.timer = 0;
-    this.paused = false; // vrai tant qu'on n'a pas choisi entre reprendre et repartir à zéro
+    this.paused = false; // true until the person chooses between resuming and starting from scratch
   }
   schedule() {
     if (this.delay > 0 && !this.paused) {
@@ -140,7 +140,7 @@ export class Autosaver {
     }
   }
 
-  /** Projet enregistré : {project, sources} ou null. */
+  /** Saved project: {project, sources} or null. */
   async load() {
     const project = readProject(await this.store.get('project', 'current'));
     if (!project) return null;

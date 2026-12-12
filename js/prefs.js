@@ -1,4 +1,4 @@
-// Réglages mémorisés sur l'appareil (jamais envoyés nulle part) : thème, mode, feuille, marge, espace.
+// Settings remembered on the device (never sent anywhere): theme, mode, sheet, margin, gap.
 import {THEMES} from './themes.js';
 import {PRESETS} from './sheets.js';
 import {upgradePrefs} from './legacy.js';

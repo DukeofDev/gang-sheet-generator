@@ -1,4 +1,4 @@
-// Largeur × hauteur d'un design, avec proportions liées ou déliées. `hk` = étirement de la hauteur (1 = proportions de l'image).
+// Width x height of a design, with linked or unlinked proportions. `hk` = height stretch (1 = image proportions).
 export const HEIGHT_SCALE_MIN = 0.2,
   HEIGHT_SCALE_MAX = 5,
   MIN_WIDTH = 0.25,
@@ -13,7 +13,7 @@ export function restoreOriginalProportions(e) {
   e.heightScale = 1;
 }
 
-/** Largeur en pouces. Lié : la hauteur suit. Délié : la hauteur reste, l'image s'étire. Renvoie false si la valeur est refusée. */
+/** Width in inches. Linked: the height follows. Unlinked: the height stays, the image stretches. Returns false if the value is refused. */
 export function changeWidth(e, w, linked) {
   if (!bestCandidate(w)) return false;
   const h = heightIn(e);
@@ -31,7 +31,7 @@ export function changeWidth(e, w, linked) {
   e.heightScale = (h * e.source.ratio) / e.widthIn;
   return true;
 }
-/** Hauteur en pouces. Lié : la largeur suit. Délié : la largeur reste, l'image s'étire. */
+/** Height in inches. Linked: the width follows. Unlinked: the width stays, the image stretches. */
 export function changeHeight(e, h, linked) {
   if (!bestCandidate(h)) return false;
   h = Math.max(MIN_WIDTH, h);
@@ -42,5 +42,5 @@ export function changeHeight(e, h, linked) {
   e.heightScale = Math.min(HEIGHT_SCALE_MAX, Math.max(HEIGHT_SCALE_MIN, (h * e.source.ratio) / e.widthIn));
   return true;
 }
-/** Largeur « équivalente » pour le calcul du DPI : la direction la plus étirée limite la netteté. */
+/** "Equivalent" width for the DPI calculation: the most stretched direction limits sharpness. */
 export const inchesForDpi = e => Math.max(e.widthIn, heightIn(e) * e.source.ratio);

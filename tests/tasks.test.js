@@ -61,7 +61,7 @@ class FakeWorker {
     this.received = m;
     if (FakeWorker.auto)
       queueMicrotask(() => {
-        this.onmessage({data: {type: 'progres', text: 'étape 1'}});
+        this.onmessage({data: {type: 'progress', text: 'étape 1'}});
         this.onmessage({data: {type: 'fini', result: {ok: 42}}});
       });
   }

@@ -16,7 +16,7 @@ const nonOk = (body, motif) => {
 };
 const numbers = ops => (ops.match(/-?\d+(\.\d+)?/g) || []).map(Number);
 
-test('rect rouge : couleur, contour fermé, remplissage', () => {
+test('red rect: colour, closed outline, fill', () => {
   const r = ok('<rect x="10" y="5" width="20" height="10" fill="#ff0000"/>');
   assert.match(r.ops, /1 0 0 rg/);
   assert.match(r.ops, /10 5 m/);
@@ -30,7 +30,7 @@ test('couleurs : #rgb, rgb(), nom, none', () => {
   assert.match(ok('<rect width="5" height="5" fill="blue"/>').ops, /0 0 1 rg/);
   assert.equal(ok('<rect width="5" height="5" fill="none"/>').ops.trim(), '');
 });
-test("défaut : rempli en noir ; fill hérité du groupe ; style prime sur l'attribut", () => {
+test('default: filled in black; fill inherited from the group; style wins over the attribute', () => {
   assert.match(ok('<rect width="5" height="5"/>').ops, /0 0 0 rg/);
   assert.match(ok('<g fill="#0000ff"><rect width="5" height="5"/></g>').ops, /0 0 1 rg/);
   assert.match(
@@ -38,18 +38,18 @@ test("défaut : rempli en noir ; fill hérité du groupe ; style prime sur l'att
     /0 1 0 rg/
   );
 });
-test('transform : translate et scale appliqués aux points', () => {
+test('transform: translate and scale applied to the points', () => {
   const r = ok('<g transform="translate(10 20) scale(2)"><rect width="5" height="5"/></g>');
   assert.match(r.ops, /10 20 m/);
   assert.match(r.ops, /20 20 l/);
   assert.match(r.ops, /20 30 l/);
 });
-test("transform : rotate(90) autour de l'origine", () => {
+test('transform: rotate(90) around the origin', () => {
   const r = ok('<path d="M10 0 L10 5 Z" transform="rotate(90)"/>');
   assert.match(r.ops, /0 10 m/);
   assert.match(r.ops, /-5 10 l/);
 });
-test('chemin : commandes relatives, H/V, répétition implicite', () => {
+test('path: relative commands, H/V, implicit repetition', () => {
   const r = ok('<path d="m10 10 20 0 v10 h-20 z"/>');
   assert.match(r.ops, /10 10 m/);
   assert.match(r.ops, /30 10 l/);
@@ -61,7 +61,7 @@ test('chemin : courbes cubiques, quadratiques converties, lisses', () => {
   const r = ok('<path d="M0 0 C10 0 20 10 30 10 S50 20 60 20 Q70 20 80 10 T100 0"/>');
   assert.equal((r.ops.match(/ c\b/g) || []).length, 4);
 });
-test('chemin : arcs aux drapeaux collés (a1 1 0 00 1 1) donnent des courbes', () => {
+test('path: arcs with glued flags (a1 1 0 00 1 1) give curves', () => {
   const r = ok('<path d="M10 10a5 5 0 0 1 10 0a5 5 0 0 1-10 0z"/>'),
     n = numbers(
       r.ops
@@ -72,7 +72,7 @@ test('chemin : arcs aux drapeaux collés (a1 1 0 00 1 1) donnent des courbes', (
   assert.ok(/ c\b/.test(r.ops));
   assert.ok(Math.max(...n) <= 20.01 && Math.min(...n) >= 4.99, 'reste dans le cercle de rayon 5');
 });
-test('cercle et ellipse : 4 courbes, bornes exactes', () => {
+test('circle and ellipse: 4 curves, exact bounds', () => {
   const r = ok('<circle cx="50" cy="25" r="10" fill="red"/>');
   assert.equal((r.ops.match(/ c\b/g) || []).length, 4);
   const n = numbers(r.ops.replace(/1 0 0 rg/, ''));
@@ -80,14 +80,14 @@ test('cercle et ellipse : 4 courbes, bornes exactes', () => {
   assert.match(r.ops, /60 25 m/);
   assert.equal((ok('<ellipse cx="50" cy="25" rx="20" ry="5"/>').ops.match(/ c\b/g) || []).length, 4);
 });
-test('rect arrondi : des courbes aux coins', () =>
+test('rounded rect: curves at the corners', () =>
   assert.ok((ok('<rect width="20" height="10" rx="3"/>').ops.match(/ c\b/g) || []).length >= 4));
 test('polygon ferme, polyline non, line = trait', () => {
   assert.match(ok('<polygon points="0,0 10,0 10,10"/>').ops, /h/);
   assert.ok(!/ h\b/.test(ok('<polyline points="0,0 10,0 10,10" fill="none" stroke="#000"/>').ops));
   assert.match(ok('<line x1="0" y1="0" x2="10" y2="10" stroke="#000" stroke-width="2"/>').ops, /\bS\b/);
 });
-test("contour : largeur mise à l'échelle, couleur, jointures, pointillés ; remplissage + contour = B", () => {
+test('stroke: scaled width, colour, joins, dashes; fill + stroke = B', () => {
   const r = ok(
     '<g transform="scale(2)"><rect width="5" height="5" fill="#ff0000" stroke="#0000ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="bevel" stroke-dasharray="4 2"/></g>'
   );
@@ -98,14 +98,14 @@ test("contour : largeur mise à l'échelle, couleur, jointures, pointillés ; re
   assert.match(r.ops, /\[8 4\] 0 d/);
   assert.match(r.ops, /\bB\b/);
 });
-test('règle evenodd → f*', () =>
+test('evenodd rule -> f*', () =>
   assert.match(ok('<path d="M0 0H10V10H0Z M2 2H8V8H2Z" fill-rule="evenodd"/>').ops, /f\*/));
-test('opacité : demandée dans les états graphiques', () => {
+test('opacity: requested through graphics states', () => {
   const r = ok('<rect width="5" height="5" fill="#f00" fill-opacity="0.5" opacity="0.5"/>');
   assert.deepEqual(r.alphas, [[25, 100]]);
   assert.match(r.ops, /\/G25_100 gs/);
 });
-test('display:none ignoré ; titre, métadonnées et balises inkscape ignorés', () => {
+test('display:none ignored; title, metadata and inkscape tags ignored', () => {
   assert.equal(
     ok(
       '<title>x</title><metadata><rdf:RDF/></metadata><sodipodi:namedview id="a"/><rect width="5" height="5" display="none"/>'
@@ -113,7 +113,7 @@ test('display:none ignoré ; titre, métadonnées et balises inkscape ignorés',
     ''
   );
 });
-test('non géré → repli en image avec la raison : dégradé, texte, image, filtre, <style>, <use>, clip, masque, opacité de groupe', () => {
+test('unsupported -> fall back to the image with the reason: gradient, text, image, filter, <style>, <use>, clip, mask, group opacity', () => {
   nonOk(
     '<defs><linearGradient id="a"/></defs><rect width="5" height="5" fill="url(#a)"/>',
     /dégradé|defs|url/i
@@ -131,7 +131,7 @@ test('non géré → repli en image avec la raison : dégradé, texte, image, fi
   );
 });
 test('couleur inconnue → repli', () => nonOk('<rect width="5" height="5" fill="papayawhip2"/>', /couleur/));
-test('matricePdf : coin haut-gauche du dessin → coin haut-gauche posé (y du PDF inversé)', () => {
+test('pdfMatrix: top-left corner of the drawing -> top-left corner of the placement (PDF y flipped)', () => {
   const m = pdfMatrix({
     vb: [0, 0, 100, 50],
     w: 200,
@@ -147,7 +147,7 @@ test('matricePdf : coin haut-gauche du dessin → coin haut-gauche posé (y du P
   assert.deepEqual(p(0, 0), [30, 960]);
   assert.deepEqual(p(100, 50), [230, 860]);
 });
-test('matricePdf : miroir (le bord gauche du design se retrouve à droite)', () => {
+test('pdfMatrix: mirror (the left edge of the design ends up on the right)', () => {
   const m = pdfMatrix({
       vb: [0, 0, 100, 50],
       w: 200,
@@ -162,7 +162,7 @@ test('matricePdf : miroir (le bord gauche du design se retrouve à droite)', () 
     p = (u, v) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
   assert.deepEqual(p(0, 0), [200, 100]);
 });
-test('matricePdf : rotation 90° horaire comme les sprites (haut-gauche → haut-droite)', () => {
+test('pdfMatrix: 90° clockwise rotation like the sprites (top-left -> top-right)', () => {
   const m = pdfMatrix({
       vb: [0, 0, 100, 50],
       w: 200,
@@ -175,10 +175,10 @@ test('matricePdf : rotation 90° horaire comme les sprites (haut-gauche → haut
       dpi: 72
     }),
     p = (u, v) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
-  assert.deepEqual(p(0, 0), [100, 300]); // coin haut-gauche du design → coin haut-droit de la boîte tournée (100 de large, 200 de haut)
+  assert.deepEqual(p(0, 0), [100, 300]); // top-left corner of the design -> top-right corner of the rotated box (100 wide, 200 high)
   assert.deepEqual(p(100, 0), [100, 100]); // coin haut-droit → coin bas-droit
 });
-test('viewBox décalé : (minx, miny) tombe en haut à gauche', () => {
+test('shifted viewBox: (minx, miny) lands at the top left', () => {
   const m = pdfMatrix({
       vb: [-10, -20, 100, 50],
       w: 100,
@@ -195,7 +195,7 @@ test('viewBox décalé : (minx, miny) tombe en haut à gauche', () => {
 });
 
 import {buildPdfRows} from '../js/pdf.js';
-test("PDF : le vectoriel est ajouté au contenu, avec ses états de transparence, sans toucher à l'image", async () => {
+test('PDF: the vector is added to the content, with its transparency states, without touching the image', async () => {
   const row = new Uint8Array(40 * 4).fill(255),
     t = async b => Buffer.from(await b.arrayBuffer()).toString('latin1');
   const withVector = await t(

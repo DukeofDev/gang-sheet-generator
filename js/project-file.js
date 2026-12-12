@@ -1,4 +1,4 @@
-// Projet en un seul fichier (.gangsheet = un ZIP) : projet.json + les images d'origine. Rien ne passe par un serveur.
+// Project in a single file (.gangsheet = a ZIP): project.json + the original images. Nothing goes through a server.
 import {t} from './i18n.js';
 import {readProject} from './project.js';
 import {upgradeSourceRecord, LEGACY_PROJECT_FILE_NAME, LEGACY_PROJECT_FORMAT} from './legacy.js';
@@ -16,7 +16,7 @@ const MIMES = {
 const TYPES = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg'};
 const ext = name => ((/\.([a-z0-9]+)$/i.exec(name || '') || [])[1] || 'bin').toLowerCase();
 
-/** @param project résultat de packProject ; records : résultats de packSource (avec leur Blob). @returns fichiers prêts pour buildZip. */
+/** @param project result of packProject; records: results of packSource (with their Blob). @returns files ready for buildZip. */
 export async function packProjectFile({project, records}) {
   const files = [],
     sources = [];
@@ -30,7 +30,7 @@ export async function packProjectFile({project, records}) {
   return [{name: PROJECT_FILE_NAME, data: new TextEncoder().encode(json)}, ...files];
 }
 
-/** @param fichiers [{name, data: Uint8Array}] lus avec readZip. @returns {{project, records}} (même forme que la reprise automatique) ou lance une erreur lisible. */
+/** @param files [{name, data: Uint8Array}] read with readZip. @returns {{project, records}} (same shape as the automatic resume) or throws a readable error. */
 export function unpackProjectFile(files) {
   const filesByName = new Map(files.map(f => [f.name, f.data])),
     raw = filesByName.get(PROJECT_FILE_NAME) || filesByName.get(LEGACY_PROJECT_FILE_NAME);

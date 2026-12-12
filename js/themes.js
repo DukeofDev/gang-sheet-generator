@@ -1,5 +1,5 @@
 import {t} from './i18n.js';
-// Thèmes : fond toujours neutre, un seul accent par thème. Les couleurs vivent ici pour que les tests vérifient les contrastes.
+// Themes: always a neutral background, one accent per theme. The colours live here so tests can check the contrasts.
 export const DEFAULT_THEME = 'graphite-menthe';
 
 const NEUTRAL_BASE = {
@@ -23,7 +23,7 @@ const NEUTRAL_BASE = {
   }
 };
 
-// acc : fond des boutons principaux ; accink : texte posé dessus ; accText : l'accent utilisé comme texte ou contour sur une carte.
+// acc: background of the main buttons; accink: text on top of it; accText: the accent used as text or outline on a card.
 export const THEMES = [
   {
     id: 'graphite-menthe',
@@ -65,7 +65,7 @@ export const THEMES = [
 
 export const themeById = id => THEMES.find(theme => theme.id === id) || THEMES[0];
 
-/** Toutes les couleurs d'un thème pour un schéma 'clair' ou 'sombre'. */
+/** All the colours of a theme for a 'clair' (light) or 'sombre' (dark) scheme. */
 export const tokens = (id, scheme) => ({
   ...NEUTRAL_BASE[scheme === 'dark' ? 'dark' : 'light'],
   ...themeById(id)[scheme === 'dark' ? 'dark' : 'light']
@@ -79,7 +79,7 @@ const lum = h =>
   0.2126 * lin(parseInt(h.slice(1, 3), 16)) +
   0.7152 * lin(parseInt(h.slice(3, 5), 16)) +
   0.0722 * lin(parseInt(h.slice(5, 7), 16));
-/** Rapport de contraste WCAG entre deux couleurs #rrggbb. */
+/** WCAG contrast ratio between two #rrggbb colours. */
 export function contrast(a, b) {
   const x = lum(a),
     y = lum(b);

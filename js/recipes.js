@@ -1,5 +1,5 @@
-// Recettes : des réglages complets en un tap (feuille, miroir, marges, tailles proposées, exports).
-// Les recettes personnelles restent sur l'appareil (localStorage), jamais envoyées nulle part.
+// Recipes: complete settings in one tap (sheet, mirror, margins, suggested sizes, exports).
+// Personal recipes stay on the device (localStorage), never sent anywhere.
 import {t} from './i18n.js';
 import {PRESETS} from './sheets.js';
 import {MODES} from './prefs.js';
@@ -88,7 +88,7 @@ const slug = text =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'recette';
 
-/** Une recette perso valide (feuille connue, mode connu, marges lisibles, tailles et exports présents), nettoyée ; sinon null. */
+/** A valid personal recipe (known sheet, known mode, readable margins, sizes and exports present), cleaned; otherwise null. */
 function sanitizeRecipe(r) {
   if (
     !r ||

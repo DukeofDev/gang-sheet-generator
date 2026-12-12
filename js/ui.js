@@ -21,7 +21,7 @@ const persistPrefs = () => savePrefs(storage, prefs);
 const fire = (el, type) => el.dispatchEvent(new Event(type, {bubbles: true}));
 let api = null;
 
-/** Vibration légère quand une action réussit (ignorée si le téléphone ne la permet pas). */
+/** Light vibration when an action succeeds (ignored if the phone does not support it). */
 export const buzz = (ms = 12) => {
   try {
     if (navigator.vibrate) navigator.vibrate(ms);
@@ -30,7 +30,7 @@ export const buzz = (ms = 12) => {
   }
 };
 
-/* ---------- Thèmes ---------- */
+/* ---------- Themes ---------- */
 const mq = window.matchMedia
   ? window.matchMedia('(prefers-color-scheme: dark)')
   : {matches: false, addEventListener() {}};
@@ -130,7 +130,7 @@ export function goTab(name) {
   window.scrollTo(0, 0);
 }
 let toastTimer = 0;
-/** Message court ; avec `action` ({label, run}), un bouton comme « Annuler ». */
+/** Short message; with `action` ({label, run}), a button such as "Undo". */
 export function toast(msg, action, ms = 5000) {
   const toastEl = $('toast');
   clearTimeout(toastTimer);
@@ -155,7 +155,7 @@ export function toast(msg, action, ms = 5000) {
   }, ms);
 }
 
-/* ---------- Feuille du bas (réglages) ---------- */
+/* ---------- Bottom sheet (settings) ---------- */
 function openSettings() {
   $('bsheet').classList.add('open');
   $('scrim').hidden = false;
@@ -264,7 +264,7 @@ function initSettings() {
   });
   $('outlineWidth').addEventListener('input', () => syncControls());
 }
-/** Remet les contrôles de la feuille d'accord avec les champs (après une reprise de projet, par exemple). */
+/** Brings the sheet controls back in line with the fields (after resuming a project, for example). */
 export function syncControls() {
   for (const b of $('sheetchips').children)
     b.setAttribute('aria-checked', String(b.dataset.v === $('sheet').value));
@@ -290,7 +290,7 @@ export function syncControls() {
   const m = MODES[prefs.mode];
   $('modeHint').textContent = m.mirror ? t('ui.mirrorOnLetter') : t('ui.noMirrorLarge');
 }
-/** Défauts mémorisés : feuille, marge, espace, miroir du mode. */
+/** Remembered defaults: sheet, margin, gap, mode mirror. */
 export function applyDefaults() {
   const sheetSelect = $('sheet');
   if ([...sheetSelect.options].some(o => o.value === prefs.sheet)) sheetSelect.value = prefs.sheet;
@@ -301,7 +301,7 @@ export function applyDefaults() {
   $('mirror').checked = modeSettings(prefs.mode).mirror;
   syncControls();
 }
-/** Applique une recette : mode, feuille, miroir, marges, espace et exports (tout se recalcule tout de suite). */
+/** Applies a recipe: mode, sheet, mirror, margins, gap and exports (everything is recomputed at once). */
 export function applyRecipeSettings(r) {
   prefs.mode = r.mode;
   $('mirror').checked = r.mirror;
@@ -509,7 +509,7 @@ function initZoom() {
   window.addEventListener('resize', () => zoom.apply());
 }
 
-/* ---------- Résumé du pack, aperçu miniature, pages, contrôle avant export ---------- */
+/* ---------- Pack summary, thumbnail preview, pages, pre-export check ---------- */
 function renderPack(s) {
   $('sumBig').textContent = s.designs
     ? t('count.designs', {count: s.designs}) + ' · ' + t('count.copiesOnSheet', {count: s.copies})
@@ -680,7 +680,7 @@ function renderCost(s) {
     ul.append(li);
   }
 }
-let mockEdited = false; // dès que la personne coche ou décoche elle-même, on ne touche plus à la case
+let mockEdited = false; // once the person ticks or unticks it themselves, the box is left alone
 export function refresh() {
   if (!api) return;
   const s = api.state();
@@ -693,7 +693,7 @@ export function refresh() {
   syncControls();
 }
 
-/* ---------- Éditeur d'une image ---------- */
+/* ---------- Image editor ---------- */
 let edOpen = false,
   poppingState = false;
 export function openEditor() {
@@ -770,8 +770,8 @@ function initEditor() {
   ba.addEventListener('keyup', () => on(false));
 }
 
-/* ---------- Outils pour les cartes : swipe et steppers ---------- */
-/** Glisser une carte : gauche = left(), droite = right(). Le défilement vertical reste libre. */
+/* ---------- Card tools: swipe and steppers ---------- */
+/** Swiping a card: left = left(), right = right(). Vertical scrolling stays free. */
 export function makeSwipe(inner, {left, right}) {
   let x0 = null,
     y0 = 0,
@@ -822,7 +822,7 @@ export function makeSwipe(inner, {left, right}) {
     true
   );
 }
-/** Boutons − et + (avec répétition en maintenant) et champ texte reliés à une valeur. */
+/** - and + buttons (with repeat when held) and a text field tied to one value. */
 export function bindStepper({
   minus,
   plus,
@@ -877,7 +877,7 @@ export function bindStepper({
   });
 }
 
-/* ---------- Démarrage ---------- */
+/* ---------- Start-up ---------- */
 export function initUi(a) {
   api = a;
   initThemes();

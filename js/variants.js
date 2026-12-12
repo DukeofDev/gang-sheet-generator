@@ -1,4 +1,4 @@
-// Variantes de tailles : mêmes images, autres largeurs, sans rien réimporter (la source est partagée, jamais copiée).
+// Size variants: same images, other widths, without importing anything again (the source is shared, never copied).
 import {dpiInfo} from './dpi.js';
 import {inch} from './units.js';
 
@@ -12,10 +12,10 @@ const cleanSizes = l =>
         .map(n => Math.round(n * 100) / 100)
     )
   ].sort((a, b) => a - b);
-/** « chat 3 po » → « chat » : on retire une taille déjà collée au nom pour ne pas les empiler. */
+/** "chat 3 po" -> "chat": a size already attached to the name is removed so sizes do not pile up. */
 const base = name => name.replace(/\s+\d+(?:[.,]\d+)?\s*po$/i, '').trim() || name;
 
-/** Renvoie les variantes à créer : [{depuisId, widthIn, nom, qty, dpiBas}], sans doublon de (image, largeur). */
+/** Returns the variants to create: [{fromId, widthIn, name, qty, lowDpi}], with no duplicate of (image, width). */
 export function planVariants(entries, ids, sizes) {
   const t = cleanSizes(sizes),
     existing = new Set(entries.map(e => e.source.id + '@' + e.widthIn)),

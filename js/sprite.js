@@ -1,6 +1,6 @@
-// Opérations sur des pixels RGBA (Uint8ClampedArray). Aucune dépendance au navigateur.
+// Operations on RGBA pixels (Uint8ClampedArray). No browser dependency.
 
-/** Miroir horizontal : le pixel (x, y) va en (w-1-x, y). Renvoie une copie. */
+/** Horizontal mirror: pixel (x, y) goes to (w-1-x, y). Returns a copy. */
 export function mirrorRgba(d, w, h) {
   const out = new Uint8ClampedArray(d.length);
   for (let y = 0; y < h; y++) {
@@ -17,7 +17,7 @@ export function mirrorRgba(d, w, h) {
   return out;
 }
 
-/** Quart de tour horaire. L'image obtenue mesure h × w (largeur h, hauteur w). */
+/** Clockwise quarter turn. The resulting image is h x w (width h, height w). */
 export function rotate90Rgba(d, w, h) {
   const out = new Uint8ClampedArray(d.length);
   for (let y = 0; y < w; y++)

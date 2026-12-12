@@ -1,5 +1,5 @@
 /* global ImageTracer */
-// Interface : plusieurs designs sur une ou plusieurs feuilles, export PSD / PNG.
+// UI: several designs on one or more sheets, PSD / PNG / PDF export.
 import {t, dateLocale, formatList, applyTranslations} from './i18n.js';
 import {DPI, mmToPx, fmt, inch, dims, parseNum} from './units.js';
 import {pack} from './packing.js';
@@ -70,7 +70,7 @@ import {maxInches} from './dpi.js';
 import {previewSprites, entrySprites, entryRgba, planesOf, silhouetteMask} from './render.js';
 import {chooseBestPlan} from './nesting.js';
 
-const MAX_DESIGN_PX = 16e6; // limite des canvas des navigateurs mobiles
+const MAX_DESIGN_PX = 16e6; // canvas size limit of mobile browsers
 const $ = id => document.getElementById(id);
 const num = id => parseNum($(id).value);
 const entries = [];
@@ -85,7 +85,7 @@ let selectedId = null,
   tolTimer = 0,
   upTok = 0;
 
-/** Format de feuille choisi : {ok, w, h, id} (pouces) ou {ok:false, why}. */
+/** Chosen sheet size: {ok, w, h, id} (inches) or {ok:false, why}. */
 function sheet() {
   const v = $('sheet').value;
   if (v === 'custom') return customSheet(num('customWidth'), num('customHeight'));
@@ -98,12 +98,12 @@ const entryPx = e => {
   const w = Math.max(1, Math.round(e.widthIn * DPI));
   return {w, h: Math.max(1, Math.round(heightIn(e) * DPI))};
 };
-/** Contour demandé (px à 300 DPI + couleur) : seulement sur les feuilles, jamais sur les fichiers individuels. */
+/** Requested outline (px at 300 DPI + colour): on sheets only, never on the individual files. */
 const outlineSettings = () => {
   const mm = num('outlineWidth');
   return {px: outlinePx(Number.isFinite(mm) ? mm : 0, DPI), color: parseColor(prefs.outlineColor)};
 };
-/** Emplacement d'un design sur la feuille : sa taille + le contour de chaque côté. */
+/** Footprint of a design on the sheet: its size + the outline on every side. */
 const slotPx = e => {
   const {w, h} = entryPx(e),
     b = outlineSettings().px;
@@ -121,17 +121,17 @@ const vsay = text => {
   $('vmsg').textContent = text;
 };
 
-/* ---------- Plan de feuille ---------- */
+/* ---------- Sheet plan ---------- */
 function settings() {
   const margin = num('margin'),
     gap = num('gap');
   if (!(margin >= 0 && margin <= 50 && gap >= 0 && gap <= 50)) return null;
   return {margin: mmToPx(margin), gap: mmToPx(gap)};
 }
-/** Taille d'une cellule de la grille du placement serré : 1 mm, plus grosse sur les très grandes feuilles pour rester rapide. */
+/** Cell size of the tight-placement grid: 1 mm, larger on very big sheets to stay fast. */
 const nestingCellSize = (W, H) => Math.max(12, Math.ceil(W / 300), Math.ceil(H / 420));
 const maskCache = new Map();
-/** Silhouette de chaque design (en cache) : seulement si le placement serré est activé. */
+/** Silhouette of each design (cached): only when tight placement is on. */
 async function computeMasks(cell, mirror) {
   const outline = outlineSettings(),
     out = new Map();
@@ -166,8 +166,8 @@ function capacity(e, st) {
   return pack(W - 2 * st.margin, H - 2 * st.margin, w, h, st.gap, e.rotate).length;
 }
 
-/* ---------- Liste des designs ---------- */
-/** PNG, JPG, WebP ou SVG : le format d'origine de l'image importée. */
+/* ---------- Design list ---------- */
+/** PNG, JPG, WebP or SVG: the original format of the imported image. */
 function formatOf(src) {
   if (src.kind === 'svg') return 'SVG';
   const mime = (src.blob && src.blob.type) || '',
@@ -176,13 +176,13 @@ function formatOf(src) {
   if (/webp/i.test(mime) || /\.webp$/i.test(n)) return 'WebP';
   return 'PNG';
 }
-/** Largeur demandée par le programme (recettes, lot, « Max ») : on garde toujours les proportions actuelles. */
+/** Width requested by the program (recipes, bulk, "Max"): the current proportions are always kept. */
 function setWidth(e, v) {
   changeWidth(e, v, true);
   updateCard(e);
   syncSize();
 }
-/** Largeur / hauteur tapées par la personne : suivent le cadenas de ce design. */
+/** Width / height typed by the person: they follow the padlock of this design. */
 function setWidthUi(e, v) {
   changeWidth(e, v, e.linked !== false);
   updateCard(e);
@@ -380,7 +380,7 @@ function renderList() {
   }
   document.body.classList.toggle('has-designs', entries.length > 0);
 }
-/** Retire un design ; les données de l'image ne sont effacées qu'après les 5 secondes du bouton « Annuler ». */
+/** Removes a design; the image data is only erased after the 5 seconds of the "Undo" button. */
 function removeEntry(e) {
   const idx = entries.indexOf(e);
   if (idx < 0) return;
@@ -413,7 +413,7 @@ function removeEntry(e) {
   });
 }
 
-/** Retire plusieurs designs d'un coup ; renvoie la fonction qui les remet à leur place. Les données ne sont effacées que quand la fenêtre d'annulation se ferme. */
+/** Removes several designs at once; returns the function that puts them back. Data is erased only when the undo window closes. */
 function removeEntries(list) {
   const pos = list
     .map(e => [e, entries.indexOf(e)])
@@ -444,7 +444,7 @@ function removeEntries(list) {
     later();
   };
 }
-/** Crée les variantes (même image, autre largeur) juste après leur design d'origine ; renvoie la fonction qui les retire. */
+/** Creates the variants (same image, other width) right after their original design; returns the function that removes them. */
 function createVariants(variantPlan) {
   const created = [];
   for (const p of variantPlan) {
@@ -490,7 +490,7 @@ async function restoreBackground(src) {
     }
 }
 
-/* ---------- Sauvegarde automatique (sur l'appareil) ---------- */
+/* ---------- Automatic save (on the device) ---------- */
 const sources = new Map();
 let saver = null,
   pendingResume = null,
@@ -498,7 +498,7 @@ let saver = null,
 const markP = () => {
   if (saver) saver.markProject();
 };
-Source.runner = (type, charge) => runTask(type, charge);
+Source.runner = (type, payload) => runTask(type, payload);
 const markS = src => {
   if (saver) saver.markSource(src.id);
 };
@@ -592,7 +592,7 @@ async function resumeProject() {
   $('resume').hidden = true;
   await loadSavedProject(saved);
 }
-/** Charge {project, sources} (sauvegarde automatique, version, copie, modèle ou fichier) à la place du projet en cours. */
+/** Loads {project, sources} (autosave, version, copy, template or file) in place of the current project. */
 async function loadSavedProject(saved, previousIds = []) {
   say(t('save.loadingProject'));
   const byId = new Map();
@@ -635,7 +635,7 @@ async function loadSavedProject(saved, previousIds = []) {
   say('');
   later(0);
 }
-/** Vide le projet en cours (mémoire seulement) ; renvoie les identifiants des anciennes images. */
+/** Empties the current project (memory only); returns the ids of the old images. */
 function clearState() {
   const ids = [...sources.keys()];
   for (const src of sources.values()) src.release();
@@ -691,19 +691,19 @@ armed($('newproj'), t('project.confirmEraseAll'), newProject);
 armed($('resumeno'), t('project.confirmEraseProject'), newProject);
 $('resumeyes').addEventListener('click', resumeProject);
 
-/* ---------- Projets : versions, copies, modèles, fichier ---------- */
+/* ---------- Projects: versions, copies, templates, file ---------- */
 const projectState = () => ({
   project: packProject({settings: settingsNow(), entries}),
   records: [...new Set(entries.map(e => e.source))].map(packSource)
 });
-/** Garde une version du projet en cours avant de le remplacer (rien à garder si le projet est vide). */
+/** Keeps a version of the current project before replacing it (nothing to keep when the project is empty). */
 async function saveVersion(name) {
   if (!bib || !entries.length) return;
   try {
     await bib.save({type: 'version', name, ...projectState()});
     refreshProjectList();
   } catch {
-    /* stockage plein : on continue, le projet reste en mémoire */
+    /* storage full: carry on, the project stays in memory */
   }
 }
 const mo2 = n => (n / 1048576).toFixed(1).replace('.', ',') + ' Mo';
@@ -759,7 +759,7 @@ async function refreshProjectList() {
     ul.append(li);
   }
 }
-/** Remplace le projet en cours (après en avoir gardé une version). */
+/** Replaces the current project (after keeping a version of it). */
 async function replaceProject(saved, message) {
   await saveVersion(t('project.beforeOpening'));
   const previousState = clearState();
@@ -875,7 +875,7 @@ const isImageFile = f =>
 const isZipFile = f =>
   /\.zip$/i.test(f.name || '') || f.type === 'application/zip' || f.type === 'application/x-zip-compressed';
 
-/** Déplie les ZIP en fichiers images ; renvoie {fichiers, ignores, erreurs}. */
+/** Unpacks ZIP files into image files; returns {files, skipped, errors}. */
 async function expandZips(list) {
   const files = [],
     errors = [];
@@ -963,7 +963,7 @@ async function addFiles(inputFiles) {
   if (added && entries.length > before) later();
 }
 
-/** Coller : événement « paste » (ordinateur) ou bouton « Coller une image » (téléphone). */
+/** Paste: "paste" event (computer) or "Paste an image" button (phone). */
 const pastedImageName = (blob, i) =>
   new File(
     [blob],
@@ -1004,8 +1004,8 @@ $('paste').addEventListener('click', async () => {
 });
 
 /* ---------- Problems to fix ---------- */
-const skipped = new Set(); // « code:id » : problèmes que tu as choisi de garder
-const dupInfo = new Map(); // id de source -> {exactDe, quasiDe}
+const skipped = new Set(); // "code:id": problems the person chose to keep
+const dupInfo = new Map(); // source id -> {exactDuplicateOf} or {nearDuplicateOf}
 function computeDupes() {
   dupInfo.clear();
   const items = [],
@@ -1051,7 +1051,7 @@ const ACTIONS = {
   threshold: t('editor.edgeSharpness'),
   removeDust: t('editor.cleanDust')
 };
-/** Préflight : l'analyse des pixels se fait une image à la fois, sans bloquer l'écran, puis « À fixProblem » se met à jour. */
+/** Preflight: pixel analysis runs one image at a time, without blocking the screen, then the "To fix" list updates. */
 const dpiReel = e => e.source.srcPx / Math.max(0.05, inchesForDpi(e));
 const preflightOf = e => {
   const s = e.source;
@@ -1086,7 +1086,7 @@ async function runPreflight() {
     preflightRunning = false;
   }
 }
-/** Barre de progression avec bouton Annuler. fn({signal, maj(texte, fait, total)}) ; renvoie null si la personne annule. */
+/** Progress bar with a Cancel button. fn({signal, update(text, done, total)}); returns null when the person cancels. */
 async function withProgress(text, fn, {total = 0} = {}) {
   const ctl = new AbortController(),
     p = $('prog');
@@ -1119,7 +1119,7 @@ async function withProgress(text, fn, {total = 0} = {}) {
   }
 }
 const availableTracer = () => (typeof ImageTracer === 'undefined' ? null : ImageTracer);
-/** Calculs lourds dans un Worker, annulables ; sans Worker ils tournent sur le fil principal. */
+/** Heavy computations in a Worker, cancellable; without Worker support they run on the main thread. */
 const maskRunner = signal => (img, tol) => runTask('mask', {img, tol}, {signal});
 const traceRunner = (signal, progress) => (img, opts, onStage) =>
   runTask(
@@ -1138,7 +1138,7 @@ const traceRunner = (signal, progress) => (img, opts, onStage) =>
 /** Automatic background cut-out of a design, without opening the editor. */
 async function autoCutout(src, signal) {
   await src.ensureWork();
-  await src.initMaskAsync(maskRunner(signal)); // si on annule, rien n'est modifié
+  await src.initMaskAsync(maskRunner(signal)); // if cancelled, nothing is changed
   src.rmbg = true;
   src.maskVersion++;
   src.dropSvg();
@@ -1289,7 +1289,7 @@ function refreshFixWithoutPreflight() {
   document.dispatchEvent(new Event('gsg:update'));
 }
 
-/* ---------- Sujet : détourage et vectorisation du design sélectionné ---------- */
+/* ---------- Subject: cut-out and vectorisation of the selected design ---------- */
 const cur = () => {
   const e = getEntry(selectedId);
   return e && e.source;
@@ -1354,7 +1354,7 @@ function showSubject() {
   fillFormat(e);
   drawEditor();
 }
-/** Panneau Taille : slider, quantité, rotation et la phrase qui explique le DPI. */
+/** Size panel: slider, quantity, rotation and the sentence that explains the DPI. */
 function syncSize() {
   const e = getEntry(selectedId);
   if (!e) return;
@@ -1404,7 +1404,7 @@ function backgroundText(source) {
   if (source.rmbg) return t('editor.removedOriginalIntact');
   return source.opaqueBackground ? t('editor.solidNeedsCutout') : t('info.transparent');
 }
-/** Panneau Format : informations sur la source et téléchargements de cette image seule. */
+/** Format panel: information about the source and downloads of this image alone. */
 function fillFormat(e) {
   const s = e.source,
     ul = $('finfo');
@@ -1477,7 +1477,7 @@ for (const id of ['fixDenoise', 'fixnet'])
 let edTok = 0,
   baOn = false,
   edTool = 'size';
-/** Image du design dans l'éditeur : détourage en cours (damier), original (avant/après) ou SVG net. */
+/** Design image in the editor: cut-out in progress (checkerboard), original (before/after) or sharp SVG. */
 /** Picture the editor shows for a source: the full image, the cut-out result, or the thumbnail. */
 async function editorImage(source, showCut) {
   if (baOn && source.kind === 'raster') return source.fullCanvas();
@@ -1536,7 +1536,7 @@ const redraw = () => {
     });
 };
 
-/** Appelé quand le détourage d'une source change : on remet à jour ce qui en dépend. */
+/** Called when the cut-out of a source changes: refreshes everything that depends on it. */
 function sourceChanged(src) {
   if (cur() === src) {
     undoUi(src);
@@ -1583,7 +1583,7 @@ $('rmbg').addEventListener('change', () => {
   s.maskChanged();
   drawEditor();
 });
-/** Recalcule le fond automatique dans un Worker ; si une demande plus récente est partie entre-temps, celle-ci est ignorée. */
+/** Recomputes the automatic background in a Worker; if a newer request left in the meantime, this one is ignored. */
 async function recomputeMask(s) {
   const n = (s.maskReq = (s.maskReq || 0) + 1);
   try {
@@ -1651,7 +1651,7 @@ $('bsize').addEventListener('input', () => {
   redraw();
 });
 
-/* Retirer / restaurer une zone d'un toucher */
+/* Remove / restore an area with one touch */
 $('ed').addEventListener('click', e => {
   const s = cur();
   if (!s || !s.wk || !s.mask || brushTool() || edTool !== 'cutout') return;
@@ -1662,7 +1662,7 @@ $('ed').addEventListener('click', e => {
     toolVal() === 'keep'
   );
 });
-/* Pinceau : au doigt ou à la souris, un trait = une étape d'historique */
+/* Brush: by finger or mouse, one stroke = one history step */
 const imgPos = (s, e) => {
   const r = $('ed').getBoundingClientRect();
   return {
@@ -1825,7 +1825,7 @@ $('dlpng').addEventListener('click', async () => {
   if (!s || !e) return;
   try {
     if (s.kind === 'svg') {
-      // un SVG est rendu à 300 DPI à la taille choisie, seulement ici
+      // an SVG is rendered at 300 DPI at the chosen size, only here
       const {w, h} = entryPx(e),
         c = await s.upright(w, h),
         blob = await new Promise(r => c.toBlob(r, 'image/png'));
@@ -1847,7 +1847,7 @@ $('dlpng').addEventListener('click', async () => {
   }
 });
 
-/* ---------- Éditeur : outil Taille, avant/après ---------- */
+/* ---------- Editor: Size tool, before/after ---------- */
 $('wsl').addEventListener('input', () => {
   const e = getEntry(selectedId);
   if (!e) return;
@@ -1935,7 +1935,7 @@ $('maxdpi').addEventListener('click', () => {
   buzz();
 });
 
-/** Ce que l'interface affiche (résumé du pack, contrôle avant export). Lecture seule. */
+/** What the interface displays (pack summary, pre-export check). Read-only. */
 function packName() {
   const p = $('pack').value.trim();
   if (p) return p;
@@ -1987,7 +1987,7 @@ function uiState() {
   };
 }
 
-/* ---------- Aperçu ---------- */
+/* ---------- Preview ---------- */
 function later(ms = 250) {
   closeFill();
   markP();
@@ -2011,7 +2011,7 @@ function goLabel() {
   $('zip').disabled = !view;
   updateMemoryWarning();
 }
-/** Prévient quand l'export risque de dépasser la mémoire de l'appareil (surtout sur téléphone). */
+/** Warns when the export may exceed the device memory (mostly on phones). */
 function updateMemoryWarning() {
   const el = $('memwarn');
   el.hidden = true;
@@ -2239,7 +2239,7 @@ $('pvwrap').addEventListener('click', ev => {
     {W, H} = sheetPx(sheet()),
     x = ((ev.clientX - r.left) / r.width) * W,
     y = ((ev.clientY - r.top) / r.height) * H;
-  let picked = null; // plusieurs cadres peuvent se chevaucher (placement serré) : on prend le plus petit sous le doigt
+  let picked = null; // several frames may overlap (tight placement): take the smallest under the finger
   for (const p of pg.items)
     if (
       x >= p.x &&
@@ -2339,7 +2339,7 @@ for (const id of ['outpsd', 'outpng', 'outpdf'])
   });
 $('pack').addEventListener('input', markP);
 const pause = ms => new Promise(r => setTimeout(r, ms));
-/** Rend la main au navigateur toutes les ~24 ms et s'arrête net si la personne a annulé. */
+/** Yields to the browser every ~24 ms and stops dead if the person cancelled. */
 const yieldWithCancel = signal => {
   const b = budget(24);
   return async () => {
@@ -2349,7 +2349,7 @@ const yieldWithCancel = signal => {
 };
 const mo = blob => (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo';
 
-/** Pixels de chaque design de la vue, une seule fois (à l'endroit, et tourné si une copie l'est). */
+/** Pixels of each design of the view, computed once (upright, and rotated if a copy is). */
 async function renderSprites(v, yieldNow = async () => {}) {
   const sprites = new Map();
   for (const id of new Set(v.plan.pages.flatMap(p => p.items.map(i => i.id)))) {
@@ -2363,9 +2363,9 @@ async function renderSprites(v, yieldNow = async () => {}) {
 }
 const polysCache = new WeakMap();
 const vecCache = new Map(),
-  svgFallbacks = new Map(); // conversion SVG → PDF par source ; designs restés en image (avec la raison)
+  svgFallbacks = new Map(); // SVG -> PDF conversion by source; designs left as an image (with the reason)
 let vectorCount = 0;
-/** Conversion vectorielle d'un design pour le PDF, ou null (désactivée, contour raster, SVG trop complexe : le design reste en image). */
+/** Vector conversion of a design for the PDF, or null (disabled, raster outline, SVG too complex: the design stays an image). */
 function vectorOf(e, outline) {
   if (prefs.pdfVec === false || outline.px > 0 || !e.source.vec || !e.source.vec.text) return null;
   const k = e.source.id + ':' + e.source.version;
@@ -2387,7 +2387,7 @@ const vectorReport = () => {
     (r.length ? t('export.keptAsImages', {list: r.join(' ; ')}) : '')
   );
 };
-/** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
+/** One sheet file (a page, a format). No canvas: composed row by row. */
 /** Sprite of a placed item, rotated when the nesting rotated it. */
 const spriteOf = (sprites, item) => (item.rot ? sprites.get(item.id).rot : sprites.get(item.id).up);
 

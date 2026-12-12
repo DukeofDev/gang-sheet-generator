@@ -1,6 +1,6 @@
-// Cadre des pixels visibles d'une image RGBA : on cherche chaque bord depuis l'extérieur et on s'arrête au premier pixel visible.
+// Bounding box of the visible pixels of an RGBA image: each edge is searched from the outside, stopping at the first visible pixel.
 
-/** @returns {{x0, y0, x1, y1}|null} cadre inclusif des pixels dont l'alpha dépasse `seuil`, ou null si l'image est vide. */
+/** @returns {{x0, y0, x1, y1}|null} inclusive box of the pixels whose alpha exceeds `threshold`, or null if the image is empty. */
 export function opaqueBounds(rgba, w, h, threshold = 2) {
   const a = (x, y) => rgba[(y * w + x) * 4 + 3] > threshold;
   const row = y => {
@@ -19,12 +19,12 @@ export function opaqueBounds(rgba, w, h, threshold = 2) {
       if (a(x, y)) {
         x0 = x;
         break;
-      } // seulement à gauche du meilleur bord trouvé
+      } // only left of the best edge found
     for (let x = w - 1; x > x1; x--)
       if (a(x, y)) {
         x1 = x;
         break;
-      } // seulement à droite
+      } // only right
   }
   return {x0, y0, x1, y1};
 }

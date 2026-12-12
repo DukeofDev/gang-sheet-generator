@@ -1,10 +1,10 @@
 import {t} from './i18n.js';
-// Stockage local du projet (IndexedDB). Les données restent sur l'appareil, rien n'est envoyé.
+// Local project storage (IndexedDB). The data stays on the device, nothing is sent.
 
-const STORES = ['project', 'sources']; // le projet en cours : vidé par « Nouveau projet »
-const UNCLEARED_STORES = ['library', 'libmeta']; // versions, copies, modèles : jamais vidés par clear()
+const STORES = ['project', 'sources']; // the current project: emptied by "New project"
+const UNCLEARED_STORES = ['library', 'libmeta']; // versions, copies, templates: never emptied by clear()
 
-/** Ouvre la base et renvoie {put, get, del, clear, all}, ou lance une erreur si le navigateur la refuse. */
+/** Opens the database and returns {put, get, del, clear, all}, or throws if the browser refuses it. */
 export function openStore(name = 'gang-sheet-generator') {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {

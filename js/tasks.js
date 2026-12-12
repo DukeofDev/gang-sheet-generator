@@ -1,25 +1,25 @@
-// Calculs lourds qui peuvent tourner dans un Web Worker ou, à défaut, sur le fil principal. Aucune dépendance au navigateur.
+// Heavy computations that can run in a Web Worker or, failing that, on the main thread. No browser dependency.
 import {t} from './i18n.js';
 import {autoMask} from './mask.js';
 import {traceRgba} from './vector.js';
 import {enhance} from './enhance.js';
 
 /**
- * @param type 'ameliorer' ({data,width,height,debruit,nettete} → RGBA corrigé), 'masque' (détourage automatique : charge {img:{d,W,H}, tol}) ou 'trace' (vectorisation : {img:{data,width,height}, opts})
- * @param progres fonction appelée avec le texte de l'étape en cours
- * @param outils {tracer} : le traceur ImageTracer, selon l'endroit où ça tourne
+ * @param type 'enhance' ({data,width,height,denoiseLevel,sharpness} -> corrected RGBA), 'mask' (automatic cut-out: payload {img:{d,W,H}, tol}) or 'trace' (vectorisation: {img:{data,width,height}, opts})
+ * @param progress function called with the text of the current stage
+ * @param tools {tracer}: the ImageTracer tracer, depending on where this runs
  */
-export async function executeTask(type, charge, progress, tools) {
-  if (type === 'mask') return autoMask(charge.img, charge.tol);
+export async function executeTask(type, payload, progress, tools) {
+  if (type === 'mask') return autoMask(payload.img, payload.tol);
   if (type === 'trace') {
     const tracer = tools.tracer;
     if (!tracer) throw new Error(t('vector.libraryFailed'));
-    return traceRgba(tracer, charge.img, charge.opts, progress);
+    return traceRgba(tracer, payload.img, payload.opts, progress);
   }
-  if (type === 'ameliorer')
-    return enhance(charge.data, charge.width, charge.height, {
-      denoiseLevel: charge.denoiseLevel,
-      sharpness: charge.sharpness
+  if (type === 'enhance')
+    return enhance(payload.data, payload.width, payload.height, {
+      denoiseLevel: payload.denoiseLevel,
+      sharpness: payload.sharpness
     });
   throw new Error(t('task.unknown', {type}));
 }

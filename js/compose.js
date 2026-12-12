@@ -1,8 +1,8 @@
-// Composition d'une feuille ligne par ligne : jamais de canvas géant (limite des navigateurs mobiles).
+// Composes a sheet row by row: never a giant canvas (mobile browser limit).
 
 /**
- * Remplit `row` (RGBA, pageW pixels) avec la ligne y de la feuille.
- * @param items [{x, y, w, h, rgba}] designs déjà placés, sans chevauchement
+ * Fills `row` (RGBA, pageW pixels) with row y of the sheet.
+ * @param items [{x, y, w, h, rgba}] designs already placed, not overlapping
  */
 export function composeRow(items, y, pageW, row, overlay = false) {
   row.fill(0);
@@ -13,7 +13,7 @@ export function composeRow(items, y, pageW, row, overlay = false) {
       row.set(it.rgba.subarray(s, s + it.w * 4), it.x * 4);
       continue;
     }
-    // placement serré : les cadres se chevauchent, les pixels transparents d'un design ne doivent pas effacer celui d'en dessous
+    // tight placement: frames overlap, the transparent pixels of one design must not erase the one below
     const src = it.rgba;
     for (let i = 0, d = it.x * 4; i < it.w; i++, d += 4) {
       const p = s + i * 4,

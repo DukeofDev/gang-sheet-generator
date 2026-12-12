@@ -1,4 +1,4 @@
-// ZIP sans compression (les PNG, PSD et PDF sont déjà compressés). Lisible par tous les systèmes.
+// Uncompressed ZIP (PNG, PSD and PDF are already compressed). Readable by every system.
 import {t} from './i18n.js';
 import {crc32} from './png.js';
 

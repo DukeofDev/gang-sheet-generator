@@ -1,17 +1,17 @@
-// Pixels d'un design à la taille d'impression : aperçu réduit et sprites d'export (navigateur).
+// Pixels of a design at print size: reduced preview and export sprites (browser).
 import {mirrorRgba, rotate90Rgba} from './sprite.js';
 import {toPlanes} from './psd.js';
 import {canvas, resize, rotated, putRgba} from './canvas.js';
 import {addOutline} from './contour.js';
 
-/** Pixels RGBA du design à w × h, avec le miroir horizontal si demandé. */
+/** RGBA pixels of the design at w x h, with the horizontal mirror if requested. */
 export async function entryRgba(source, w, h, mirror) {
   const up = await source.upright(w, h),
     d = up.getContext('2d').getImageData(0, 0, w, h).data;
   return mirror ? mirrorRgba(d, w, h) : new Uint8ClampedArray(d);
 }
 
-/** Sprites pour l'export : {w, h, rgba} à l'endroit, et tourné d'un quart de tour si besoin. */
+/** Export sprites: {w, h, rgba} upright, and turned a quarter turn if needed. */
 export async function entrySprites(source, w, h, mirror, needRot, outline) {
   let rgba = await entryRgba(source, w, h, mirror),
     W = w,
@@ -21,14 +21,14 @@ export async function entrySprites(source, w, h, mirror, needRot, outline) {
     rgba = c.rgba;
     W = c.w;
     H = c.h;
-  } // contour sur la feuille seulement : les fichiers individuels restent intacts
+  } // outline on the sheet only: the individual files stay untouched
   return {up: {w: W, h: H, rgba}, rot: needRot ? {w: H, h: W, rgba: rotate90Rgba(rgba, W, H)} : null};
 }
 export const planesOf = s => toPlanes(s.rgba, s.w, s.h);
 
-/** Aperçu réduit au quart (sens normal et tourné), avec le miroir. */
+/** Preview reduced to a quarter (normal and rotated orientation), with the mirror. */
 const cache = new Map();
-/** Le design réduit à l'échelle de l'aperçu (miroir et contour compris). */
+/** The design reduced to the preview scale (mirror and outline included). */
 async function renderSmallSprite(source, w, h, {mirror, scale, bp, outline}) {
   const sw = Math.max(1, Math.round(w / scale)),
     sh = Math.max(1, Math.round(h / scale));
@@ -47,7 +47,7 @@ async function renderSmallSprite(source, w, h, {mirror, scale, bp, outline}) {
   }
   return small;
 }
-/** Silhouette visible du design (contour compris), une cellule = `cell` pixels : sert au placement serré. */
+/** Visible silhouette of the design (outline included), one cell = `cell` pixels: used by tight placement. */
 export async function silhouetteMask(source, w, h, mirror, cell, outline) {
   const bp = outline && outline.px > 0 ? Math.max(1, Math.round(outline.px / cell)) : 0,
     c = await renderSmallSprite(source, w, h, {mirror, scale: cell, bp, outline});

@@ -1,4 +1,4 @@
-// Versions, copies et modèles de projet, gardés sur l'appareil (IndexedDB). Rien n'est envoyé nulle part.
+// Versions, copies and project templates, kept on the device (IndexedDB). Nothing is sent anywhere.
 import {t, dateLocale} from './i18n.js';
 import {readProject} from './project.js';
 import {upgradeLibraryMeta} from './legacy.js';
@@ -15,7 +15,7 @@ export const versionName = (d = new Date()) =>
     date: d.toLocaleDateString(dateLocale(), {day: 'numeric', month: 'short'}),
     time: d.toLocaleTimeString(dateLocale(), {hour: '2-digit', minute: '2-digit'})
   });
-/** « X (copie) », puis « X (copie 2) »… : jamais un nom déjà pris. */
+/** "X (copie)", then "X (copie 2)"...: never a name already taken. */
 export function copyName(name, existingNames) {
   const base =
       String(name || '')
@@ -27,7 +27,7 @@ export function copyName(name, existingNames) {
   while (taken.has(c)) c = t('library.copyOfN', {name: base, n: ++n});
   return c;
 }
-/** Identifiants des versions à supprimer : seules les MAX_VERSIONS plus récentes restent. Copies et modèles ne sont jamais touchés. */
+/** Ids of the versions to delete: only the MAX_VERSIONS most recent stay. Copies and templates are never touched. */
 export const versionsToPrune = metaList =>
   metaList
     .filter(m => m.type === 'version')
@@ -42,7 +42,7 @@ const isValidMeta = m =>
   m.type in TYPES &&
   typeof m.date === 'number';
 
-/** `store` : {put, get, del, all} sur les magasins « library » (données complètes) et « libmeta » (fiches légères pour la liste). */
+/** `store`: {put, get, del, all} on the "library" (full data) and "libmeta" (light cards for the list) stores. */
 export class Library {
   constructor(store) {
     this.store = store;
@@ -68,7 +68,7 @@ export class Library {
       .filter(isValidMeta)
       .sort((a, b) => b.date - a.date);
   }
-  /** {project, records} prêts à être repris, ou null (introuvable ou abîmé). */
+  /** {project, records} ready to be resumed, or null (not found or damaged). */
   async open(id) {
     const e = await this.store.get('library', id);
     if (!e) return null;

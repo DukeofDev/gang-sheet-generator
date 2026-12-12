@@ -1,8 +1,8 @@
-// Service worker : permet d'ouvrir l'outil sans réseau, sans jamais servir une vieille version.
-// Stratégie : le réseau d'abord (en ignorant le cache HTTP du navigateur), le cache seulement si le réseau échoue.
-// À chaque mise à jour : changer VERSION ici ET dans js/version.js (un test vérifie qu'ils sont identiques),
-// et ajouter tout nouveau fichier à la liste FICHIERS (un autre test vérifie qu'aucun module n'est oublié).
-const VERSION = '2026-12-12.30';
+// Service worker: lets the tool open offline, without ever serving an old version.
+// Strategy: network first (ignoring the browser's HTTP cache), the cache only when the network fails.
+// On every update: change VERSION here AND in js/version.js (a test checks they are identical),
+// and add any new file to the CACHED_FILES list (another test checks that no module is forgotten).
+const VERSION = '2026-12-12.31';
 const CACHE = 'gang-sheet-' + VERSION;
 const CACHED_FILES = [
   './',
@@ -87,7 +87,7 @@ self.addEventListener('install', event => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      // 'reload' : on ne prend jamais une copie du cache HTTP du navigateur.
+      // 'reload': never take a copy from the browser's HTTP cache.
       await Promise.all(
         CACHED_FILES.map(async f => {
           const res = await fetch(new Request(f, {cache: 'reload'}));

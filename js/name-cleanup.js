@@ -1,6 +1,6 @@
-// Noms de designs lisibles, à partir des noms de fichiers.
+// Readable design names, from file names.
 
-/** « Copie de Loup_final (1).PNG » -> « Loup ». Garde les accents ; le slug les retire à l'export. */
+/** "Copie de Loup_final (1).PNG" -> "Loup". Keeps accents; the slug removes them on export. */
 export function cleanName(fileName) {
   let s = String(fileName).split(/[\\/]/).pop().normalize('NFC');
   s = s.replace(/\.[^.]*$/, '');
@@ -17,7 +17,7 @@ export function cleanName(fileName) {
   return s || 'design';
 }
 
-/** Ajoute « 2 », « 3 »… si le nom existe déjà (sans tenir compte de la casse). */
+/** Adds "2", "3"... if the name already exists (case-insensitive). */
 export function uniqueName(name, existingNames) {
   const taken = new Set(existingNames.map(x => x.toLowerCase()));
   if (!taken.has(name.toLowerCase())) return name;

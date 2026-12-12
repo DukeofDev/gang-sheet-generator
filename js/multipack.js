@@ -1,13 +1,13 @@
-// Plan de feuilles : plusieurs designs différents, rotation automatique, pages supplémentaires.
-// Tout est en pixels, déterministe, sans dépendance au navigateur.
+// Sheet plan: several different designs, automatic rotation, extra pages.
+// Everything is in pixels, deterministic, with no browser dependency.
 import {pack} from './packing.js';
 
-/** Part de la surface de la feuille couverte par les designs, en %. */
+/** Share of the sheet area covered by the designs, in %. */
 export function fillPercent(items, pageW, pageH) {
   return (items.reduce((t, p) => t + p.w * p.h, 0) / (pageW * pageH)) * 100;
 }
 
-/* ---------- MaxRects (plusieurs designs différents) ---------- */
+/* ---------- MaxRects (several different designs) ---------- */
 export function split(free, r) {
   const out = [];
   for (const f of free) {
@@ -101,7 +101,7 @@ const ORDERS = [
   (a, b) => b.w - a.w
 ];
 
-/** Plusieurs designs différents : essaie plusieurs ordres et règles, garde le moins de pages. */
+/** Several different designs: tries several orders and rules, keeps the one with the fewest pages. */
 function packMany(live, A, B, gap) {
   const rects = [];
   for (const d of live)
@@ -121,7 +121,7 @@ function packMany(live, A, B, gap) {
   return best ? best.pages.map(p => p.items) : [];
 }
 
-/** Un seul design : remplissage exact (le même qu'avant), page après page, bloc centré. */
+/** A single design: exact fill (same as before), page after page, centred block. */
 /** Packs the visible designs: nothing, one design (fast path) or several. */
 function packLive(live, A, B, gap) {
   if (!live.length) return [];
@@ -149,7 +149,7 @@ function packOne(d, A, B, gap) {
 /**
  * @param o {pageW, pageH, margin, gap (px), designs: [{id, w, h (px, sens normal), qty, rotate}]}
  * @returns {{pages:{items:{id,copy,x,y,w,h,rot}[], fill:number}[], unplaced:{id,count,reason}[]}}
- *   w et h de chaque item sont les dimensions posées (échangées si rot).
+ *   w and h of each item are the placed dimensions (swapped if rot).
  */
 export function planSheet({pageW, pageH, margin, gap, designs}) {
   const A = pageW - 2 * margin,

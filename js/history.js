@@ -1,4 +1,4 @@
-// Historique annuler / rétablir pour le détourage. Les états sont compressés (RLE) et en nombre limité.
+// Undo / redo history for the cut-out. States are compressed (RLE) and limited in number.
 import {rleEncode, rleDecode} from './maskrle.js';
 
 export class History {
@@ -13,7 +13,7 @@ export class History {
   get canRedo() {
     return this.fwd.length > 0;
   }
-  /** À appeler AVANT de modifier le masque : mémorise l'état actuel. */
+  /** Call BEFORE modifying the mask: remembers the current state. */
   record(mask) {
     this.back.push({runs: rleEncode(mask), n: mask.length});
     if (this.back.length > this.limit) this.back.shift();
@@ -31,7 +31,7 @@ export class History {
     const s = this.fwd.pop();
     return rleDecode(s.runs, s.n);
   }
-  /** Retire la dernière étape enregistrée (action finalement sans effet). */
+  /** Drops the last recorded step (an action that finally had no effect). */
   dropLast() {
     this.back.pop();
   }

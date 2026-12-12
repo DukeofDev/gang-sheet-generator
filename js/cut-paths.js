@@ -1,4 +1,4 @@
-// Lignes de découpe : contour extérieur des formes d'une image RGBA (alpha ≥ 128), simplifié. Marching squares + Douglas-Peucker.
+// Cut lines: outer contour of the shapes of an RGBA image (alpha >= 128), simplified. Marching squares + Douglas-Peucker.
 const SEG = {
   1: [['L', 'T']],
   2: [['T', 'R']],

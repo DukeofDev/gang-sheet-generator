@@ -1,4 +1,4 @@
-// Une image importée (navigateur) : détourage, vectorisation, et rendu à la taille exacte demandée.
+// An imported image (browser): cut-out, vectorisation, and rendering at the exact requested size.
 import {t} from './i18n.js';
 import {enhance} from './enhance.js';
 import {flood, autoMask, erode, buildCutData, alphaMask} from './mask.js';
@@ -15,7 +15,7 @@ import {analyze, applyAlphaThreshold, removeIsolated} from './preflight.js';
 import {fnv1a, grayOf, dhash} from './dedupe.js';
 
 const MAXWORK = 3000;
-/** Laisse le navigateur répondre au toucher entre deux gros calculs (un import de 60 images ne doit pas figer l'écran). */
+/** Lets the browser answer touches between two heavy computations (importing 60 images must not freeze the screen). */
 const yieldToBrowser = () => new Promise(r => setTimeout(r, 0));
 
 function makeWork(bmp) {
@@ -38,7 +38,7 @@ function traceScale(longSide) {
   return longSide > 1500 ? 1500 / longSide : 1;
 }
 export class Source {
-  /** Exécuteur des calculs lourds (Worker), posé par l'application : async (type, charge) → résultat. */
+  /** Runner of the heavy computations (Worker), set by the application: async (type, payload) -> result. */
   static runner = null;
   constructor(blob, name) {
     this.id = nextId();
@@ -85,7 +85,7 @@ export class Source {
     this._up = null;
   }
 
-  /** Lit le fichier. Renvoie la source, ou lance une erreur si le fichier est illisible. */
+  /** Reads the file. Returns the source, or throws when the file is unreadable. */
   static async fromFile(file) {
     const name = (file.name || 'design').replace(/\.[^.]+$/, '');
     const s = new Source(file, name);
@@ -115,7 +115,7 @@ export class Source {
     return s;
   }
 
-  /** Recrée une image depuis un enregistrement de la sauvegarde automatique. */
+  /** Recreates an image from an autosave record. */
   static async fromRecord(storedRecord) {
     const r = upgradeSourceRecord(storedRecord);
     const s = new Source(r.blob, r.name);
@@ -170,13 +170,13 @@ export class Source {
     this.eroCache = null;
     this.cutCache = {};
   }
-  /** Libère la mémoire du détourage quand le design n'est plus sélectionné. */
+  /** Frees the cut-out memory when the design is no longer selected. */
   release() {
     if (!this.wk) return;
     try {
       this.wk.bmp.close();
     } catch {
-      /* déjà fermé */
+      /* already closed */
     }
     this.wk = null;
     this.fullC = null;
@@ -237,7 +237,7 @@ export class Source {
     this.dropSvg();
     this.onChange();
   }
-  /** Retire ou restaure la zone de la même couleur autour du point (x, y) de l'image de travail. */
+  /** Removes or restores the area of the same colour around the point (x, y) of the working image. */
   touch(x, y, keep) {
     const {W, H, d} = this.wk;
     x = Math.min(W - 1, Math.max(0, x));
@@ -273,12 +273,12 @@ export class Source {
     }
   }
 
-  /* Pinceau : un trait = une seule étape d'historique. */
+  /* Brush: one stroke = a single history step. */
   beginStroke() {
     this.history.record(this.mask);
     this._stroked = false;
   }
-  /** Peint de (x0,y0) à (x1,y1) en pixels de l'image de travail ; erase = gomme, sinon pinceau de restauration. */
+  /** Paints from (x0,y0) to (x1,y1) in working-image pixels; erase = eraser, otherwise restoring brush. */
   strokeTo(x0, y0, x1, y1, radius, erase) {
     if (!this.lock) {
       const d = this.wk.d;
@@ -302,7 +302,7 @@ export class Source {
       this._stroked = true;
     }
   }
-  /** Fin du trait : si rien n'a changé on retire l'étape d'historique, sinon on met tout à jour. */
+  /** End of the stroke: if nothing changed the history step is dropped, otherwise everything is refreshed. */
   endStroke() {
     if (!this._stroked) {
       this.history.dropLast();
@@ -312,7 +312,7 @@ export class Source {
     this.maskChanged();
   }
 
-  /** Recalcule le résultat utilisable (SVG ou image) après un changement. */
+  /** Recomputes the usable result (SVG or image) after a change. */
   async prepare() {
     if (this.kind === 'svg') {
       this.vec = this.trim ? await trimSvg(this.svgRaw) : this.svgRaw;
@@ -332,20 +332,20 @@ export class Source {
     this._th = null;
   }
 
-  /** Corrections d'impression choisies (seuil alpha, nettoyage) appliquées à une copie : l'original n'est jamais touché. */
+  /** Chosen print fixes (alpha threshold, cleaning) applied to a copy: the original is never touched. */
   async fixPixels(c, w, h) {
     const g = c.getContext('2d', {willReadFrequently: true}),
       im = g.getImageData(0, 0, w, h);
     if (this.fixDenoise || this.fixSharpen) {
-      // lourd : dans un Worker quand c'est possible
-      const charge = {
+      // heavy: in a Worker when possible
+      const payload = {
         data: im.data,
         width: w,
         height: h,
         denoiseLevel: this.fixDenoise,
         sharpness: this.fixSharpen
       };
-      const r = Source.runner ? await Source.runner('ameliorer', charge) : enhance(im.data, w, h, charge);
+      const r = Source.runner ? await Source.runner('enhance', payload) : enhance(im.data, w, h, payload);
       if (r !== im.data) im.data.set(r);
     }
     if (this.fixAlphaThreshold) applyAlphaThreshold(im.data, 128);
@@ -354,7 +354,7 @@ export class Source {
     out.getContext('2d').putImageData(im, 0, 0);
     return out;
   }
-  /** Résultat du préflight pour cette image à ce DPI (null pour un SVG ou une image géante). Calcul mis en cache. */
+  /** Preflight result for this image at this DPI (null for an SVG or a huge image). Computed once and cached. */
   preflight(dpi) {
     if (this.kind === 'svg' || this.vec || !this.canvas) return null;
     const {width: w, height: h} = this.canvas;
@@ -371,7 +371,7 @@ export class Source {
     const b = Math.max(25, Math.round(dpi / 25) * 25);
     return !!this._pf && this._pf.key === this.version + ':' + b;
   }
-  /** Image w × h pixels exactement (le SVG est redessiné net à cette taille). */
+  /** Image of exactly w x h pixels (an SVG is redrawn sharp at this size). */
   async upright(w, h) {
     const key = this.version + ':' + w + 'x' + h;
     if (this._up && this._up.key === key) return this._up.c;
@@ -381,7 +381,7 @@ export class Source {
     this._up = {key, c};
     return c;
   }
-  /** Petite image (côté long = size px) pour la liste des designs. */
+  /** Small image (long side = size px) for the design list. */
   async thumb(size = 72) {
     if (this._th && this._th.v === this.version) return this._th.c;
     const w = Math.max(2, Math.round(this.ratio >= 1 ? size : size * this.ratio)),
@@ -391,14 +391,14 @@ export class Source {
     return c;
   }
 
-  /** État du fond pour « À fixProblem » : 'transparent', 'opaque' (à détourer) ou 'removed' (cutout active). */
+  /** Background state for the "To fix" list: 'transparent', 'opaque' (to cut out) or 'removed' (cut-out active). */
   backgroundState() {
     if (this.kind === 'svg') return 'transparent';
     if (this.rmbg) return 'removed';
     return this.opaqueBackground ? 'opaque' : 'transparent';
   }
 
-  /** Empreintes pour repérer les doublons : exacte (octets du fichier) et visuelle (64 bits). Calculées une seule fois. */
+  /** Fingerprints to spot duplicates: exact (file bytes) and visual (64 bits). Computed once. */
   async signature() {
     if (this._sig) return this._sig;
     const exact = fnv1a(new Uint8Array(await this.blob.arrayBuffer()));
@@ -408,13 +408,13 @@ export class Source {
         d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
       dh = dhash(grayOf(d.data, c.width, c.height), c.width, c.height);
     } catch {
-      /* image sans empreinte visuelle : seul le doublon exact sera repéré */
+      /* image without a visual fingerprint: only an exact duplicate will be spotted */
     }
     this._sig = {exact, dh};
     return this._sig;
   }
 
-  /** Détourage automatique calculé par `runner(wk, tol)` (par exemple dans un Worker) ; ignoré si l'image a changé entre-temps. */
+  /** Automatic cut-out computed by `runner(wk, tol)` (for example in a Worker); ignored if the image changed meanwhile. */
   async initMaskAsync(runner) {
     const wk = this.wk,
       m = await runner({d: wk.d, W: wk.W, H: wk.H}, this.tolDist());
@@ -425,7 +425,7 @@ export class Source {
     return true;
   }
 
-  /** @param runner (facultatif) async (img, opts, onStage) → même résultat que traceRgba, pour tourner hors du fil principal */
+  /** @param runner (optional) async (img, opts, onStage) -> same result as traceRgba, to run off the main thread */
   async vectorize(tracer, onStage, runner) {
     await this.ensureWork();
     let c = trimmed(putRgba(buildCutData(this.wk, this.effectiveMask(), false), this.wk.W, this.wk.H));
@@ -442,7 +442,7 @@ export class Source {
     return r;
   }
 
-  /** PNG détouré (300 DPI) de l'image actuelle. */
+  /** Cut-out PNG (300 DPI) of the current image. */
   async cutoutPng() {
     await this.ensureWork();
     const c = this.makeCanvas(),

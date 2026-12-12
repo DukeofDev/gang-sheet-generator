@@ -1,17 +1,17 @@
-// Lecture d'un ZIP d'images (sans serveur). Gère les ZIP sans compression et deflate (Windows, macOS, Android).
+// Reads a ZIP of images (no server). Handles uncompressed and deflate ZIPs (Windows, macOS, Android).
 import {t} from './i18n.js';
 import {crc32} from './png.js';
 
 const dec = new TextDecoder();
 const MAX_BYTES = 300e6;
 
-/** Décompresse du deflate « brut » avec le navigateur (aucune bibliothèque). */
+/** Inflates "raw" deflate with the browser (no library). */
 async function inflateWithBrowser(bytes) {
   const flux = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(flux).arrayBuffer());
 }
 
-/** Faut-il importer ce fichier du ZIP ? Images seulement, sans les fichiers cachés de macOS ni Windows. */
+/** Should this ZIP entry be imported? Images only, without macOS and Windows hidden files. */
 export function isZipImage(entryPath) {
   if (/(^|\/)__MACOSX\//.test(entryPath)) return false;
   const name = entryPath.split('/').pop();

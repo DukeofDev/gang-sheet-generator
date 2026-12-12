@@ -1,4 +1,4 @@
-// Aides canvas (navigateur seulement) : rognage, mise à l'échelle, rotation, dessin d'un SVG à la taille exacte.
+// Canvas helpers (browser only): trimming, scaling, rotation, drawing an SVG at the exact size.
 import {sizedSvg, solidify} from './vector.js';
 import {opaqueBounds} from './trimming.js';
 
@@ -53,7 +53,7 @@ export function putRgba(rgba, w, h) {
   return c;
 }
 
-/** Dessine un SVG {text, vb, solid?} sur un canvas w × h exactement. */
+/** Draws an SVG {text, vb, solid?} on a canvas of exactly w x h. */
 export function renderSvg(v, w, h) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(new Blob([sizedSvg(v, w, h)], {type: 'image/svg+xml'}));
@@ -80,12 +80,12 @@ export function renderSvg(v, w, h) {
 
 let idc = 0;
 export const nextId = () => ++idc;
-/** Évite de réutiliser un identifiant déjà pris par un projet restauré. */
+/** Avoids reusing an id already taken by a restored project. */
 export const bumpId = n => {
   if (n > idc) idc = n;
 };
 
-/** Rogne le vide autour d'un SVG importé en ajustant son viewBox. */
+/** Trims the empty space around an imported SVG by adjusting its viewBox. */
 export async function trimSvg(raw) {
   const s = 1000 / Math.max(raw.vb[2], raw.vb[3]);
   const w = Math.max(1, Math.round(raw.vb[2] * s)),

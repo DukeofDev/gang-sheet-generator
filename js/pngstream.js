@@ -1,4 +1,4 @@
-// Encodeur PNG RGBA en flux : une ligne à la fois, pas de canvas, 300 DPI écrits dans le fichier.
+// Streaming RGBA PNG encoder: one row at a time, no canvas, 300 DPI written into the file.
 import {crc32} from './png.js';
 import {deflater} from './deflate.js';
 
@@ -13,7 +13,7 @@ function chunk(type, data) {
 }
 
 /**
- * @param getRow y -> Uint8Array/Uint8ClampedArray RGBA de `width` pixels
+ * @param getRow y -> Uint8Array/Uint8ClampedArray RGBA of `width` pixels
  * @returns {Promise<Blob>} image/png
  */
 export async function encodePngRows(width, height, getRow, dpi = 300, yieldNow = async () => false) {

@@ -74,7 +74,7 @@ export function autoMask(img, tol) {
       e[3] += d[o + 2];
     } else bins.set(k, [1, d[o], d[o + 1], d[o + 2]]);
   }
-  if (isOpaque < seeds.length * 0.3) return m; // le fond est déjà transparent
+  if (isOpaque < seeds.length * 0.3) return m; // the background is already transparent
   let best = null;
   for (const e of bins.values()) if (!best || e[0] > best[0]) best = e;
   flood(img, m, {
@@ -87,7 +87,7 @@ export function autoMask(img, tol) {
   return m;
 }
 
-/** Contracte le masque de r pixels (voisins 4). Le bord de l'image ne compte pas comme du vide. */
+/** Shrinks the mask by r pixels (4 neighbours). The image border does not count as empty. */
 export function erode(m, W, H, r) {
   let a = m;
   for (let k = 0; k < r; k++) {
@@ -111,7 +111,7 @@ export function erode(m, W, H, r) {
 
 /**
  * Image + masque -> pixels RGBA.
- * soft : largeur du bord adouci en pixels (0 = net, true = 1, 2 = dégradé de 2 px), vers l'intérieur seulement.
+ * soft: width of the softened edge in pixels (0 = sharp, true = 1, 2 = 2 px gradient), inwards only.
  */
 export function buildCutData(img, m, soft) {
   const {d, W, H} = img,
@@ -119,7 +119,7 @@ export function buildCutData(img, m, soft) {
     r = soft === true ? 1 : Math.max(0, Math.floor(+soft || 0));
   let sat = null;
   if (r > 0) {
-    // somme du masque sur une fenêtre : image intégrale
+    // sum of the mask over a window: integral image
     const S = W + 1;
     sat = new Int32Array(S * (H + 1));
     for (let y = 0; y < H; y++) {
@@ -154,7 +154,7 @@ export function buildCutData(img, m, soft) {
   return out;
 }
 
-/** Masque binaire d'une image qui a déjà de la transparence. */
+/** Binary mask of an image that already has transparency. */
 export function alphaMask(img, threshold = 128) {
   const {d, W, H} = img,
     m = new Uint8Array(W * H);

@@ -1,7 +1,7 @@
-// Masque 0/1 compressé en longueurs de séries (une série de 0, une série de 1, etc.).
-// Sert à l'historique (annuler / rétablir) et à la sauvegarde du projet.
+// 0/1 mask compressed as run lengths (a run of 0s, a run of 1s, etc.).
+// Used by the history (undo / redo) and the project save.
 
-/** Renvoie les longueurs alternées, en commençant par une série de 0 (qui peut être de longueur nulle). */
+/** Returns the alternating run lengths, starting with a run of 0s (which may have length zero). */
 export function rleEncode(m) {
   const runs = [];
   let cur = 0,

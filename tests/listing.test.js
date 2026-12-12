@@ -18,7 +18,7 @@ const base = {
   options: {indiv: true, svg: true, png: true, psd: false, pdf: true}
 };
 
-test('titre : nom du pack, nombre de designs, usage — 140 caractères au plus', () => {
+test('title: pack name, number of designs, usage — 140 characters at most', () => {
   const l = listing(base);
   assert.ok(l.title.length <= 140);
   assert.match(l.title, /Tarot Sarcastique FR/);
@@ -27,15 +27,15 @@ test('titre : nom du pack, nombre de designs, usage — 140 caractères au plus'
   const long = listing({...base, pack: 'Un nom de pack vraiment très très long '.repeat(8)});
   assert.ok(long.title.length <= 140);
 });
-test('DTF : le titre parle de DTF et ne mentionne pas le miroir', () => {
+test('DTF: the title talks about DTF and does not mention the mirror', () => {
   const l = listing({...base, mode: 'dtf', mirror: false});
   assert.match(l.title, /DTF/);
   assert.doesNotMatch(l.description, /miroir/i);
 });
-test("sublimation en miroir : la description l'explique", () => {
+test('sublimation mirrored: the description explains it', () => {
   assert.match(listing(base).description, /miroir/i);
 });
-test('la description reflète exactement ce que contient le pack', () => {
+test('the description reflects exactly what the pack contains', () => {
   const d = listing(base).description;
   assert.match(d, /3 designs/);
   assert.match(d, /PNG transparents/);
@@ -53,12 +53,12 @@ test('la description reflète exactement ce que contient le pack', () => {
   assert.match(withoutSvg, /PSD/);
   assert.doesNotMatch(withoutSvg, /PNG individuels/);
 });
-test('la description liste les designs avec leur taille', () => {
+test('the description lists the designs with their size', () => {
   const d = listing(base).description;
   assert.match(d, /Le Fou : 3 po/);
   assert.match(d, /La Lune : 4 po/);
 });
-test('longue liste de designs : résumée, jamais interminable', () => {
+test('long list of designs: summarised, never endless', () => {
   const designs = Array.from({length: 40}, (_, i) => ({
     name: 'Design ' + (i + 1),
     widthIn: 3,
@@ -68,7 +68,7 @@ test('longue liste de designs : résumée, jamais interminable', () => {
   assert.ok(d.split('\n').length < 60);
   assert.match(d, /et 25 autres/);
 });
-test('tags : 13 au plus, 20 caractères au plus, uniques, en minuscules, sans vide', () => {
+test('tags: 13 at most, 20 characters at most, unique, lowercase, none empty', () => {
   const t = listing(base).tags;
   assert.ok(t.length > 0 && t.length <= 13);
   assert.ok(t.every(x => x.length > 0 && x.length <= 20));
@@ -83,30 +83,30 @@ test('tags DTF', () => {
   assert.ok(t.includes('dtf'));
   assert.ok(!t.includes('sublimation'));
 });
-test('texte final : titre, description et tags prêts à copier, sans « undefined »', () => {
+test('final text: title, description and tags ready to copy, without "undefined"', () => {
   const t = listing(base).text;
   assert.match(t, /TITRE/);
   assert.match(t, /DESCRIPTION/);
   assert.match(t, /TAGS/);
   assert.doesNotMatch(t, /undefined|NaN/);
 });
-test('nom de pack vide ou symboles : repli propre', () => {
+test('empty pack name or symbols: clean fallback', () => {
   const l = listing({...base, pack: '  '});
   assert.match(l.title, /Pack de designs/);
   assert.ok(listing({...base, pack: '★★★'}).tags.every(x => x.length > 0));
 });
-test('un seul design : singulier', () => {
+test('a single design: singular', () => {
   const l = listing({...base, designs: [base.designs[0]], pages: 1});
   assert.match(l.title, /1 design /);
   assert.match(l.description, /1 page\b/);
 });
-test('noms des fichiers de mockups et du listing', () => {
+test('file names of the mockups and the listing', () => {
   assert.equal(mockupFileName('Été 2024!', 'couverture'), 'ete-2024_couverture.jpg');
   assert.equal(mockupFileName('Été 2024!', 'tshirt'), 'ete-2024_mockup-tshirt.jpg');
   assert.equal(mockupFileName('Été 2024!', 'mug'), 'ete-2024_mockup-mug.jpg');
   assert.equal(listingFileName('Été 2024!'), 'ete-2024_listing.txt');
 });
-test('contenuZip : mockups et listing ajoutés seulement si demandés', () => {
+test('zipContents: mockups and listing added only when requested', () => {
   const o = {indiv: false, svg: false, png: false, psd: false, pdf: false};
   const a = zipContents({
     pack: 'Pack',

@@ -1,5 +1,5 @@
 import {t} from './i18n.js';
-// Images pour l'annonce (navigateur) : couverture du pack, mockups t-shirt et mug. Tout est dessiné ici, rien n'est envoyé nulle part.
+// Listing images (browser): pack cover, t-shirt and mug mockups. Everything is drawn here, nothing is sent anywhere.
 const CANVAS_SIZE = 2000;
 
 const canvas = (w, h) => {
@@ -13,7 +13,7 @@ const jpeg = c =>
     c.toBlob(b => (b ? ok(b) : ko(new Error(t('mockups.cannotCreateImage')))), 'image/jpeg', 0.9)
   );
 
-/** Luminance moyenne (0 à 255) des pixels visibles d'un design : sert à choisir un t-shirt clair ou foncé. */
+/** Average luminance (0 to 255) of the visible pixels of a design: used to pick a light or dark t-shirt. */
 export function luminance(c) {
   const s = canvas(32, 32),
     g = s.getContext('2d', {willReadFrequently: true});
@@ -28,7 +28,7 @@ export function luminance(c) {
     }
   return n ? sum / n : 0;
 }
-/** Dessine c centré dans la boîte (x, y, w, h), en gardant ses proportions. */
+/** Draws c centred in the box (x, y, w, h), keeping its proportions. */
 function drawPlaced(g, c, x, y, w, h) {
   const k = Math.min(w / c.width, h / c.height),
     dw = c.width * k,
@@ -61,7 +61,7 @@ function gridColumns(count) {
   if (count <= 4) return 2;
   return count <= 9 ? 3 : 4;
 }
-/** Couverture : grille des designs, nom du pack et nombre de designs. designs : canvas (un par design, au plus 12 affichés). */
+/** Cover: grid of the designs, pack name and number of designs. designs: canvases (one per design, at most 12 shown). */
 export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
   const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d');
@@ -107,7 +107,7 @@ export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
   return c;
 }
 
-/** T-shirt : silhouette dessinée, clair ou foncé selon le design, design posé sur la poitrine. */
+/** T-shirt: drawn silhouette, light or dark depending on the design, design placed on the chest. */
 function mockupTshirt(design) {
   const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d'),
@@ -156,7 +156,7 @@ function mockupTshirt(design) {
   return c;
 }
 
-/** Mug : corps cylindrique avec anse, design centré sur le côté (légère courbure par ombrage). */
+/** Mug: cylindrical body with a handle, design centred on the side (slight curve through shading). */
 function mockupMug(design) {
   const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d');
@@ -208,7 +208,7 @@ function mockupMug(design) {
   return c;
 }
 
-/** Les trois images JPG de l'annonce. designs : canvas non miroir, dans l'ordre du pack. */
+/** The three JPG listing images. designs: non-mirrored canvases, in pack order. */
 export async function createMockupImages(designs, opts, yieldNow = async () => {}) {
   if (!designs.length) return [];
   const first = designs[0],
@@ -219,7 +219,7 @@ export async function createMockupImages(designs, opts, yieldNow = async () => {
     ['mug', () => mockupMug(first)]
   ]) {
     await yieldNow();
-    results.push({mockupKind, blob: await jpeg(draw())}); // une image à la fois : le fil principal respire entre les trois
+    results.push({mockupKind, blob: await jpeg(draw())}); // one image at a time: the main thread breathes between the three
   }
   return results;
 }

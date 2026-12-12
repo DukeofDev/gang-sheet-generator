@@ -199,7 +199,7 @@ export function pack(areaW, areaH, w, h, gap, rotate) {
 }
 
 /**
- * Remplit une page pageW × pageH (px) en respectant la marge et l'espace entre designs, puis centre le bloc.
+ * Fills a pageW x pageH page (px) respecting the margin and the gap between designs, then centres the block.
  * @returns {{H:number, items:{x:number,y:number,rot:boolean,w:number,h:number}[]}}
  */
 export function layout({pageW, pageH, w, h, margin, gap, rotate}) {

@@ -1,6 +1,6 @@
-// Compression zlib en flux (CompressionStream : navigateurs récents et Node 18+).
+// Streaming zlib compression (CompressionStream: recent browsers and Node 18+).
 
-/** Renvoie {write(u8), finish() -> Promise<Uint8Array[]>} : les morceaux compressés, au format zlib. */
+/** Returns {write(u8), finish() -> Promise<Uint8Array[]>}: the compressed chunks, in zlib format. */
 export function deflater() {
   const cs = new CompressionStream('deflate'),
     w = cs.writable.getWriter(),
