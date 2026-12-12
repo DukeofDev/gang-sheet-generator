@@ -77,18 +77,32 @@ export function buildPSD(pageW, pageH, items) {
     .u32(DPI * 65536).u16(1).u16(1).u32(DPI * 65536).u16(1).u16(1)
     .u32(4 + layerLen + 4).u32(layerLen).u16(65536 - items.length).done();
 
-  /* Image composite : couleurs fusionnées sur blanc + canal alpha */
-  const n = pageW * pageH;
-  const comp = [0, 1, 2, 3].map(k => new Uint8Array(n).fill(k < 3 ? 255 : 0));
-  for (const it of items) {
-    const s = it.sprite;
-    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-      const q = y * s.w + x, d = (it.y + y) * pageW + it.x + x, al = s.p[3][q];
-      for (let k = 0; k < 3; k++) comp[k][d] = Math.round(s.p[k][q] * al / 255 + 255 - al);
-      comp[3][d] = al;
+  /* Image composite : couleurs fusionnées sur blanc + canal alpha, calculé ligne par ligne
+     (pas de plan géant en mémoire : les grandes feuilles restent possibles). */
+  const counts = [0, 1, 2, 3].map(() => new Uint8Array(pageH * 2)), blobs = [[], [], [], []], acc = [[], [], [], []], accLen = [0, 0, 0, 0];
+  const rowBuf = new Uint8Array(pageW + Math.ceil(pageW / 128) + 2), rows = [0, 1, 2, 3].map(() => new Uint8Array(pageW));
+  const byY = items.slice().sort((p, q) => p.y - q.y);
+  for (let y = 0; y < pageH; y++) {
+    rows[0].fill(255); rows[1].fill(255); rows[2].fill(255); rows[3].fill(0);
+    for (const it of byY) {
+      const sp = it.sprite;
+      if (it.y > y) break;
+      if (y >= it.y + sp.h) continue;
+      const q0 = (y - it.y) * sp.w;
+      for (let x = 0; x < sp.w; x++) {
+        const q = q0 + x, d = it.x + x, al = sp.p[3][q];
+        for (let k = 0; k < 3; k++) rows[k][d] = Math.round(sp.p[k][q] * al / 255 + 255 - al);
+        rows[3][d] = al;
+      }
+    }
+    for (let k = 0; k < 4; k++) {
+      const len = packRow(rows[k], 0, pageW, rowBuf, 0);
+      counts[k][y * 2] = len >> 8; counts[k][y * 2 + 1] = len & 255;
+      acc[k].push(rowBuf.slice(0, len)); accLen[k] += len;
+      if (accLen[k] > 4194304) { blobs[k].push(new Blob(acc[k])); acc[k] = []; accLen[k] = 0; }
     }
   }
-  const enc = comp.map(c => rle(c, pageW, pageH));
+  for (let k = 0; k < 4; k++) if (acc[k].length) blobs[k].push(new Blob(acc[k]));
   return new Blob([head, ...records, ...channels, new Uint8Array(pad), new Uint8Array(4),
-    new Uint8Array([0, 1]), ...enc.map(e => e.counts), ...enc.map(e => e.data)], {type: 'image/vnd.adobe.photoshop'});
+    new Uint8Array([0, 1]), ...counts, ...blobs.flat()], {type: 'image/vnd.adobe.photoshop'});
 }

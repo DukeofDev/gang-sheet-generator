@@ -43,3 +43,35 @@ test('PSD : les noms de calques personnalisés sont écrits', async () => {
   const b = Buffer.from(await buildPSD(20, 20, [{x: 0, y: 0, sprite: s, name: 'mon-design'}]).arrayBuffer());
   assert.ok(b.includes(Buffer.from('mon-design')));
 });
+
+/** Relit l'image composite (RLE) d'un PSD produit par buildPSD. */
+function readComposite(b, W, H) {
+  let o = 26; o += 4 + b.readUInt32BE(o);          // données de couleur
+  o += 4 + b.readUInt32BE(o);                       // ressources d'image
+  o += 4 + b.readUInt32BE(o);                       // calques et masques
+  assert.equal(b.readUInt16BE(o), 1); o += 2;
+  const counts = []; for (let k = 0; k < 4 * H; k++) { counts.push(b.readUInt16BE(o)); o += 2; }
+  const ch = [];
+  for (let k = 0; k < 4; k++) {
+    const plane = [];
+    for (let y = 0; y < H; y++) {
+      const end = o + counts[k * H + y];
+      while (o < end) { const c = b.readInt8(o++); if (c >= 0) { for (let i = 0; i <= c; i++) plane.push(b[o++]); } else if (c !== -128) { const v = b[o++]; for (let i = 0; i < 1 - c; i++) plane.push(v); } }
+    }
+    ch.push(plane);
+  }
+  assert.equal(o, b.length, 'tout le fichier est consommé');
+  return ch;
+}
+
+test('PSD : l\'image composite est le design posé sur du blanc, avec son alpha', async () => {
+  const W = 9, H = 5, s1 = sprite(3, 2, [200, 40, 20, 255]), s2 = sprite(2, 2, [0, 100, 200, 128]);
+  const b = Buffer.from(await buildPSD(W, H, [{x: 1, y: 1, sprite: s1}, {x: 6, y: 2, sprite: s2}]).arrayBuffer());
+  const [R, G, B, A] = readComposite(b, W, H);
+  const at = (x, y) => y * W + x;
+  assert.deepEqual([R[at(1, 1)], G[at(1, 1)], B[at(1, 1)], A[at(1, 1)]], [200, 40, 20, 255]);
+  assert.deepEqual([R[at(0, 0)], G[at(0, 0)], B[at(0, 0)], A[at(0, 0)]], [255, 255, 255, 0]);
+  assert.equal(A[at(6, 2)], 128);
+  assert.equal(R[at(6, 2)], Math.round(0 * 128 / 255 + 255 - 128));
+  assert.equal(B[at(7, 3)], Math.round(200 * 128 / 255 + 255 - 128));
+});

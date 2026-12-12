@@ -9,3 +9,16 @@ export function slug(text, fallback = 'design') {
 
 /** Ajoute le suffixe _miroir quand le miroir horizontal est actif. */
 export const ajouteMiroir = (nom, miroir) => miroir ? nom + '_miroir' : nom;
+
+const pad2 = n => String(n).padStart(2, '0');
+const nombre = n => String(Math.round(n * 100) / 100);
+
+/** Design individuel du pack : nom-du-pack_01_3po_300dpi.png (+ _miroir si le miroir est actif). */
+export const nomPng = (pack, numero, largeurPo, dpi, miroir) =>
+  ajouteMiroir(slug(pack, 'pack') + '_' + pad2(numero) + '_' + nombre(largeurPo) + 'po_' + dpi + 'dpi', miroir) + '.png';
+
+/** Feuille : nom-du-pack_gangsheet-8.5x11_page1.png (ext : png, psd ou pdf). */
+export const nomGangsheet = (pack, feuille, page, ext, miroir) =>
+  ajouteMiroir(slug(pack, 'pack') + '_gangsheet-' + feuille + '_page' + page, miroir) + '.' + ext;
+
+export const nomPsd = (pack, feuille, page, miroir) => nomGangsheet(pack, feuille, page, 'psd', miroir);

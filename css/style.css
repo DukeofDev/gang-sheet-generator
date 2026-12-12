@@ -58,3 +58,6 @@ canvas#pv{max-width:100%;height:auto;max-height:80vh;border:1px solid var(--line
 .dpi.ok{color:#1b7f3b}.dpi.warn{color:#b86a00}.dpi.bad{color:#c62828}
 @media (prefers-color-scheme:dark){.dpi.ok{color:#5fd68a}.dpi.warn{color:#ffb74d}.dpi.bad{color:#ff7b7b}}
 #pager{display:flex;align-items:center;gap:12px}#pager .btn{padding:8px 16px;font-size:18px;line-height:1}#pageinfo{font-size:14px;min-width:14ch;text-align:center}
+
+.bgseg{margin:0;gap:6px}.bgseg label{padding:5px 10px;font-size:13px;flex:none}
+canvas#pv.bg-white{background:#fff}canvas#pv.bg-black{background:#000}

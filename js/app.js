@@ -3,24 +3,32 @@ import {DPI, mmToPx, fmt, parseNum} from './units.js';
 import {pack} from './packing.js';
 import {planSheet} from './multipack.js';
 import {dpiInfo} from './dpi.js';
-import {slug, ajouteMiroir} from './noms-fichiers.js';
+import {slug, nomPng, nomGangsheet} from './noms-fichiers.js';
 import {buildPSD} from './psd.js';
-import {withDpi} from './png.js';
+import {encodePngRows} from './pngstream.js';
+import {buildPdfRows} from './pdf.js';
+import {buildZip} from './zip.js';
+import {composeRow} from './compose.js';
+import {PRESETS, presetById, customSheet, sheetPx as toPx} from './sheets.js';
 import {Source} from './source.js';
-import {canvas} from './canvas.js';
-import {previewSprites, entrySprites, planesOf, canvasOf} from './render.js';
+import {previewSprites, entrySprites, entryRgba, planesOf} from './render.js';
 
-const SHEETS = {11: [8.5, 11], 14: [8.5, 14]};
+const MAX_DESIGN_PX = 16e6;      // limite des canvas des navigateurs mobiles
 const $ = id => document.getElementById(id);
 const num = id => parseNum($(id).value);
 const entries = [];
 let sel = null, page = 0, plan = null, view = null, nextEntry = 1, timer = 0, srcTimer = 0, tolTimer = 0, upTok = 0;
 
-const sheetKey = () => document.querySelector('input[name=sheet]:checked').value;
-const sheetPx = key => ({W: Math.round(SHEETS[key || sheetKey()][0] * DPI), H: Math.round(SHEETS[key || sheetKey()][1] * DPI)});
-const sheetLabel = key => SHEETS[key || sheetKey()].join('x');
+/** Format de feuille choisi : {ok, w, h, id} (pouces) ou {ok:false, why}. */
+function sheet() {
+  const v = $('sheet').value;
+  if (v === 'custom') return customSheet(num('cw'), num('ch'));
+  const p = presetById(v); return {ok: true, w: p.w, h: p.h, id: p.id};
+}
+const sheetPx = sh => toPx(sh.w, sh.h);
+const sheetText = sh => fmt(sh.w) + ' × ' + fmt(sh.h) + ' po';
 const entryPx = e => { const w = Math.max(1, Math.round(e.widthIn * DPI)); return {w, h: Math.max(1, Math.round(w / e.source.ratio))}; };
-const validW = e => e.widthIn >= 0.25 && e.widthIn <= 24 && entryPx(e).h / DPI <= 24 && entryPx(e).h / DPI >= 0.02;
+const validW = e => { const {w, h} = entryPx(e); return e.widthIn >= 0.25 && h >= 8 && w * h <= MAX_DESIGN_PX; };
 const getEntry = id => entries.find(e => e.id === id);
 const say = t => { $('msg').textContent = t; };
 const vsay = t => { $('vmsg').textContent = t; };
@@ -32,13 +40,14 @@ function settings() {
   if (!(margin >= 0 && margin <= 50 && gap >= 0 && gap <= 50)) return null;
   return {margin: mmToPx(margin), gap: mmToPx(gap)};
 }
-function planFor(key, st) {
-  const {W, H} = sheetPx(key);
+function planFor(sh, st) {
+  const {W, H} = sheetPx(sh);
   const designs = entries.filter(validW).map(e => ({id: e.id, ...entryPx(e), qty: e.qty, rotate: e.rotate}));
   return planSheet({pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs});
 }
 function capacity(e, st) {
-  const {W, H} = sheetPx(), {w, h} = entryPx(e);
+  const sh = sheet(); if (!sh.ok) return 1;
+  const {W, H} = sheetPx(sh), {w, h} = entryPx(e);
   return pack(W - 2 * st.margin, H - 2 * st.margin, w, h, st.gap, e.rotate).length;
 }
 
@@ -226,29 +235,28 @@ $('dlpng').addEventListener('click', async () => {
 
 /* ---------- Aperçu ---------- */
 function later(ms = 250) { clearTimeout(timer); view = null; $('go').disabled = true; timer = setTimeout(update, ms); }
-const wanted = () => [$('outpsd').checked && 'psd', $('outpng').checked && 'png'].filter(Boolean);
+const wanted = () => [$('outpsd').checked && 'psd', $('outpng').checked && 'png', $('outpdf').checked && 'pdf'].filter(Boolean);
 function goLabel() {
   const w = wanted(), n = plan ? plan.pages.length : 0, more = n > 1 ? ' (' + n + ' pages)' : '';
-  $('go').textContent = (w.length === 2 ? 'Télécharger le PSD et le PNG' : w[0] === 'png' ? 'Télécharger le PNG' : 'Télécharger le PSD') + more;
+  const names = {psd: 'PSD', png: 'PNG', pdf: 'PDF'};
+  $('go').textContent = 'Télécharger ' + (w.length ? w.map(k => names[k]).join(', ').replace(/, ([^,]*)$/, ' et $1') : 'les fichiers') + more;
   $('go').disabled = !view || !w.length;
+  $('zip').disabled = !view;
 }
 
 async function update() {
-  const my = ++upTok, key = sheetKey(), {W, H} = sheetPx(key), pv = $('pv'), g = pv.getContext('2d'), scale = W / pv.width;
-  plan = null; view = null; $('go').disabled = true; $('warn').textContent = '';
+  const my = ++upTok, sh = sheet(), pv = $('pv'), g = pv.getContext('2d');
+  const {W, H} = sh.ok ? sheetPx(sh) : {W: 2550, H: 3300}, scale = W / pv.width;
+  plan = null; view = null; $('go').disabled = true; $('zip').disabled = true; $('warn').textContent = '';
   const blank = () => { pv.height = Math.round(H / scale); g.clearRect(0, 0, pv.width, pv.height); $('pager').hidden = true; };
-  $('n11').textContent = $('n14').textContent = '–';
   const st = settings();
+  if (!sh.ok) { blank(); $('count').textContent = sh.why; goLabel(); return; }
   if (!entries.length) { blank(); $('count').textContent = 'Ajoute une image pour commencer'; goLabel(); return; }
   if (!st) { blank(); $('count').textContent = 'Marge et espace : entre 0 et 50 mm'; goLabel(); return; }
-  for (const k of Object.keys(SHEETS)) {
-    const p = planFor(k, st), n = p.pages.reduce((t, x) => t + x.items.length, 0);
-    $('n' + k).textContent = plural(n, 'design', 'designs') + (p.pages.length > 1 ? ' · ' + p.pages.length + ' pages' : '');
-  }
-  plan = planFor(key, st);
+  plan = planFor(sh, st);
   const bad = entries.filter(e => !validW(e));
   const notes = [];
-  if (bad.length) notes.push('Largeur invalide (entre 0,25 et 24 po) : ' + bad.map(e => e.name).join(', ') + '.');
+  if (bad.length) notes.push('Taille invalide (largeur d\'au moins 0,25 po, et au plus ~16 millions de pixels soit 13 × 13 po) : ' + bad.map(e => e.name).join(', ') + '.');
   const big = plan.unplaced.map(u => entries.find(e => e.id === u.id)).filter(Boolean);
   if (big.length) notes.push('Trop grand pour cette feuille (ou rotation désactivée) : ' + big.map(e => e.name).join(', ') + '. Ces designs ne sont pas placés.');
   const low = entries.filter(e => validW(e) && e.qty > 0 && dpiInfo({srcPx: e.source.srcPx, inches: e.widthIn, vector: e.source.srcPx === Infinity}).level === 'bad');
@@ -257,12 +265,12 @@ async function update() {
   const total = plan.pages.reduce((t, x) => t + x.items.length, 0);
   if (!plan.pages.length) { blank(); $('count').textContent = notes.length ? 'Rien à placer sur cette feuille' : 'Quantité à 0 : rien à placer'; goLabel(); return; }
   page = Math.min(page, plan.pages.length - 1);
-  $('count').textContent = plural(total, 'design', 'designs') + ' sur ' + plural(plan.pages.length, 'page', 'pages') + ' · ' + SHEETS[key].join(' × ').replace('.', ',') + ' po';
+  $('count').textContent = plural(total, 'design', 'designs') + ' sur ' + plural(plan.pages.length, 'page', 'pages') + ' · ' + sheetText(sh);
   await drawPage(my, scale);
 }
 
 async function drawPage(my, scale) {
-  const key = sheetKey(), {W, H} = sheetPx(key), pv = $('pv'), g = pv.getContext('2d'), st = settings(), mirror = $('mirror').checked;
+  const sh = sheet(), {W, H} = sheetPx(sh), pv = $('pv'), g = pv.getContext('2d'), st = settings(), mirror = $('mirror').checked;
   const pg = plan.pages[page];
   const need = [...new Set(pg.items.map(i => i.id))], pre = new Map();
   try {
@@ -277,53 +285,85 @@ async function drawPage(my, scale) {
   $('pager').hidden = false;
   $('pageinfo').textContent = 'Page ' + (page + 1) + ' / ' + n + ' · ' + fmt(Math.round(pg.fill * 10) / 10) + ' % rempli';
   $('prev').disabled = page === 0; $('next').disabled = page >= n - 1;
-  view = {key, plan, mirror};
+  view = {sh, plan, mirror};
   goLabel();
 }
-const turn = d => { if (!plan) return; page = Math.max(0, Math.min(plan.pages.length - 1, page + d)); const my = ++upTok; drawPage(my, sheetPx().W / $('pv').width); };
+const turn = d => { if (!plan) return; page = Math.max(0, Math.min(plan.pages.length - 1, page + d)); const my = ++upTok; drawPage(my, sheetPx(sheet()).W / $('pv').width); };
 $('prev').addEventListener('click', () => turn(-1));
 $('next').addEventListener('click', () => turn(1));
 
 /* ---------- Export ---------- */
-for (const id of ['outpsd', 'outpng']) $(id).addEventListener('change', goLabel);
+for (const id of ['outpsd', 'outpng', 'outpdf']) $(id).addEventListener('change', goLabel);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const mo = blob => (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+
+/** Pixels de chaque design de la vue, une seule fois (à l'endroit, et tourné si une copie l'est). */
+async function renderSprites(v) {
+  const sprites = new Map();
+  for (const id of new Set(v.plan.pages.flatMap(p => p.items.map(i => i.id)))) {
+    const e = getEntry(id), {w, h} = entryPx(e), rot = v.plan.pages.some(p => p.items.some(i => i.id === id && i.rot));
+    sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot));
+  }
+  return sprites;
+}
+/** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
+async function sheetFile(v, sprites, planes, n, kind, packName) {
+  const {W, H} = sheetPx(v.sh), pg = v.plan.pages[n];
+  const placed = pg.items.map(it => { const sp = sprites.get(it.id); return {x: it.x, y: it.y, ...(it.rot ? sp.rot : sp.up), name: it.id, copy: it.copy}; });
+  const name = nomGangsheet(packName, v.sh.id, n + 1, kind, v.mirror);
+  if (kind === 'psd') {
+    const items = pg.items.map(it => {
+      const sp = sprites.get(it.id), s = it.rot ? sp.rot : sp.up;
+      if (!planes.has(s)) planes.set(s, planesOf(s));
+      return {x: it.x, y: it.y, sprite: planes.get(s), name: getEntry(it.id).name + ' ' + (it.copy + 1)};
+    });
+    return {name, blob: buildPSD(W, H, items)};
+  }
+  const row = new Uint8ClampedArray(W * 4), rows = y => { composeRow(placed, y, W, row); return row; };
+  return {name, blob: kind === 'png' ? await encodePngRows(W, H, rows, DPI) : await buildPdfRows(W, H, rows, DPI)};
+}
+const exportName = v => { const p = $('pack').value.trim(); if (p) return p; const f = entries.find(e => v.plan.pages[0].items.some(i => i.id === e.id)); return f ? f.name : 'pack'; };
+
 $('go').addEventListener('click', async () => {
   if (!view || !wanted().length) return;
-  const v = view, {W, H} = sheetPx(v.key), first = entries.find(e => v.plan.pages[0].items.some(i => i.id === e.id));
-  const base = 'gangsheet_' + slug(first ? first.name : 'design') + '_' + sheetLabel(v.key);
-  $('go').disabled = true;
-  const done = [];
+  const v = view, pk = exportName(v), done = [];
+  $('go').disabled = true; $('zip').disabled = true;
   try {
-    say('Préparation des images…');
-    await new Promise(r => setTimeout(r, 40));
-    const sprites = new Map();
-    for (const id of new Set(v.plan.pages.flatMap(p => p.items.map(i => i.id)))) {
-      const e = getEntry(id), {w, h} = entryPx(e), rot = v.plan.pages.some(p => p.items.some(i => i.id === id && i.rot));
-      sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot));
-    }
-    const planes = new Map(), cv = new Map();
-    const planeOf = s => { if (!planes.has(s)) planes.set(s, planesOf(s)); return planes.get(s); };
-    const canvasFor = s => { if (!cv.has(s)) cv.set(s, canvasOf(s)); return cv.get(s); };
-    for (let n = 0; n < v.plan.pages.length; n++) {
-      const pg = v.plan.pages[n], stem = ajouteMiroir(base + '_page' + (n + 1), v.mirror);
-      for (const kind of wanted()) {
-        say((kind === 'psd' ? 'Création du PSD' : 'Création du PNG') + (v.plan.pages.length > 1 ? ' (page ' + (n + 1) + ' / ' + v.plan.pages.length + ')' : '') + '…');
-        await new Promise(r => setTimeout(r, 40));
-        let blob;
-        if (kind === 'psd') {
-          blob = buildPSD(W, H, pg.items.map(it => { const sp = sprites.get(it.id), e = getEntry(it.id); return {x: it.x, y: it.y, sprite: planeOf(it.rot ? sp.rot : sp.up), name: e.name + ' ' + (it.copy + 1)}; }));
-        } else {
-          const c = canvas(W, H), g = c.getContext('2d');
-          for (const it of pg.items) { const sp = sprites.get(it.id); g.drawImage(canvasFor(it.rot ? sp.rot : sp.up), it.x, it.y); }
-          const b = await new Promise(r => c.toBlob(r, 'image/png'));
-          blob = withDpi(new Uint8Array(await b.arrayBuffer()), DPI);
-        }
-        await saveFile(blob, stem + '.' + kind);
-        done.push(kind.toUpperCase() + (v.plan.pages.length > 1 ? ' p.' + (n + 1) : '') + ' (' + (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo)');
-        await new Promise(r => setTimeout(r, 250));
-      }
+    say('Préparation des images…'); await pause(40);
+    const sprites = await renderSprites(v), planes = new Map();
+    for (let n = 0; n < v.plan.pages.length; n++) for (const kind of wanted()) {
+      say('Création du ' + kind.toUpperCase() + (v.plan.pages.length > 1 ? ' (page ' + (n + 1) + ' / ' + v.plan.pages.length + ')' : '') + '…'); await pause(40);
+      const f = await sheetFile(v, sprites, planes, n, kind, pk);
+      await saveFile(f.blob, f.name); done.push(f.name + ' (' + mo(f.blob) + ')'); await pause(250);
     }
     say('Prêt : ' + done.join(', ') + '.');
-  } catch (e) { say((done.length ? done.join(', ') + ' enregistré. ' : '') + why(e)); }
+  } catch (e) { say((done.length ? done.length + ' fichier(s) enregistré(s). ' : '') + why(e)); }
+  goLabel();
+});
+
+$('zip').addEventListener('click', async () => {
+  if (!view) return;
+  const v = view, pk = exportName(v), files = [];
+  $('go').disabled = true; $('zip').disabled = true;
+  try {
+    say('Préparation des images…'); await pause(40);
+    const sprites = await renderSprites(v), planes = new Map(), valid = entries.filter(validW);
+    for (let i = 0; i < valid.length; i++) {
+      const e = valid[i], {w, h} = entryPx(e);
+      say('Design ' + (i + 1) + ' / ' + valid.length + '…'); await pause(20);
+      const rgba = await entryRgba(e.source, w, h, v.mirror);
+      files.push({name: nomPng(pk, entries.indexOf(e) + 1, e.widthIn, DPI, v.mirror), data: await encodePngRows(w, h, y => rgba.subarray(y * w * 4, (y + 1) * w * 4), DPI)});
+    }
+    for (let n = 0; n < v.plan.pages.length; n++) for (const kind of ['png', 'psd', 'pdf']) {
+      say('Feuille ' + (n + 1) + ' / ' + v.plan.pages.length + ' : ' + kind.toUpperCase() + '…'); await pause(20);
+      const f = await sheetFile(v, sprites, planes, n, kind, pk);
+      files.push({name: f.name, data: f.blob});
+    }
+    say('Assemblage du ZIP…'); await pause(20);
+    const zip = await buildZip(files);
+    await saveFile(zip, slug(pk, 'pack') + '_pack.zip');
+    say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.');
+  } catch (e) { say(why(e)); }
   goLabel();
 });
 
@@ -333,8 +373,10 @@ for (const ev of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(e
   e.preventDefault(); $('drop').classList.toggle('over', ev === 'dragover');
   if (ev === 'drop') addFiles(e.dataTransfer.files);
 });
-for (const id of ['margin', 'gap']) $(id).addEventListener('input', () => later());
+for (const id of ['margin', 'gap', 'cw', 'ch']) $(id).addEventListener('input', () => { page = 0; later(); });
 $('mirror').addEventListener('change', () => later(0));
-document.querySelectorAll('input[name=sheet]').forEach(r => r.addEventListener('change', () => { page = 0; later(0); }));
+$('sheet').innerHTML = PRESETS.map(p => '<option value="' + p.id + '">' + p.label + (p.note ? ' (' + p.note + ')' : '') + '</option>').join('') + '<option value="custom">Taille personnalisée…</option>';
+$('sheet').addEventListener('change', () => { $('customRow').hidden = $('sheet').value !== 'custom'; page = 0; later(0); });
+document.querySelectorAll('input[name=bg]').forEach(r => r.addEventListener('change', () => { $('pv').className = 'bg-' + document.querySelector('input[name=bg]:checked').value; }));
 goLabel();
 update();

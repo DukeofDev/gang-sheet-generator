@@ -54,22 +54,30 @@
   </section>
   <section class="card">
     <h2>2. Feuille</h2>
-    <div class="sheets">
-      <label><input type="radio" name="sheet" value="11" checked> <b>8,5 × 11 po</b><span id="n11">–</span></label>
-      <label><input type="radio" name="sheet" value="14"> <b>8,5 × 14 po</b><span id="n14">–</span></label>
+    <label class="sl" style="margin-top:0">Format<select id="sheet"></select></label>
+    <div class="row" id="customRow" hidden>
+      <label>Largeur (po)<input type="text" inputmode="decimal" id="cw" value="12"></label>
+      <label>Hauteur (po)<input type="text" inputmode="decimal" id="ch" value="18"></label>
     </div>
-    <div class="row">
+    <div class="row" style="margin-top:8px">
       <label>Marge de la page (mm)<input type="text" inputmode="decimal" id="margin" value="6,35"></label>
       <label>Espace entre designs (mm)<input type="text" inputmode="decimal" id="gap" value="3"></label>
     </div>
     <label class="chk"><input type="checkbox" id="mirror"> Miroir horizontal <span class="mute">(sublimation)</span></label>
   </section>
   <section class="card">
-    <h2>3. Fichier de sortie</h2>
+    <h2>3. Fichiers de sortie</h2>
     <label class="chk" style="margin-top:0"><input type="checkbox" id="outpsd" checked> PSD <span class="mute">(un calque par design, 300 DPI)</span></label>
-    <label class="chk"><input type="checkbox" id="outpng"> PNG <span class="mute">(feuille complète transparente, 300 DPI)</span></label>
+    <label class="chk"><input type="checkbox" id="outpng"> PNG <span class="mute">(feuille transparente, 300 DPI)</span></label>
+    <label class="chk"><input type="checkbox" id="outpdf"> PDF <span class="mute">(à la taille exacte de la feuille)</span></label>
   </section>
   <button id="go" disabled>Télécharger le PSD</button>
+  <section class="card" id="packcard">
+    <h2>Pack complet</h2>
+    <label class="sl" style="margin-top:0">Nom du pack<input type="text" id="pack" placeholder="ex. collection-hiver" maxlength="60" autocomplete="off"></label>
+    <p class="hint">Un seul ZIP : chaque design en PNG détouré à 300 DPI, puis pour chaque page de la feuille le PNG, le PSD et le PDF.</p>
+    <div class="btns"><button class="btn main" id="zip" disabled>Exporter le pack complet (ZIP)</button></div>
+  </section>
   <p id="msg" role="status"></p>
   <p id="warn"></p>
 </div>
@@ -79,6 +87,11 @@
     <button class="btn" id="prev" aria-label="Page précédente">‹</button>
     <span id="pageinfo" role="status"></span>
     <button class="btn" id="next" aria-label="Page suivante">›</button>
+  </div>
+  <div class="seg bgseg" role="radiogroup" aria-label="Fond de l'aperçu">
+    <label><input type="radio" name="bg" value="checker" checked> Damier</label>
+    <label><input type="radio" name="bg" value="white"> Blanc</label>
+    <label><input type="radio" name="bg" value="black"> Noir</label>
   </div>
   <canvas id="pv" width="638" height="825" aria-label="Aperçu de la feuille"></canvas>
   <p id="note">Le damier représente la transparence. Le pointillé montre la marge (il n'est pas dans le PSD). Imprime à 100 %, sans « ajuster à la page ».</p>
