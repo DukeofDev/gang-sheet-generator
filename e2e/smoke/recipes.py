@@ -1,0 +1,23 @@
+from playwright.sync_api import sync_playwright
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True); pg=ctx.new_page()
+    pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(700)
+    pg.click('.tab[data-go=designs]'); pg.set_input_files('#file',['asym.png','logo.svg','subject.jpg']); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=60000); pg.wait_for_timeout(800)
+    pg.click('.tab[data-go=pack]'); pg.wait_for_timeout(300)
+    print('chips:',[c.inner_text() for c in pg.locator('#reclist .chip').all()])
+    st=lambda: (pg.evaluate("document.getElementById('sheet').value"),pg.is_checked('#mirror'),pg.input_value('#margin'),pg.input_value('#gap'),[pg.evaluate("document.getElementById('"+i+"').checked") for i in ['zindiv','zsvg','outpng','outpsd','outpdf']],pg.eval_on_selector('#modeSeg .segb[aria-checked=true]','e=>e.dataset.mode'))
+    print('avant',st())
+    pg.click('#reclist .chip:has-text("Gang sheet DTF")'); pg.wait_for_timeout(500); print('DTF',st(),'| toast',pg.inner_text('#toast').split('\n')[0],'| tailles',[c.inner_text() for c in pg.locator('#sizechips .chip').all()])
+    pg.click('#reclist .chip:has-text("Pack Etsy")'); pg.wait_for_timeout(500); print('Etsy',st())
+    pg.click('#sizechips .chip:has-text("3 po")'); pg.wait_for_timeout(500)
+    print('largeurs apres 3 po:',[pg.locator('#list .item').nth(i).locator('.w').input_value() for i in range(3)])
+    pg.fill('#recname','Ma recette'); pg.click('#recsave'); pg.wait_for_timeout(300)
+    pg.click('#reclist .chip:has-text("Stickers")'); pg.wait_for_timeout(300); print('Stickers',st())
+    pg.reload(); pg.wait_for_timeout(1200); pg.click('.tab[data-go=pack]')
+    print('apres reload chips:',[c.inner_text() for c in pg.locator('#reclist .chip').all()])
+    pg.click('#reclist .chip:has-text("Ma recette")'); pg.wait_for_timeout(300); print('perso',st())
+    pg.screenshot(path='r1.png'); pg.click('#reclist .chip.x'); pg.wait_for_timeout(300); print('apres suppression:',pg.locator('#reclist .chip').count(),'| scrollW',pg.evaluate("document.documentElement.scrollWidth"))
+    b.close()
+print('errors',errs)

@@ -1,0 +1,37 @@
+from playwright.sync_api import sync_playwright
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True); pg=ctx.new_page()
+    pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(700)
+    pg.click('.tab[data-go=designs]'); pg.set_input_files('#file',['asym.png','logo.svg','subject.jpg','small.png']); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=60000); pg.wait_for_timeout(1000)
+    n=lambda: pg.locator('#list .item').count()
+    vals=lambda: [(pg.locator('#list .item').nth(i).locator('.nm').input_value(),pg.locator('#list .item').nth(i).locator('.w').input_value(),pg.locator('#list .item').nth(i).locator('.q').input_value()) for i in range(n())]
+    print('depart',vals())
+    pg.click('#selmode'); pg.wait_for_timeout(200); print('barre visible',pg.is_visible('#lotbar'),'| FAB cache',not pg.is_visible('#fab'))
+    pg.screenshot(path='l1.png')
+    pg.locator('#list .item').nth(0).locator('.in').click(position={'x':200,'y':20}); pg.locator('#list .item').nth(2).locator('.in').click(position={'x':200,'y':20})
+    print('selection:',pg.inner_text('#lotcount'),'| editeur ouvert?',pg.is_visible('#subj'))
+    pg.click('#lotw'); pg.fill('#lotv','3,5'); pg.dispatch_event('#lotv','input'); pg.wait_for_timeout(300); print('meme largeur 3,5 ->',[v[1] for v in vals()])
+    pg.click('#lotp'); pg.wait_for_timeout(200); print('apres + :',[v[1] for v in vals()])
+    pg.click('#lotq'); pg.fill('#lotv','7'); pg.dispatch_event('#lotv','input'); pg.wait_for_timeout(300); print('meme quantite 7 ->',[v[2] for v in vals()])
+    pg.screenshot(path='l2.png')
+    pg.click('#lotundo'); pg.wait_for_timeout(300); print('annuler (quantite) ->',[v[2] for v in vals()],'| texte bouton',pg.inner_text('#lotundo'))
+    pg.click('#lotundo'); pg.wait_for_timeout(300); print('annuler (largeur) ->',[v[1] for v in vals()])
+    pg.click('#lotall'); print('tout:',pg.inner_text('#lotcount')); pg.click('#lotrot'); pg.wait_for_timeout(200); print('rotation toast:',pg.inner_text('#toast').split('\n')[0])
+    pg.click('#lotundo'); pg.wait_for_timeout(200)
+    pg.click('#lotnone'); pg.click('#lotprob'); pg.wait_for_timeout(300); print('problemes:',pg.inner_text('#lotcount'),'|',pg.inner_text('#toast').split('\n')[0])
+    # detourage en lot : on coupe le detourage de la photo dans l'editeur
+    pg.click('#lotnone'); pg.click('#lotdone'); pg.locator('#list .item').nth(2).locator('.ed').click(); pg.wait_for_selector('#subj:not([hidden])'); pg.click('#edtools [data-tool=Detour]'); pg.wait_for_timeout(300)
+    pg.uncheck('#rmbg'); pg.wait_for_timeout(300); pg.click('#eddone'); pg.wait_for_timeout(500)
+    print('etat photo:',pg.locator('#list .item').nth(2).locator('.chip.st').inner_text())
+    pg.click('#selmode'); pg.click('#lotall'); pg.click('#lotdet'); pg.wait_for_function("document.getElementById('toast').textContent.includes('détour')",timeout=60000); pg.wait_for_timeout(500)
+    print('apres detourer:',pg.locator('#list .item').nth(2).locator('.chip.st').inner_text(),'|',pg.inner_text('#toast').split('\n')[0])
+    pg.click('#lotundo'); pg.wait_for_timeout(1500); print('apres annuler:',pg.locator('#list .item').nth(2).locator('.chip.st').inner_text())
+    # retirer en lot + annuler
+    pg.click('#lotnone'); pg.locator('#list .item').nth(0).locator('.in').click(position={'x':200,'y':20}); pg.locator('#list .item').nth(1).locator('.in').click(position={'x':200,'y':20})
+    pg.click('#lotdel'); pg.wait_for_timeout(300); print('retirer 2 ->',n(),'|',pg.inner_text('#toast').split('\n')[0])
+    pg.click('#lotundo'); pg.wait_for_timeout(500); print('annuler ->',n(),[v[0] for v in vals()])
+    pg.click('#lotdone'); print('barre fermee',pg.is_hidden('#lotbar'),'| scrollW',pg.evaluate("document.documentElement.scrollWidth"))
+    b.close()
+print('errors',errs)
