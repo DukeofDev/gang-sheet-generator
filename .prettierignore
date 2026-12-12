@@ -1,0 +1,7 @@
+js/vendor/
+node_modules/
+index.html
+css/
+e2e/
+package-lock.json
+manifest.webmanifest
