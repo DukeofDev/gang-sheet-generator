@@ -17,6 +17,7 @@ import {PRESETS as VPRESETS, svgWarning} from './vectorpresets.js';
 import {initUi, goTab, toast, buzz, openEditor as uiOpenEditor, closeEditor, editorOpen, makeSwipe, bindStepper, applyDefaults, syncControls, appliquerReglages, prefs} from './ui.js';
 import {initRecettes} from './recettes-ui.js';
 import {initLot} from './lot-ui.js';
+import {hauteurIn, changerLargeur, changerHauteur, inchesPourDpi, estEtire, proportionsOrigine} from './taille.js';
 import {contenuZip} from './preparation.js';
 import {withDpi} from './png.js';
 import {readZip, estImageZip} from './zipread.js';
@@ -40,7 +41,7 @@ function sheet() {
 }
 const sheetPx = sh => toPx(sh.w, sh.h);
 const sheetText = sh => fmt(sh.w) + ' × ' + fmt(sh.h) + ' po';
-const entryPx = e => { const w = Math.max(1, Math.round(e.widthIn * DPI)); return {w, h: Math.max(1, Math.round(w / e.source.ratio))}; };
+const entryPx = e => { const w = Math.max(1, Math.round(e.widthIn * DPI)); return {w, h: Math.max(1, Math.round(hauteurIn(e) * DPI))}; };
 const validW = e => { const {w, h} = entryPx(e); return e.widthIn >= 0.25 && h >= 8 && w * h <= MAX_DESIGN_PX; };
 const getEntry = id => entries.find(e => e.id === id);
 const say = t => { $('msg').textContent = t; };
@@ -73,25 +74,43 @@ function formatOf(src) {
   if (/webp/i.test(t) || /\.webp$/i.test(n)) return 'WebP';
   return 'PNG';
 }
-function setWidth(e, v) { e.widthIn = v; if (e.el) { e.el.querySelector('.w').value = fmt(v); refreshItem(e); } syncTaille(); }
+/** Largeur demandée par le programme (recettes, lot, « Max ») : on garde toujours les proportions actuelles. */
+function setWidth(e, v) { changerLargeur(e, v, true); majCarte(e); syncTaille(); }
+/** Largeur / hauteur tapées par la personne : suivent le cadenas de ce design. */
+function setLargeurUi(e, v) { changerLargeur(e, v, e.lie !== false); majCarte(e); syncTaille(); later(); }
+function setHauteurUi(e, v) { changerHauteur(e, v, e.lie !== false); majCarte(e); syncTaille(); later(); }
+function toggleLie(e) { e.lie = e.lie === false; majCarte(e); syncTaille(); markP(); buzz(8); }
+function resetProp(e) { proportionsOrigine(e); majCarte(e); syncTaille(); later(); buzz(); }
+function majCarte(e) {
+  if (!e.el) return; const q = s => e.el.querySelector(s), foc = document.activeElement;
+  if (foc !== q('.w')) q('.w').value = fmt(e.widthIn); if (foc !== q('.h')) q('.h').value = fmt(Math.round(hauteurIn(e) * 100) / 100);
+  refreshItem(e);
+}
 function setQty(e, v) { e.qty = v; if (e.el) e.el.querySelector('.q').value = v; syncTaille(); }
 async function openEditor(id) { await select(id); uiOpenEditor(); }
 
 function itemEl(e) {
   const li = document.createElement('li'); li.className = 'item'; li.dataset.id = e.id;
+  const LIEN = '<svg class="lk-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
+    '<svg class="lk-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg>';
   li.innerHTML = '<span class="pickbox" aria-hidden="true">✓</span><div class="sw" aria-hidden="true"><span class="a">Retirer</span><span class="b">Dupliquer</span></div><div class="in">' +
-    '<canvas class="th" width="76" height="76"></canvas><div class="im">' +
-    '<input type="text" class="nm" aria-label="Nom du design">' +
-    '<div class="chips"><span class="chip fmt"></span><span class="dpi"></span><span class="chip st"></span></div>' +
-    '<div class="steps"><div class="stepper"><button type="button" class="sbtn wm" aria-label="Moins large">−</button><input type="text" inputmode="decimal" class="w" aria-label="Largeur en pouces"><span class="unit">po</span><button type="button" class="sbtn wp" aria-label="Plus large">+</button></div>' +
-    '<div class="stepper"><button type="button" class="sbtn qm" aria-label="Moins d\'exemplaires">−</button><input type="text" inputmode="numeric" class="q" aria-label="Quantité"><button type="button" class="sbtn qp" aria-label="Plus d\'exemplaires">+</button></div>' +
-    '<button class="btn mx" type="button">Max</button></div>' +
-    '<div class="acts"><button class="btn ed" type="button">Modifier</button><button class="btn dup" type="button">Dupliquer</button><button class="btn del" type="button">Retirer</button></div></div></div>';
+    '<div class="top"><canvas class="th" width="76" height="76"></canvas><div class="im"><input type="text" class="nm" aria-label="Nom du design">' +
+    '<div class="chips"><span class="chip fmt"></span><span class="dpi"></span><span class="chip st"></span></div></div></div>' +
+    '<div class="dims"><div class="fld"><span class="lbl">Largeur (po)</span><div class="stepper"><button type="button" class="sbtn wm" aria-label="Moins large">−</button><input type="text" inputmode="decimal" class="w" aria-label="Largeur en pouces"><button type="button" class="sbtn wp" aria-label="Plus large">+</button></div></div>' +
+    '<button type="button" class="lk" aria-pressed="true" aria-label="Proportions liées : touche pour les délier">' + LIEN + '</button>' +
+    '<div class="fld"><span class="lbl">Hauteur (po)</span><div class="stepper"><button type="button" class="sbtn hm" aria-label="Moins haut">−</button><input type="text" inputmode="decimal" class="h" aria-label="Hauteur en pouces"><button type="button" class="sbtn hp" aria-label="Plus haut">+</button></div></div></div>' +
+    '<button type="button" class="lkhint" hidden></button>' +
+    '<div class="copies"><span class="lbl">Copies sur la feuille</span><div class="crow"><div class="stepper qs"><button type="button" class="sbtn qm" aria-label="Moins de copies">−</button><input type="text" inputmode="numeric" class="q" aria-label="Nombre de copies"><button type="button" class="sbtn qp" aria-label="Plus de copies">+</button></div>' +
+    '<button class="btn mx" type="button" title="Autant de copies que la feuille peut en contenir">Remplir la feuille</button></div></div>' +
+    '<div class="acts"><button class="btn ed" type="button">Modifier</button><button class="btn dup" type="button">Dupliquer</button><button class="btn del" type="button">Retirer</button></div></div>';
   const q = s => li.querySelector(s), inner = q('.in');
-  q('.nm').value = e.name; q('.w').value = fmt(e.widthIn); q('.q').value = e.qty;
+  q('.nm').value = e.name; q('.w').value = fmt(e.widthIn); q('.h').value = fmt(Math.round(hauteurIn(e) * 100) / 100); q('.q').value = e.qty;
   inner.addEventListener('click', ev => { if (document.body.classList.contains('selecting')) return; if (!ev.target.closest('input,button,label')) openEditor(e.id); });
   q('.nm').addEventListener('input', ev => { e.name = ev.target.value; markP(); });
-  bindStepper({minus: q('.wm'), plus: q('.wp'), input: q('.w'), get: () => e.widthIn, set: v => { e.widthIn = v; refreshItem(e); syncTaille(); later(); }, step: 0.1, min: 0.25, max: 40, format: fmt});
+  bindStepper({minus: q('.wm'), plus: q('.wp'), input: q('.w'), get: () => e.widthIn, set: v => setLargeurUi(e, v), step: 0.1, min: 0.25, max: 40, format: fmt});
+  bindStepper({minus: q('.hm'), plus: q('.hp'), input: q('.h'), get: () => hauteurIn(e), set: v => setHauteurUi(e, v), step: 0.1, min: 0.25, max: 40, format: v => fmt(Math.round(v * 100) / 100)});
+  q('.lk').addEventListener('click', () => toggleLie(e));
+  q('.lkhint').addEventListener('click', () => resetProp(e));
   bindStepper({minus: q('.qm'), plus: q('.qp'), input: q('.q'), get: () => e.qty, set: v => { e.qty = v; syncTaille(); later(); }, step: 1, min: 0, max: 9999, format: String});
   q('.mx').addEventListener('click', () => { const st = settings(); if (!st) return; setQty(e, Math.max(1, capacity(e, st))); later(); });
   q('.ed').addEventListener('click', () => openEditor(e.id));
@@ -107,7 +126,11 @@ function duplicate(e) {
 }
 function refreshItem(e) {
   const li = e.el; if (!li) return;
-  const ok = validW(e), s = e.source, info = dpiInfo({srcPx: s.srcPx, inches: e.widthIn, vector: s.srcPx === Infinity});
+  const ok = validW(e), s = e.source, info = dpiInfo({srcPx: s.srcPx, inches: inchesPourDpi(e), vector: s.srcPx === Infinity});
+  const lie = e.lie !== false, lk = li.querySelector('.lk'), hint = li.querySelector('.lkhint');
+  lk.setAttribute('aria-pressed', String(lie)); lk.classList.toggle('off', !lie);
+  lk.setAttribute('aria-label', lie ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier');
+  hint.hidden = !estEtire(e); hint.textContent = estEtire(e) ? 'Image étirée · toucher pour rétablir les proportions d\'origine' : '';
   li.querySelector('.chip.fmt').textContent = formatOf(s);
   const b = li.querySelector('.dpi');
   b.className = 'dpi ' + info.level; b.textContent = info.vector ? 'Vectoriel' : ok ? info.dpi + ' DPI' : 'Taille invalide'; b.title = info.vector ? 'Redimensionné sans perte' : 'Max ' + fmt(info.maxIn) + ' po à 300 DPI';
@@ -161,7 +184,7 @@ function creerVariantes(plan) {
   const crees = [];
   for (const p of plan) {
     const o = entries.find(e => e.id === p.depuisId); if (!o) continue;
-    const c = {id: nextEntry++, source: o.source, name: p.nom, widthIn: p.widthIn, qty: p.qty, rotate: o.rotate};
+    const c = {id: nextEntry++, source: o.source, name: p.nom, widthIn: p.widthIn, qty: p.qty, rotate: o.rotate, hk: o.hk, lie: o.lie};
     let i = entries.indexOf(o) + 1; while (i < entries.length && crees.includes(entries[i])) i++;
     entries.splice(i, 0, c); crees.push(c);
   }
@@ -220,7 +243,7 @@ async function resumeProject() {
   }
   for (const e of saved.project.entries) {
     const src = byId.get(e.sourceId); if (!src) continue;
-    entries.push({id: e.id, source: src, name: e.name, widthIn: e.widthIn, qty: e.qty, rotate: e.rotate}); nextEntry = Math.max(nextEntry, e.id + 1);
+    entries.push({id: e.id, source: src, name: e.name, widthIn: e.widthIn, qty: e.qty, rotate: e.rotate, hk: e.hk, lie: e.lie}); nextEntry = Math.max(nextEntry, e.id + 1);
   }
   applySettings(saved.project.settings);
   renderList();
@@ -341,7 +364,7 @@ function computeDupes() {
 }
 function entryProblems(e) {
   const sh = sheet(), s = e.source, d = dupInfo.get(s.id) || {};
-  const list = problemes({kind: s.kind, srcPx: s.srcPx, widthIn: e.widthIn, hauteurIn: e.widthIn / s.ratio, vide: s.vide, fond: s.fondEtat(),
+  const list = problemes({kind: s.kind, srcPx: s.srcPx, widthIn: inchesPourDpi(e), hauteurIn: hauteurIn(e), vide: s.vide, fond: s.fondEtat(),
     exactDe: d.exactDe || null, quasiDe: d.quasiDe || null, feuille: sh.ok ? {w: sh.w, h: sh.h} : undefined});
   return list.filter(p => !ignores.has(p.code + ':' + e.id));
 }
@@ -357,10 +380,10 @@ async function corriger(e, action) {
   const s = e.source;
   if (action === 'retirer') { removeEntry(e); return; }
   if (action === 'detourer') { await detourerAuto(s); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } if (cur() === s) showSubject(); }
-  if (action === 'reduire') { const m = maxInches(s.srcPx); if (m >= 0.25) setWidth(e, m); }
+  if (action === 'reduire') { const m = maxInches(s.srcPx); if (m >= 0.25) setWidth(e, m * e.widthIn / inchesPourDpi(e)); }
   if (action === 'ajuster') {
     const sh = sheet(), st = settings(); if (!sh.ok || !st) return;
-    const {W, H} = sheetPx(sh), aw = W - 2 * st.margin, ah = H - 2 * st.margin, w = e.widthIn * DPI, h = w / s.ratio;
+    const {W, H} = sheetPx(sh), aw = W - 2 * st.margin, ah = H - 2 * st.margin, w = e.widthIn * DPI, h = hauteurIn(e) * DPI;
     const k = Math.max(Math.min(aw / w, ah / h), Math.min(ah / w, aw / h));
     setWidth(e, Math.max(0.25, Math.floor(e.widthIn * Math.min(1, k) * 100) / 100));
   }
@@ -427,11 +450,16 @@ function syncTaille() {
   const e = getEntry(sel); if (!e) return;
   const s = e.source, px = entryPx(e), svg = s.srcPx === Infinity;
   $('wsl').max = Math.max(13, Math.ceil(e.widthIn)); $('wsl').value = e.widthIn;
-  $('wval').textContent = fmt(e.widthIn) + ' po × ' + fmt(px.h / DPI) + ' po';
+  const hIn = Math.round(hauteurIn(e) * 100) / 100, lie = e.lie !== false;
+  $('wval').textContent = fmt(e.widthIn) + ' × ' + fmt(hIn) + ' po';
+  if (document.activeElement !== $('edwv')) $('edwv').value = fmt(e.widthIn); if (document.activeElement !== $('edhv')) $('edhv').value = fmt(hIn);
+  $('edlink').setAttribute('aria-pressed', String(lie)); $('edlink').classList.toggle('off', !lie);
+  $('edlink').setAttribute('aria-label', lie ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier');
+  $('edreset').hidden = !estEtire(e); $('edreset').textContent = estEtire(e) ? 'Image étirée · toucher pour rétablir les proportions d\'origine' : '';
   $('edqv').value = e.qty; $('edrot').checked = e.rotate;
-  const info = dpiInfo({srcPx: s.srcPx, inches: e.widthIn, vector: svg});
+  const eq = inchesPourDpi(e), info = dpiInfo({srcPx: s.srcPx, inches: eq, vector: svg});
   $('dpiexp').textContent = svg ? 'Vectoriel, aucune perte : le design est redessiné net à la taille demandée.'
-    : fmt(s.srcPx) + ' px ÷ ' + fmt(e.widthIn) + ' po = ' + info.dpi + ' DPI' + (info.level === 'bad' ? ' : trop flou pour imprimer (max ' + fmt(info.maxIn) + ' po à 300 DPI).' : info.level === 'warn' ? ' : correct, mais sous 300 DPI.' : ' : net.');
+    : fmt(s.srcPx) + ' px ÷ ' + fmt(eq) + ' po = ' + info.dpi + ' DPI' + (info.level === 'bad' ? ' : trop flou pour imprimer (max ' + fmt(info.maxIn) + ' po à 300 DPI).' : info.level === 'warn' ? ' : correct, mais sous 300 DPI.' : ' : net.');
   $('maxdpi').hidden = svg;
   $('edlabel').textContent = fmt(e.widthIn) + ' × ' + fmt(px.h / DPI) + ' po · ×' + e.qty;
 }
@@ -597,12 +625,16 @@ $('dlpng').addEventListener('click', async () => {
 });
 
 /* ---------- Éditeur : outil Taille, avant/après ---------- */
-$('wsl').addEventListener('input', () => { const e = getEntry(sel); if (!e) return; setWidth(e, Math.round(+$('wsl').value * 100) / 100); later(); });
-for (const b of document.querySelectorAll('#wpresets [data-w]')) b.addEventListener('click', () => { const e = getEntry(sel); if (!e) return; setWidth(e, +b.dataset.w); later(); buzz(6); });
+$('wsl').addEventListener('input', () => { const e = getEntry(sel); if (!e) return; setLargeurUi(e, Math.round(+$('wsl').value * 100) / 100); });
+for (const b of document.querySelectorAll('#wpresets [data-w]')) b.addEventListener('click', () => { const e = getEntry(sel); if (!e) return; setLargeurUi(e, +b.dataset.w); buzz(6); });
+bindStepper({minus: $('edwm'), plus: $('edwp'), input: $('edwv'), get: () => (getEntry(sel) || {widthIn: 1}).widthIn, set: v => { const e = getEntry(sel); if (e) setLargeurUi(e, v); }, step: 0.1, min: 0.25, max: 40, format: fmt});
+bindStepper({minus: $('edhm'), plus: $('edhp'), input: $('edhv'), get: () => { const e = getEntry(sel); return e ? hauteurIn(e) : 1; }, set: v => { const e = getEntry(sel); if (e) setHauteurUi(e, v); }, step: 0.1, min: 0.25, max: 40, format: v => fmt(Math.round(v * 100) / 100)});
+$('edlink').addEventListener('click', () => { const e = getEntry(sel); if (e) toggleLie(e); });
+$('edreset').addEventListener('click', () => { const e = getEntry(sel); if (e) resetProp(e); });
 bindStepper({minus: $('edqm'), plus: $('edqp'), input: $('edqv'), get: () => (getEntry(sel) || {qty: 0}).qty, set: v => { const e = getEntry(sel); if (e) { setQty(e, v); later(); } }, step: 1, min: 0, max: 9999, format: String});
 $('edrot').addEventListener('change', () => { const e = getEntry(sel); if (!e) return; e.rotate = $('edrot').checked; later(); });
 $('maxdpi').addEventListener('click', () => {
-  const e = getEntry(sel); if (!e) return; const m = maxInches(e.source.srcPx);
+  const e = getEntry(sel); if (!e) return; const m = maxInches(e.source.srcPx) * e.widthIn / inchesPourDpi(e);
   if (m < 0.25) { toast('Cette image est trop petite pour imprimer à 300 DPI.'); return; }
   setWidth(e, m); later(); buzz();
 });
@@ -612,7 +644,7 @@ function packName() { const p = $('pack').value.trim(); if (p) return p; if (vie
 function uiState() {
   const sh = sheet(), planOk = !!plan && sh.ok, placed = planOk ? plan.pages.reduce((t, p) => t + p.items.length, 0) : 0;
   const aDetourer = entries.filter(e => e.source.fondEtat() === 'opaque').length;
-  const dpiBas = entries.filter(e => validW(e) && e.qty > 0 && dpiInfo({srcPx: e.source.srcPx, inches: e.widthIn, vector: e.source.srcPx === Infinity}).level === 'bad').length;
+  const dpiBas = entries.filter(e => validW(e) && e.qty > 0 && dpiInfo({srcPx: e.source.srcPx, inches: inchesPourDpi(e), vector: e.source.srcPx === Infinity}).level === 'bad').length;
   const valid = entries.filter(validW);
   return {designs: entries.length, exemplaires: placed, pages: planOk ? plan.pages.length : 0, fills: planOk ? plan.pages.map(p => p.fill) : [], page,
     sheetLabel: sh.ok ? sheetText(sh) : '', sheetId: sh.ok ? sh.id : '', mirror: $('mirror').checked, aDetourer, dpiBas,

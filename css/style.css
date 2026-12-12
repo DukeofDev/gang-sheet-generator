@@ -106,7 +106,7 @@ body.has-designs #drop #dropText{display:none}body.has-designs #drop b{font-size
 .item{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--bg);box-shadow:var(--shadow);transition:opacity .2s,transform .2s}
 .item .sw{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-weight:700}
 .item .sw .a{color:var(--bad)}.item .sw .b{color:var(--acctext)}
-.item .in{position:relative;display:flex;gap:12px;padding:12px;background:var(--card);touch-action:pan-y;transition:transform .18s ease}
+.item .in{position:relative;display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--card);touch-action:pan-y;transition:transform .18s ease}
 .item.sel .in{box-shadow:inset 0 0 0 2px var(--acctext)}
 .item canvas.th{flex:none;width:76px;height:76px;border-radius:12px;background:repeating-conic-gradient(var(--ck2) 0 25%,var(--ck1) 0 50%) 0 0/12px 12px}
 .item canvas.th.solid{background:#fff}
@@ -220,3 +220,16 @@ body.selecting .item .in>*{pointer-events:none}body.selecting .item .in{cursor:p
 .item.picked{outline:2px solid var(--acctext);outline-offset:-2px}body.selecting .item.picked .pickbox{background:var(--acc);border-color:var(--acctext);color:var(--accink)}
 @media (min-width:1000px){#lotbar{left:0;right:auto;width:100%}}
 .varchips{display:flex;gap:6px;flex:1;flex-wrap:wrap}.varchips .chip{min-height:44px;padding:6px 14px;cursor:pointer}#varcreate{min-height:44px}
+
+/* Carte design : largeur × hauteur, cadenas, copies */
+.item .top{display:flex;gap:12px;align-items:flex-start}
+.dims{display:flex;align-items:flex-end;gap:6px}.dims .fld{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
+.lbl{font-size:12px;color:var(--mute);font-weight:600}
+.dims .stepper{width:100%;display:flex}.dims .stepper .sbtn{flex:none;width:36px}.dims .stepper input{flex:1 1 0;min-width:0;width:auto}
+.lk{flex:none;width:44px;height:46px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--acctext);cursor:pointer}
+.lk .lk-off{display:none}.lk.off{color:var(--mute);background:var(--bg)}.lk.off .lk-on{display:none}.lk.off .lk-off{display:block}
+.lkhint{margin:0;padding:6px 0;min-height:36px;border:0;background:none;text-align:left;font:inherit;font-size:13px;color:var(--warn);cursor:pointer;text-decoration:underline}.lkhint[hidden]{display:none}
+.copies{display:flex;flex-direction:column;gap:3px}.crow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.copies .qs{flex:none}.copies .qs input{width:60px;font-size:17px}.copies .btn{min-height:46px;font-size:13px}
+.edims{margin-top:8px}
+.copies{margin-top:6px}#pTaille .slrow{margin-bottom:0}

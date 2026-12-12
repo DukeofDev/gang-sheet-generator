@@ -68,3 +68,13 @@ test('sauvegarde auto : une erreur d\'écriture est signalée sans tout casser',
   const r = await a.flush();
   assert.equal(r.ok, false); assert.match(r.error, /quota/);
 });
+
+test('l\'étirement (hauteur déliée) et le cadenas sont enregistrés et relus ; valeurs folles ramenées à 1', () => {
+  const rec = packProject({settings: {}, entries: [
+    {id: 1, source: {id: 7}, name: 'a', widthIn: 3, qty: 5, rotate: true, hk: 1.5, lie: false},
+    {id: 2, source: {id: 8}, name: 'b', widthIn: 2, qty: 1, rotate: false}]});
+  const back = readProject(JSON.parse(JSON.stringify(rec)));
+  assert.deepEqual(back.entries.map(e => [e.hk, e.lie]), [[1.5, false], [1, true]]);
+  const fou = readProject({schema: SCHEMA, settings: {}, entries: [{id: 1, sourceId: 1, name: 'x', widthIn: 2, qty: 1, hk: -3, lie: 'non'}, {id: 2, sourceId: 1, name: 'y', widthIn: 2, qty: 1, hk: 99}]});
+  assert.deepEqual(fou.entries.map(e => [e.hk, e.lie]), [[1, true], [1, true]]);
+});

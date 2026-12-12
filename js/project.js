@@ -12,7 +12,7 @@ export function packSource(s) {
 
 export function packProject({settings, entries}) {
   return {schema: SCHEMA, savedAt: Date.now(), settings: {...settings},
-    entries: entries.map(e => ({id: e.id, sourceId: e.source.id, name: e.name, widthIn: e.widthIn, qty: e.qty, rotate: !!e.rotate}))};
+    entries: entries.map(e => ({id: e.id, sourceId: e.source.id, name: e.name, widthIn: e.widthIn, qty: e.qty, rotate: !!e.rotate, hk: e.hk > 0 ? e.hk : 1, lie: e.lie !== false}))};
 }
 
 const str = v => typeof v === 'string' ? v : undefined;
@@ -24,7 +24,8 @@ export function readProject(rec) {
     mirror: typeof s.mirror === 'boolean' ? s.mirror : undefined, outputs: Array.isArray(s.outputs) ? s.outputs.filter(x => ['psd', 'png', 'pdf'].includes(x)) : undefined};
   for (const k of Object.keys(settings)) if (settings[k] === undefined) delete settings[k];
   const entries = rec.entries.map(e => ({id: e.id, sourceId: e.sourceId, name: String(e.name ?? 'design'),
-    widthIn: e.widthIn > 0 ? +e.widthIn : 2, qty: Math.max(0, Math.floor(+e.qty) || 0), rotate: !!e.rotate}));
+    widthIn: e.widthIn > 0 ? +e.widthIn : 2, qty: Math.max(0, Math.floor(+e.qty) || 0), rotate: !!e.rotate,
+    hk: e.hk >= 0.2 && e.hk <= 5 ? +e.hk : 1, lie: e.lie !== false}));
   return {savedAt: rec.savedAt || 0, settings, entries};
 }
 

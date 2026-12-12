@@ -195,10 +195,13 @@
       <div class="chips pick" id="wpresets" role="group" aria-label="Largeurs courantes">
         <button type="button" class="chip" data-w="2">2 po</button><button type="button" class="chip" data-w="3">3 po</button><button type="button" class="chip" data-w="4">4 po</button><button type="button" class="chip" data-w="5">5 po</button>
       </div>
-      <div class="row2">
-        <div class="stepper" id="edq"><button type="button" class="sbtn" id="edqm" aria-label="Moins d'exemplaires">−</button><input type="text" inputmode="numeric" id="edqv" aria-label="Quantité"><button type="button" class="sbtn" id="edqp" aria-label="Plus d'exemplaires">+</button></div>
-        <label class="switch compact"><span><b>Rotation 90°</b></span><input type="checkbox" id="edrot"></label>
-      </div>
+      <div class="dims edims"><div class="fld"><span class="lbl">Largeur (po)</span><div class="stepper"><button type="button" class="sbtn" id="edwm" aria-label="Moins large">−</button><input type="text" inputmode="decimal" id="edwv" aria-label="Largeur en pouces"><button type="button" class="sbtn" id="edwp" aria-label="Plus large">+</button></div></div>
+        <button type="button" class="lk" id="edlink" aria-pressed="true" aria-label="Proportions liées"><svg class="lk-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><svg class="lk-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg></button>
+        <div class="fld"><span class="lbl">Hauteur (po)</span><div class="stepper"><button type="button" class="sbtn" id="edhm" aria-label="Moins haut">−</button><input type="text" inputmode="decimal" id="edhv" aria-label="Hauteur en pouces"><button type="button" class="sbtn" id="edhp" aria-label="Plus haut">+</button></div></div></div>
+      <button type="button" class="lkhint" id="edreset" hidden></button>
+      <div class="copies"><span class="lbl">Copies sur la feuille</span>
+        <div class="crow"><div class="stepper qs" id="edq"><button type="button" class="sbtn" id="edqm" aria-label="Moins de copies">−</button><input type="text" inputmode="numeric" id="edqv" aria-label="Nombre de copies"><button type="button" class="sbtn" id="edqp" aria-label="Plus de copies">+</button></div>
+        <label class="switch compact"><span><b>Rotation 90°</b></span><input type="checkbox" id="edrot"></label></div></div>
       <div class="btns"><button class="btn" id="maxdpi" type="button">Taille max à 300 DPI</button></div>
       <p class="hint" id="dpiexp"></p>
     </div>
