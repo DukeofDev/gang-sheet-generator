@@ -22,3 +22,6 @@ export const nomGangsheet = (pack, feuille, page, ext, miroir) =>
   ajouteMiroir(slug(pack, 'pack') + '_gangsheet-' + feuille + '_page' + page, miroir) + '.' + ext;
 
 export const nomPsd = (pack, feuille, page, miroir) => nomGangsheet(pack, feuille, page, 'psd', miroir);
+
+/** SVG gardé d'un design vectoriel : nom-du-pack_01_3po.svg */
+export const nomSvg = (pack, numero, largeurPo) => slug(pack, 'pack') + '_' + pad2(numero) + '_' + nombre(largeurPo) + 'po.svg';

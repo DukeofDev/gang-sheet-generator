@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Générateur de gang sheet</title>
-<meta name="description" content="Prépare des gang sheets pour l'impression DTF : détourage, vectorisation SVG, mise en page automatique, export PSD et PNG à 300 DPI. Tout se passe dans ton navigateur.">
-<meta name="theme-color" content="#c2185b">
+<meta name="description" content="Prépare des gang sheets pour l'impression DTF et la sublimation : détourage, vectorisation SVG, mise en page automatique, exports à 300 DPI. Tout se passe dans ton navigateur.">
+<meta name="theme-color" content="#f3f4f5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -14,119 +14,258 @@
 <meta name="apple-mobile-web-app-title" content="Gang sheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-<main>
-<header>
-  <h1>Générateur de gang sheet</h1>
-  <p>Plusieurs designs sur une même feuille, avec détourage, vectorisation SVG, PSD, PNG et PDF à 300 DPI. Tout se passe dans ton navigateur : tes images ne sont jamais envoyées nulle part.</p>
-  <div id="hbar"><span id="saved" role="status"></span><button class="btn" id="newproj" type="button" hidden>Nouveau projet</button></div>
+<body data-tab="pack">
+
+<header id="top">
+  <button class="ibtn" id="themebtn" type="button" aria-label="Choisir le thème" aria-expanded="false" aria-controls="themes">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+  </button>
+  <input type="text" id="pack" placeholder="Nom du pack" maxlength="60" autocomplete="off" aria-label="Nom du pack">
+  <span id="saved" role="status"></span>
+  <div id="themes" role="dialog" aria-label="Thème" hidden>
+    <div id="themelist"></div>
+    <div class="seg" id="schemeseg" role="radiogroup" aria-label="Clair ou sombre">
+      <button type="button" class="segb" data-scheme="auto">Auto</button><button type="button" class="segb" data-scheme="clair">Clair</button><button type="button" class="segb" data-scheme="sombre">Sombre</button>
+    </div>
+  </div>
 </header>
-<div id="ctl">
-  <section class="card" id="resume" hidden>
-    <h2>Reprendre ton projet ?</h2>
-    <p id="resumeinfo" class="hint" style="margin:0 0 10px"></p>
-    <div class="btns" style="margin-top:0"><button class="btn main" id="resumeyes" type="button">Reprendre</button><button class="btn" id="resumeno" type="button">Repartir à zéro</button></div>
+
+<main id="screens">
+
+  <!-- PACK -->
+  <section class="screen" id="s-pack" aria-label="Pack">
+    <div class="card" id="resume" hidden>
+      <h2>Reprendre ton projet ?</h2>
+      <p id="resumeinfo" class="hint"></p>
+      <div class="btns"><button class="btn main" id="resumeyes" type="button">Reprendre</button><button class="btn" id="resumeno" type="button">Repartir à zéro</button></div>
+    </div>
+
+    <div class="card" id="sum">
+      <div id="sumBig">Importe tes designs</div>
+      <div class="chips" id="sumChips"></div>
+      <div class="bar" role="progressbar" aria-label="Remplissage de la feuille" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="sumBar"></i></div>
+      <div class="seg" id="modeSeg" role="radiogroup" aria-label="Mode d'impression">
+        <button type="button" class="segb" data-mode="sublimation">Sublimation</button><button type="button" class="segb" data-mode="dtf">DTF</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+    </div>
+
+    <div class="card alert" id="fix" hidden>
+      <h2 id="fixTitle">À corriger</h2>
+      <ul id="fixlist" aria-label="Designs à corriger"></ul>
+    </div>
+
+    <button class="card" id="miniwrap" type="button" aria-label="Voir la feuille" hidden>
+      <canvas id="mini" width="200" height="260"></canvas>
+      <span class="hint" id="minihint">Page 1 · touche pour agrandir</span>
+    </button>
+
+    <div class="btns end"><button class="btn quiet" id="newproj" type="button" hidden>Nouveau projet</button></div>
   </section>
-  <section class="card">
-    <h2>1. Tes designs</h2>
-    <label id="drop"><input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg,.zip,application/zip"><span id="dropText">Glisse tes images ou un ZIP ici (PNG, JPG, WebP, SVG) ou touche pour choisir</span></label>
+
+  <!-- DESIGNS -->
+  <section class="screen" id="s-designs" aria-label="Designs">
+    <label id="drop">
+      <input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg,.zip,application/zip">
+      <span class="plus" aria-hidden="true">+</span>
+      <b id="dropTitle">Importe tes designs</b>
+      <span id="dropText">PNG, JPG, WebP, SVG ou un ZIP. Plusieurs à la fois, ou glisse-les ici.</span>
+    </label>
     <div class="btns"><button class="btn" id="paste" type="button">Coller une image</button></div>
     <p id="importmsg" class="hint" role="status"></p>
     <ul id="list" aria-label="Liste des designs"></ul>
   </section>
-  <section class="card" id="fix" hidden>
-    <h2 id="fixTitle">À corriger</h2>
-    <ul id="fixlist" aria-label="Designs à corriger"></ul>
-  </section>
-  <section class="card" id="subj" hidden>
-    <h2 id="subjTitle">Sujet</h2>
-    <label class="chk" style="margin-top:0"><input type="checkbox" id="trim" checked> Rogner le vide autour</label>
-    <div id="rasterOnly">
-    <label class="chk"><input type="checkbox" id="rmbg"> Retirer le fond</label>
-    <div id="tools" hidden>
-      <canvas id="ed" width="300" height="300" aria-label="Aperçu du sujet détouré : touche pour retirer ou restaurer une zone, ou peins avec le pinceau"></canvas>
-      <div class="seg tools4" role="radiogroup" aria-label="Outil">
-        <label><input type="radio" name="tool" value="remove" checked> Zone : retirer</label>
-        <label><input type="radio" name="tool" value="keep"> Zone : restaurer</label>
-        <label><input type="radio" name="tool" value="erase"> Gomme</label>
-        <label><input type="radio" name="tool" value="paint"> Pinceau</label>
+
+  <!-- FEUILLE -->
+  <section class="screen" id="s-sheet" aria-label="Feuille">
+    <div id="view">
+      <div id="count">Ajoute une image pour commencer</div>
+      <div id="pager" hidden>
+        <div id="pagechips" role="group" aria-label="Pages"></div>
+        <button class="btn" id="prev" aria-label="Page précédente" hidden>‹</button>
+        <span id="pageinfo" role="status"></span>
+        <button class="btn" id="next" aria-label="Page suivante" hidden>›</button>
       </div>
-      <p class="hint" id="toolhint">Touche l'image : la zone de la même couleur est retirée. Le damier montre ce qui est transparent.</p>
-      <label class="sl" id="bsizeRow" hidden>Taille du pinceau : <b id="bsizev">30</b><input type="range" id="bsize" min="6" max="140" value="30"></label>
-      <label class="sl">Tolérance de couleur : <b id="tolv">25</b><input type="range" id="tol" min="1" max="100" value="25"></label>
-      <label class="sl">Contracter les bords : <b id="shrinkv">0</b> px<input type="range" id="shrink" min="0" max="8" value="0"></label>
-      <label class="sl">Bords adoucis (contre les halos)<select id="feather"><option value="0">Net</option><option value="1" selected>1 px</option><option value="2">2 px</option></select></label>
-      <label class="chk"><input type="checkbox" id="contig" checked> Seulement la zone touchée (connectée)</label>
-      <div class="btns">
-        <button class="btn" id="undo" disabled>Annuler</button>
-        <button class="btn" id="redo" disabled>Rétablir</button>
-        <button class="btn" id="auto">Fond automatique</button>
-        <button class="btn" id="dlpng">PNG détouré</button>
+      <div id="pvwrap">
+        <canvas id="pv" width="638" height="825" aria-label="Aperçu de la feuille : touche un design pour le modifier"></canvas>
+      </div>
+      <div class="btns zoombar">
+        <button class="btn" id="zout" type="button" aria-label="Zoom arrière">−</button>
+        <button class="btn" id="zreset" type="button">Ajuster</button>
+        <button class="btn" id="zin" type="button" aria-label="Zoom avant">+</button>
+        <button class="btn main" id="openSet" type="button">Réglages</button>
+      </div>
+      <p id="note">Le damier représente la transparence. Le pointillé montre la marge (il n'est pas dans le PSD). Imprime à 100 %, sans « ajuster à la page ».</p>
+    </div>
+  </section>
+
+  <!-- RÉGLAGES DE LA FEUILLE (feuille du bas sur téléphone, colonne sur ordinateur) -->
+  <aside id="bsheet" role="dialog" aria-label="Réglages de la feuille" aria-modal="false">
+    <div class="grab" id="grab" aria-hidden="true"></div>
+    <div class="bshead"><h2>Réglages de la feuille</h2><button class="btn" id="closeSet" type="button">Fermer</button></div>
+    <div class="setgroup">
+      <span class="lbl">Format</span>
+      <div class="chips pick" id="sheetchips" role="radiogroup" aria-label="Format de la feuille"></div>
+      <select id="sheet" hidden aria-hidden="true"></select>
+      <div class="row" id="customRow" hidden>
+        <label>Largeur (po)<input type="text" inputmode="decimal" id="cw" value="12"></label>
+        <label>Hauteur (po)<input type="text" inputmode="decimal" id="ch" value="18"></label>
       </div>
     </div>
-    <h3>Vectoriser en SVG</h3>
-    <div class="seg" role="group" aria-label="Préréglages"><button class="btn" id="pLogo" type="button">Design plat / logo</button><button class="btn" id="pPhoto" type="button">Photo</button></div>
-    <div class="row" style="margin-top:8px">
-      <label>Couleurs<select id="ncol"><option>4</option><option>8</option><option selected>16</option><option>32</option><option>64</option></select></label>
-      <label>Bruit (JPG)<select id="noise"><option value="0">Aucun</option><option value="1">Léger</option><option value="2" selected>Fort</option></select></label>
+    <div class="setgroup">
+      <label class="slrow" for="margin_r"><span>Marge de la page</span><b id="margin_v"></b></label>
+      <input type="range" id="margin_r" min="0" max="20" step="0.5" value="6.35">
+      <input type="text" id="margin" value="6,35" hidden aria-hidden="true">
+      <label class="slrow" for="gap_r"><span>Espace entre les designs</span><b id="gap_v"></b></label>
+      <input type="range" id="gap_r" min="0" max="15" step="0.5" value="3">
+      <input type="text" id="gap" value="3" hidden aria-hidden="true">
     </div>
-    <label class="sl">Simplification des tracés : <b id="simpv">45</b><input type="range" id="simp" min="0" max="100" value="45"></label>
-    <label class="sl">Ignorer les formes de moins de <b id="minareav">12</b> px<input type="range" id="minarea" min="0" max="200" value="12"></label>
-    <div class="btns" style="margin-top:10px"><button class="btn main" id="vec">Vectoriser le sujet</button></div>
-    <p id="vmsg" role="status"></p>
-    <p id="vwarn" role="alert"></p>
-    <div id="vres" hidden>
-      <img id="svgprev" alt="Aperçu du SVG">
-      <label class="chk"><input type="checkbox" id="usesvg" checked> Utiliser le SVG dans le gang sheet</label>
-      <div class="btns"><button class="btn" id="dlsvg">Télécharger le SVG</button></div>
+    <div class="setgroup">
+      <label class="switch"><span><b>Miroir horizontal</b><small>pour la sublimation</small></span><input type="checkbox" id="mirror"></label>
     </div>
+    <div class="setgroup">
+      <span class="lbl">Fond de l'aperçu</span>
+      <div class="seg bgseg" role="radiogroup" aria-label="Fond de l'aperçu">
+        <label><input type="radio" name="bg" value="checker" checked> Damier</label>
+        <label><input type="radio" name="bg" value="white"> Blanc</label>
+        <label><input type="radio" name="bg" value="black"> Noir</label>
+      </div>
+    </div>
+  </aside>
+  <div id="scrim" hidden></div>
+
+  <!-- EXPORT -->
+  <section class="screen" id="s-export" aria-label="Export">
+    <div class="card">
+      <h2>Avant d'exporter</h2>
+      <ul id="check" aria-label="Contrôle avant export"></ul>
+    </div>
+    <div class="card">
+      <h2>Contenu du ZIP</h2>
+      <div class="chips pick" id="zopts" role="group" aria-label="Fichiers du ZIP">
+        <label class="chip"><input type="checkbox" id="zindiv" checked> PNG individuels</label>
+        <label class="chip"><input type="checkbox" id="zsvg"> SVG gardés</label>
+        <label class="chip"><input type="checkbox" id="outpng" checked> Gang sheets PNG</label>
+        <label class="chip"><input type="checkbox" id="outpsd" checked> PSD</label>
+        <label class="chip"><input type="checkbox" id="outpdf" checked> PDF</label>
+      </div>
+      <ul id="ziplist" aria-label="Fichiers du ZIP"></ul>
+      <p class="hint" id="zipsum"></p>
+    </div>
+    <p id="msg" role="status"></p>
+    <p id="warn"></p>
+    <div class="btns exp">
+      <button id="zip" class="bigbtn" disabled>Exporter le pack (ZIP)</button>
+      <button id="go" class="btn" disabled>Télécharger les feuilles séparément</button>
     </div>
   </section>
-  <section class="card">
-    <h2>2. Feuille</h2>
-    <label class="sl" style="margin-top:0">Format<select id="sheet"></select></label>
-    <div class="row" id="customRow" hidden>
-      <label>Largeur (po)<input type="text" inputmode="decimal" id="cw" value="12"></label>
-      <label>Hauteur (po)<input type="text" inputmode="decimal" id="ch" value="18"></label>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <label>Marge de la page (mm)<input type="text" inputmode="decimal" id="margin" value="6,35"></label>
-      <label>Espace entre designs (mm)<input type="text" inputmode="decimal" id="gap" value="3"></label>
-    </div>
-    <label class="chk"><input type="checkbox" id="mirror"> Miroir horizontal <span class="mute">(sublimation)</span></label>
-  </section>
-  <section class="card">
-    <h2>3. Fichiers de sortie</h2>
-    <label class="chk" style="margin-top:0"><input type="checkbox" id="outpsd" checked> PSD <span class="mute">(un calque par design, 300 DPI)</span></label>
-    <label class="chk"><input type="checkbox" id="outpng"> PNG <span class="mute">(feuille transparente, 300 DPI)</span></label>
-    <label class="chk"><input type="checkbox" id="outpdf"> PDF <span class="mute">(à la taille exacte de la feuille)</span></label>
-  </section>
-  <button id="go" disabled>Télécharger le PSD</button>
-  <section class="card" id="packcard">
-    <h2>Pack complet</h2>
-    <label class="sl" style="margin-top:0">Nom du pack<input type="text" id="pack" placeholder="ex. collection-hiver" maxlength="60" autocomplete="off"></label>
-    <p class="hint">Un seul ZIP : chaque design en PNG détouré à 300 DPI, puis pour chaque page de la feuille le PNG, le PSD et le PDF.</p>
-    <div class="btns"><button class="btn main" id="zip" disabled>Exporter le pack complet (ZIP)</button></div>
-  </section>
-  <p id="msg" role="status"></p>
-  <p id="warn"></p>
-</div>
-<div class="card" id="view">
-  <div id="count">Ajoute une image pour commencer</div>
-  <div id="pager" hidden>
-    <button class="btn" id="prev" aria-label="Page précédente">‹</button>
-    <span id="pageinfo" role="status"></span>
-    <button class="btn" id="next" aria-label="Page suivante">›</button>
-  </div>
-  <div class="seg bgseg" role="radiogroup" aria-label="Fond de l'aperçu">
-    <label><input type="radio" name="bg" value="checker" checked> Damier</label>
-    <label><input type="radio" name="bg" value="white"> Blanc</label>
-    <label><input type="radio" name="bg" value="black"> Noir</label>
-  </div>
-  <canvas id="pv" width="638" height="825" aria-label="Aperçu de la feuille"></canvas>
-  <p id="note">Le damier représente la transparence. Le pointillé montre la marge (il n'est pas dans le PSD). Imprime à 100 %, sans « ajuster à la page ».</p>
-</div>
 </main>
+
+<!-- ÉDITEUR D'UNE IMAGE (plein écran) -->
+<section id="subj" class="editor" hidden role="dialog" aria-label="Modifier le design">
+  <div class="edbar">
+    <button class="btn" id="edclose" type="button">‹ Retour</button>
+    <h2 id="subjTitle">Design</h2>
+    <button class="btn main" id="eddone" type="button">Terminé</button>
+  </div>
+  <div id="stage" class="bg-checker">
+    <canvas id="ed" width="300" height="300" aria-label="Image du design"></canvas>
+    <span id="edlabel" class="chip lab"></span>
+    <div id="stagebar">
+      <div class="seg mini" role="radiogroup" aria-label="Fond de l'image">
+        <button type="button" class="segb" data-stage="checker">Damier</button><button type="button" class="segb" data-stage="white">Blanc</button><button type="button" class="segb" data-stage="black">Noir</button>
+      </div>
+      <button class="btn" id="ba" type="button">Maintenir : avant</button>
+    </div>
+  </div>
+  <div id="panels">
+    <!-- Taille -->
+    <div class="panel" id="pTaille">
+      <label class="slrow" for="wsl"><span>Largeur</span><b id="wval"></b></label>
+      <input type="range" id="wsl" min="0.25" max="13" step="0.05" value="3">
+      <div class="chips pick" id="wpresets" role="group" aria-label="Largeurs courantes">
+        <button type="button" class="chip" data-w="2">2 po</button><button type="button" class="chip" data-w="3">3 po</button><button type="button" class="chip" data-w="4">4 po</button><button type="button" class="chip" data-w="5">5 po</button>
+      </div>
+      <div class="row2">
+        <div class="stepper" id="edq"><button type="button" class="sbtn" id="edqm" aria-label="Moins d'exemplaires">−</button><input type="text" inputmode="numeric" id="edqv" aria-label="Quantité"><button type="button" class="sbtn" id="edqp" aria-label="Plus d'exemplaires">+</button></div>
+        <label class="switch compact"><span><b>Rotation 90°</b></span><input type="checkbox" id="edrot"></label>
+      </div>
+      <div class="btns"><button class="btn" id="maxdpi" type="button">Taille max à 300 DPI</button></div>
+      <p class="hint" id="dpiexp"></p>
+    </div>
+    <!-- Détourage -->
+    <div class="panel" id="pDetour" hidden>
+      <p class="hint" id="svgNote" hidden>Ce SVG est déjà vectoriel et transparent : il n'y a rien à détourer. Pour changer sa taille, utilise l'outil Taille.</p>
+      <div id="rasterOnly">
+        <label class="switch"><span><b>Rogner le vide autour</b></span><input type="checkbox" id="trim" checked></label>
+        <label class="switch"><span><b>Retirer le fond</b></span><input type="checkbox" id="rmbg"></label>
+        <div id="tools" hidden>
+          <div class="btns undo"><button class="btn" id="undo" disabled>Annuler</button><button class="btn" id="redo" disabled>Rétablir</button><button class="btn" id="auto">Fond automatique</button></div>
+          <label class="slrow" for="tol"><span>Tolérance de couleur</span><b id="tolv">25</b></label>
+          <input type="range" id="tol" min="1" max="100" value="25">
+          <div class="seg tools4" role="radiogroup" aria-label="Outil">
+            <label><input type="radio" name="tool" value="remove" checked> Zone : retirer</label>
+            <label><input type="radio" name="tool" value="keep"> Zone : restaurer</label>
+            <label><input type="radio" name="tool" value="erase"> Gomme</label>
+            <label><input type="radio" name="tool" value="paint"> Pinceau</label>
+          </div>
+          <p class="hint" id="toolhint"></p>
+          <div id="bsizeRow" hidden><label class="slrow" for="bsize"><span>Taille du pinceau</span><b id="bsizev">30</b></label><input type="range" id="bsize" min="6" max="140" value="30"></div>
+          <label class="slrow" for="shrink"><span>Contracter les bords</span><b><span id="shrinkv">0</span> px</b></label>
+          <input type="range" id="shrink" min="0" max="8" value="0">
+          <label class="slrow" for="feather"><span>Bords adoucis (contre les halos)</span></label>
+          <select id="feather"><option value="0">Net</option><option value="1" selected>1 px</option><option value="2">2 px</option></select>
+          <label class="switch"><span><b>Seulement la zone touchée</b><small>connectée au point touché</small></span><input type="checkbox" id="contig" checked></label>
+        </div>
+      </div>
+    </div>
+    <!-- Format -->
+    <div class="panel" id="pFormat" hidden>
+      <ul id="finfo"></ul>
+      <div id="vecBlock">
+        <h3>Vectoriser en SVG</h3>
+        <div class="chips pick" role="group" aria-label="Préréglages"><button class="chip" id="pLogo" type="button">Design plat / logo</button><button class="chip" id="pPhoto" type="button">Photo</button></div>
+        <div class="row">
+          <label>Couleurs<select id="ncol"><option>4</option><option>8</option><option selected>16</option><option>32</option><option>64</option></select></label>
+          <label>Bruit (JPG)<select id="noise"><option value="0">Aucun</option><option value="1">Léger</option><option value="2" selected>Fort</option></select></label>
+        </div>
+        <label class="slrow" for="simp"><span>Simplification des tracés</span><b id="simpv">45</b></label>
+        <input type="range" id="simp" min="0" max="100" value="45">
+        <label class="slrow" for="minarea"><span>Ignorer les formes de moins de</span><b><span id="minareav">12</span> px</b></label>
+        <input type="range" id="minarea" min="0" max="200" value="12">
+        <div class="btns"><button class="btn main" id="vec">Vectoriser le sujet</button></div>
+        <p id="vmsg" role="status"></p>
+        <p id="vwarn" role="alert"></p>
+        <div id="vres" hidden>
+          <img id="svgprev" alt="Aperçu du SVG">
+          <label class="switch"><span><b>Utiliser le SVG dans le gang sheet</b></span><input type="checkbox" id="usesvg" checked></label>
+        </div>
+      </div>
+      <h3>Cette image seule</h3>
+      <div class="btns">
+        <button class="btn" id="dlpng">PNG 300 DPI</button>
+        <button class="btn" id="dlsvg">SVG</button>
+      </div>
+    </div>
+  </div>
+  <nav id="edtools" aria-label="Outils">
+    <button type="button" class="tool on" data-tool="Taille">Taille</button>
+    <button type="button" class="tool" data-tool="Detour">Détourage</button>
+    <button type="button" class="tool" data-tool="Format">Format</button>
+  </nav>
+</section>
+
+<button id="fab" type="button" aria-label="Importer des designs"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button>
+
+<nav id="tabs" aria-label="Écrans">
+  <button type="button" class="tab" data-go="pack"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>Pack</span><i class="dot" id="dotPack" hidden></i></button>
+  <button type="button" class="tab" data-go="designs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" fill="none"/></svg><span>Designs</span></button>
+  <button type="button" class="tab" data-go="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" fill="none"/><path d="M9 8h6M9 12h6M9 16h3" fill="none"/></svg><span>Feuille</span></button>
+  <button type="button" class="tab" data-go="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" fill="none"/></svg><span>Export</span></button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
 <script src="js/vendor/imagetracer.min.js"></script>
 <script type="module" src="js/app.js"></script>
 <script>
