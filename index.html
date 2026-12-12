@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Générateur de gang sheet</title>
+<meta name="description" content="Prépare des gang sheets pour l'impression DTF : détourage, vectorisation SVG, mise en page automatique, export PSD et PNG à 300 DPI. Tout se passe dans ton navigateur.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+<header><h1>Générateur de gang sheet</h1><p>Image en entrée (avec détourage et vectorisation SVG si tu veux), PSD 300 DPI en sortie. Tout se passe dans ton navigateur.</p></header>
+<div>
+  <section class="card">
+    <h2>1. Ton image</h2>
+    <label id="drop"><input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"><span id="dropText">Glisse ton image ici (PNG, JPG, WebP ou SVG) ou clique pour choisir</span></label>
+    <label class="chk"><input type="checkbox" id="trim" checked> Rogner le vide autour</label>
+  </section>
+  <section class="card" id="subj" hidden>
+    <h2>Sujet</h2>
+    <label class="chk" style="margin-top:0"><input type="checkbox" id="rmbg"> Retirer le fond</label>
+    <div id="tools" hidden>
+      <canvas id="ed" width="300" height="300" aria-label="Aperçu du sujet détouré : touche pour retirer ou restaurer une zone"></canvas>
+      <div class="seg">
+        <label><input type="radio" name="tool" value="remove" checked> Retirer</label>
+        <label><input type="radio" name="tool" value="keep"> Restaurer</label>
+      </div>
+      <p class="hint">Touche l'image : la zone de la même couleur est retirée (ou restaurée). Le damier montre ce qui est transparent.</p>
+      <label class="sl">Tolérance de couleur : <b id="tolv">25</b><input type="range" id="tol" min="1" max="100" value="25"></label>
+      <label class="sl">Contracter les bords : <b id="shrinkv">0</b> px<input type="range" id="shrink" min="0" max="8" value="0"></label>
+      <label class="chk"><input type="checkbox" id="contig" checked> Seulement la zone touchée (connectée)</label>
+      <div class="btns">
+        <button class="btn" id="undo" disabled>Annuler</button>
+        <button class="btn" id="auto">Fond automatique</button>
+        <button class="btn" id="dlpng">PNG détouré</button>
+      </div>
+    </div>
+    <h3>Vectoriser en SVG</h3>
+    <div class="row">
+      <label>Couleurs<select id="ncol"><option>4</option><option>8</option><option selected>16</option><option>32</option><option>64</option></select></label>
+      <label>Précision<select id="prec"><option value="soft">Lissée</option><option value="norm" selected>Normale</option><option value="fine">Fine</option></select></label>
+      <label>Bruit (JPG)<select id="noise"><option value="0">Aucun</option><option value="1">Léger</option><option value="2" selected>Fort</option></select></label>
+    </div>
+    <div class="btns" style="margin-top:0"><button class="btn main" id="vec">Vectoriser le sujet</button></div>
+    <p id="vmsg" role="status"></p>
+    <div id="vres" hidden>
+      <img id="svgprev" alt="Aperçu du SVG">
+      <label class="chk"><input type="checkbox" id="usesvg" checked> Utiliser le SVG dans le gang sheet</label>
+      <div class="btns"><button class="btn" id="dlsvg">Télécharger le SVG</button></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>2. Dimensions du design</h2>
+    <div class="row">
+      <label>Largeur<input type="text" inputmode="decimal" id="w" value="2"></label>
+      <label>Hauteur<input type="text" inputmode="decimal" id="h" value="2"></label>
+      <label style="flex:.7">Unité<select id="unit"><option value="in">po</option><option value="cm">cm</option><option value="mm">mm</option></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="lock" checked> Garder les proportions</label>
+  </section>
+  <section class="card">
+    <h2>3. Feuille</h2>
+    <div class="sheets">
+      <label><input type="radio" name="sheet" value="11" checked> <b>8,5 × 11 po</b><span id="n11">–</span></label>
+      <label><input type="radio" name="sheet" value="14"> <b>8,5 × 14 po</b><span id="n14">–</span></label>
+    </div>
+    <div class="row">
+      <label>Marge de la page (mm)<input type="text" inputmode="decimal" id="margin" value="6,35"></label>
+      <label>Espace entre designs (mm)<input type="text" inputmode="decimal" id="gap" value="3"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="rot" checked> Permettre la rotation à 90°</label>
+  </section>
+  <section class="card">
+    <h2>4. Fichier de sortie</h2>
+    <label class="chk" style="margin-top:0"><input type="checkbox" id="outpsd" checked> PSD <span style="color:var(--mute)">(un calque par design, 300 DPI)</span></label>
+    <label class="chk"><input type="checkbox" id="outpng"> PNG <span style="color:var(--mute)">(feuille complète transparente, 300 DPI)</span></label>
+  </section>
+  <button id="go" disabled>Télécharger le PSD</button>
+  <p id="msg" role="status"></p>
+  <p id="warn"></p>
+</div>
+<div class="card" id="view">
+  <div id="count">Ajoute une image pour commencer</div>
+  <canvas id="pv" width="638" height="825" aria-label="Aperçu de la feuille"></canvas>
+  <p id="note">Le damier représente la transparence. Le pointillé montre la marge (il n'est pas dans le PSD). Imprime à 100 %, sans « ajuster à la page ».</p>
+</div>
+</main>
+<script src="js/vendor/imagetracer.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

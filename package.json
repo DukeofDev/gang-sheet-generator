@@ -1,0 +1,10 @@
+{
+  "name": "gang-sheet-generator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Générateur de gang sheet : site statique, aucun build.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
