@@ -10,6 +10,7 @@ import {buildPdfRows} from './pdf.js';
 import {pxContour, parseCouleur} from './contour.js';
 import {polygones} from './decoupe.js';
 import {estimerExportMo, niveauMemoire} from './memoire.js';
+import {convertirSvg, matricePdf} from './svgpdf.js';
 import {buildZip} from './zip.js';
 import {composeRow} from './compose.js';
 import {PRESETS, presetById, customSheet, sheetPx as toPx} from './sheets.js';
@@ -969,6 +970,18 @@ async function renderSprites(v, cede = async () => {}) {
   return sprites;
 }
 const polysCache = new WeakMap();
+const vecCache = new Map(), repliVec = new Map();   // conversion SVG → PDF par source ; designs restés en image (avec la raison)
+let nbVecto = 0;
+/** Conversion vectorielle d'un design pour le PDF, ou null (désactivée, contour raster, SVG trop complexe : le design reste en image). */
+function vecteurDe(e, bord) {
+  if (prefs.pdfVec === false || bord.px > 0 || !e.source.vec || !e.source.vec.text) return null;
+  const k = e.source.id + ':' + e.source.version;
+  if (!vecCache.has(k)) { vecCache.set(k, convertirSvg(e.source.vec.text, e.source.vec.vb)); if (vecCache.size > 80) vecCache.delete(vecCache.keys().next().value); }
+  const r = vecCache.get(k);
+  if (!r.ok) { repliVec.set(e.name, r.raison); return null; }
+  return r;
+}
+const rapportVec = () => { const r = [...repliVec].map(([n, why]) => n + ' (' + why + ')'); const t = (nbVecto ? ' Vectoriel dans le PDF : ' + plural(nbVecto, 'copie', 'copies') + '.' : '') + (r.length ? ' Gardés en image dans le PDF : ' + r.join(' ; ') + '.' : ''); return t; };
 /** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
 async function sheetFile(v, sprites, planes, n, kind, packName, cede) {
   const {W, H} = sheetPx(v.sh), pg = v.plan.pages[n];
@@ -982,8 +995,23 @@ async function sheetFile(v, sprites, planes, n, kind, packName, cede) {
     });
     return {name, blob: await buildPSDAsync(W, H, items, cede)};
   }
-  const row = new Uint8ClampedArray(W * 4), rows = y => { composeRow(placed, y, W, row, v.plan.mode === 'contour'); return row; };
+  const row = new Uint8ClampedArray(W * 4); let rows = y => { composeRow(placed, y, W, row, v.plan.mode === 'contour'); return row; };
   if (kind === 'png') return {name, blob: await encodePngRows(W, H, rows, DPI, cede)};
+  // SVG : dessinés en vectoriel par-dessus l'image ; les autres designs restent dans l'image
+  const vecItems = [], vec = new Map(); let alphas = [];
+  for (const it of pg.items) { const e = getEntry(it.id); if (!vec.has(it.id)) vec.set(it.id, e ? vecteurDe(e, v.bord) : null); if (vec.get(it.id)) vecItems.push(it); }
+  let vecteurs = null;
+  if (vecItems.length) {
+    const ops = [], seen = new Map();
+    for (const it of vecItems) {
+      const r = vec.get(it.id), e = getEntry(it.id), m = matricePdf({vb: e.source.vec.vb, w: it.rot ? it.h : it.w, h: it.rot ? it.w : it.h, x: it.x, y: it.y, rot: it.rot, mirror: v.mirror, pageH: H, dpi: DPI});
+      ops.push('q ' + m.join(' ') + ' cm\n' + r.ops + '\nQ'); for (const a of r.alphas) seen.set(a.join('_'), a);
+    }
+    vecteurs = {ops: ops.join('\n'), alphas: [...seen.values()]}; nbVecto += vecItems.length;
+    const gardes = new Set(vecItems);
+    const row2 = new Uint8ClampedArray(W * 4), restants = placed.filter((p, i) => !gardes.has(pg.items[i]));
+    rows = y => { composeRow(restants, y, W, row2, v.plan.mode === 'contour'); return row2; };
+  }
   const cuts = [];
   if (prefs.decoupe) for (const it of pg.items) {   // lignes de découpe : contour de chaque copie, décalé à sa place sur la page
     const s = it.rot ? sprites.get(it.id).rot : sprites.get(it.id).up;
@@ -991,12 +1019,13 @@ async function sheetFile(v, sprites, planes, n, kind, packName, cede) {
     for (const poly of polysCache.get(s)) cuts.push(poly.map(([x, y]) => [it.x + x, it.y + y]));
     await cede();
   }
-  return {name, blob: await buildPdfRows(W, H, rows, DPI, cede, cuts)};
+  return {name, blob: await buildPdfRows(W, H, rows, DPI, cede, cuts, vecteurs)};
 }
 const exportName = v => { const p = $('pack').value.trim(); if (p) return p; const f = entries.find(e => v.plan.pages[0].items.some(i => i.id === e.id)); return f ? f.name : 'pack'; };
 
 $('go').addEventListener('click', async () => {
   if (!view || !wanted().length) return;
+  repliVec.clear(); nbVecto = 0;
   const v = view, pk = exportName(v), done = [], kinds = wanted(), total = v.plan.pages.length * kinds.length;
   $('go').disabled = true; $('zip').disabled = true;
   try {
@@ -1011,7 +1040,7 @@ $('go').addEventListener('click', async () => {
       }
       return true;
     }, {total});
-    say(r === null ? (done.length ? done.length + ' fichier(s) enregistré(s) avant l\'annulation.' : 'Export annulé : aucun fichier créé.') : 'Prêt : ' + done.join(', ') + '.');
+    say(r === null ? (done.length ? done.length + ' fichier(s) enregistré(s) avant l\'annulation.' : 'Export annulé : aucun fichier créé.') : 'Prêt : ' + done.join(', ') + '.' + rapportVec());
   } catch (e) { say((done.length ? done.length + ' fichier(s) enregistré(s). ' : '') + why(e)); }
   goLabel();
 });
@@ -1019,6 +1048,7 @@ $('go').addEventListener('click', async () => {
 const zipOptions = () => ({indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked, mock: $('zmock').checked});
 $('zip').addEventListener('click', async () => {
   if (!view) return;
+  repliVec.clear(); nbVecto = 0;
   const v = view, pk = exportName(v), files = [], o = zipOptions(), valid = entries.filter(validW);
   if (!contenuZip({pack: pk, feuille: v.sh.id, pages: v.plan.pages.length, mirror: v.mirror, designs: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: true})), options: o}).length) { say('Coche au moins un type de fichier pour le ZIP.'); return; }
   $('go').disabled = true; $('zip').disabled = true;
@@ -1068,7 +1098,7 @@ $('zip').addEventListener('click', async () => {
     if (zip === null) say('Export annulé : aucun fichier créé.');
     else {
       await saveFile(zip, slug(pk, 'pack') + '_pack.zip');
-      say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.'); buzz(30); toast('Pack exporté : ' + files.length + ' fichiers');
+      say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.' + rapportVec()); buzz(30); toast('Pack exporté : ' + files.length + ' fichiers');
     }
   } catch (e) { say(why(e)); }
   goLabel();

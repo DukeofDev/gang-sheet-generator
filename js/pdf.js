@@ -7,9 +7,10 @@ const pts = (px, dpi) => String(+(px * 72 / dpi).toFixed(2));
 /**
  * @param getRow y -> RGBA de `width` pixels
  * @param cutPaths polygones (listes de [x, y] en pixels de la page) tracés en couleur d'accompagnement « CutContour » (lignes de découpe)
+ * @param vecteurs {ops, alphas} : dessin vectoriel (déjà placé en points PDF) posé par-dessus l'image, avec les couples [remplissage %, contour %] d'opacité utilisés
  * @returns {Promise<Blob>} application/pdf ; la page mesure width/dpi × height/dpi pouces
  */
-export async function buildPdfRows(width, height, getRow, dpi = 300, cede = async () => false, cutPaths = []) {
+export async function buildPdfRows(width, height, getRow, dpi = 300, cede = async () => false, cutPaths = [], vecteurs = null) {
   const rgb = deflater(), alpha = deflater(), BATCH = 32;
   let c = new Uint8Array(Math.min(BATCH, height) * width * 3), a = new Uint8Array(Math.min(BATCH, height) * width), n = 0;
   for (let y = 0; y < height; y++) {
@@ -25,6 +26,8 @@ export async function buildPdfRows(width, height, getRow, dpi = 300, cede = asyn
   const size = parts => parts.reduce((t, p) => t + p.length, 0);
   const W = pts(width, dpi), H = pts(height, dpi);
   let content = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
+  if (vecteurs && vecteurs.ops) content += '\n' + vecteurs.ops;
+  const gs = vecteurs && vecteurs.alphas.length ? ' /ExtGState << ' + vecteurs.alphas.map(([f, s]) => '/G' + f + '_' + s + ' << /Type /ExtGState /ca ' + f / 100 + ' /CA ' + s / 100 + ' >>').join(' ') + ' >>' : '';
   const cuts = cutPaths.filter(p => p.length >= 3);
   if (cuts.length) {   // lignes de découpe : 0,5 pt, couleur d'accompagnement CutContour (magenta) attendue par les logiciels de découpe
     const Y = y => String(+(height * 72 / dpi - y * 72 / dpi).toFixed(2));
@@ -35,7 +38,7 @@ export async function buildPdfRows(width, height, getRow, dpi = 300, cede = asyn
   const objs = [
     [enc.encode('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')],
     [enc.encode('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n')],
-    [enc.encode('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >>' + (cuts.length ? ' /ColorSpace << /CS0 7 0 R >>' : '') + ' >> >>\nendobj\n')],
+    [enc.encode('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >>' + (cuts.length ? ' /ColorSpace << /CS0 7 0 R >>' : '') + gs + ' >> >>\nendobj\n')],
     [enc.encode('4 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n')],
     img(5, 'DeviceRGB', ' /SMask 6 0 R', cParts),
     img(6, 'DeviceGray', '', aParts),
