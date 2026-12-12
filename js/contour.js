@@ -1,26 +1,26 @@
 // Contour (bordure) autour d'un design : blanc ou en couleur, épaisseur en mm. Pixels RGBA seulement.
-const NOMS = {
-  blanc: [255, 255, 255],
-  noir: [0, 0, 0],
-  rouge: [220, 38, 38],
-  rose: [236, 72, 153],
-  jaune: [250, 204, 21],
-  bleu: [37, 99, 235],
-  vert: [22, 163, 74]
+const NAMED_COLORS = {
+  white: [255, 255, 255],
+  black: [0, 0, 0],
+  red: [220, 38, 38],
+  pink: [236, 72, 153],
+  yellow: [250, 204, 21],
+  blue: [37, 99, 235],
+  green: [22, 163, 74]
 };
-export function parseCouleur(t) {
+export function parseColor(t) {
   const s = String(t || '')
     .trim()
     .toLowerCase();
-  if (NOMS[s]) return NOMS[s].slice();
+  if (NAMED_COLORS[s]) return NAMED_COLORS[s].slice();
   const m = /^#?([0-9a-f]{6})$/.exec(s);
   if (m) {
     const n = parseInt(m[1], 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
-  return NOMS.blanc.slice();
+  return NAMED_COLORS.white.slice();
 }
-export const pxContour = (mm, dpi) => (mm > 0 ? Math.round((mm / 25.4) * dpi) : 0);
+export const outlinePx = (mm, dpi) => (mm > 0 ? Math.round((mm / 25.4) * dpi) : 0);
 
 const INF = 1e20;
 /** Transformée en distance euclidienne au carré, 1D (Felzenszwalb). */
@@ -57,7 +57,7 @@ function dt1(f, n, d, v, z) {
 }
 
 /** @returns {{rgba:Uint8ClampedArray, w:number, h:number}} image agrandie de px de chaque côté : contour lissé, design par-dessus. */
-export function ajouterContour(rgba, w, h, px, couleur) {
+export function addOutline(rgba, w, h, px, color) {
   if (!(px > 0)) return {rgba, w, h};
   const W = w + 2 * px,
     H = h + 2 * px,
@@ -67,8 +67,8 @@ export function ajouterContour(rgba, w, h, px, couleur) {
     for (let x = 0; x < W; x++) {
       const sx = x - px,
         sy = y - px,
-        solide = sx >= 0 && sx < w && sy >= 0 && sy < h && rgba[(sy * w + sx) * 4 + 3] >= 128;
-      g[y * W + x] = solide ? 0 : INF;
+        isSolid = sx >= 0 && sx < w && sy >= 0 && sy < h && rgba[(sy * w + sx) * 4 + 3] >= 128;
+      g[y * W + x] = isSolid ? 0 : INF;
     }
   const m = Math.max(W, H),
     v = new Int32Array(m),
@@ -88,7 +88,7 @@ export function ajouterContour(rgba, w, h, px, couleur) {
     for (let x = 0; x < W; x++) g[y * W + x] = rowD[x];
   }
   const out = new Uint8ClampedArray(n * 4),
-    [cr, cg, cb] = couleur;
+    [cr, cg, cb] = color;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = y * W + x,
@@ -96,13 +96,13 @@ export function ajouterContour(rgba, w, h, px, couleur) {
         ab = Math.min(1, Math.max(0, px + 1 - dist)); // 1 jusqu'à px pixels du design, puis dégradé d'un pixel
       const sx = x - px,
         sy = y - px,
-        dentro = sx >= 0 && sx < w && sy >= 0 && sy < h,
+        inside = sx >= 0 && sx < w && sy >= 0 && sy < h,
         o = i * 4;
       let ad = 0,
         r = 0,
         gg = 0,
         b = 0;
-      if (dentro) {
+      if (inside) {
         const s = (sy * w + sx) * 4;
         ad = rgba[s + 3] / 255;
         r = rgba[s];

@@ -1,0 +1,14 @@
+{
+  "theme": "graphite-menthe",
+  "scheme": "sombre",
+  "mode": "sublimation",
+  "sheet": "8.5x11",
+  "margin": "6,35",
+  "gap": "3",
+  "prix": "12,5",
+  "bord": "2",
+  "bordCol": "#ff0066",
+  "decoupe": true,
+  "placement": "contour",
+  "pdfVec": false
+}

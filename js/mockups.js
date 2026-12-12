@@ -1,5 +1,5 @@
 // Images pour l'annonce (navigateur) : couverture du pack, mockups t-shirt et mug. Tout est dessiné ici, rien n'est envoyé nulle part.
-const TAILLE = 2000;
+const CANVAS_SIZE = 2000;
 
 const canvas = (w, h) => {
   const c = document.createElement('canvas');
@@ -28,42 +28,42 @@ export function luminance(c) {
   return n ? t / n : 0;
 }
 /** Dessine c centré dans la boîte (x, y, w, h), en gardant ses proportions. */
-function pose(g, c, x, y, w, h) {
+function drawPlaced(g, c, x, y, w, h) {
   const k = Math.min(w / c.width, h / c.height),
     dw = c.width * k,
     dh = c.height * k;
   g.imageSmoothingQuality = 'high';
   g.drawImage(c, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
-function fond(g, haut, bas) {
-  const d = g.createLinearGradient(0, 0, 0, TAILLE);
-  d.addColorStop(0, haut);
-  d.addColorStop(1, bas);
+function background(g, top, bottom) {
+  const d = g.createLinearGradient(0, 0, 0, CANVAS_SIZE);
+  d.addColorStop(0, top);
+  d.addColorStop(1, bottom);
   g.fillStyle = d;
-  g.fillRect(0, 0, TAILLE, TAILLE);
+  g.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 }
-function texteCentre(g, t, y, px, poids, couleur, maxW) {
-  let taille = px;
-  g.font = poids + ' ' + taille + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-  while (g.measureText(t).width > maxW && taille > 40) {
-    taille -= 4;
-    g.font = poids + ' ' + taille + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+function drawCenteredText(g, t, y, px, weight, color, maxW) {
+  let size = px;
+  g.font = weight + ' ' + size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  while (g.measureText(t).width > maxW && size > 40) {
+    size -= 4;
+    g.font = weight + ' ' + size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   }
-  g.fillStyle = couleur;
+  g.fillStyle = color;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(t, TAILLE / 2, y);
+  g.fillText(t, CANVAS_SIZE / 2, y);
 }
 
 /** Couverture : grille des designs, nom du pack et nombre de designs. designs : canvas (un par design, au plus 12 affichés). */
-export function couverture(designs, {pack, n, usage, accent = '#2fd4a7'}) {
-  const c = canvas(TAILLE, TAILLE),
+export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
+  const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d');
-  fond(g, '#f7f7f5', '#e7e8e6');
-  texteCentre(g, pack, 190, 150, 700, '#1a1d21', 1700);
-  const montre = designs.slice(0, 12),
-    cols = montre.length <= 4 ? 2 : montre.length <= 9 ? 3 : 4,
-    rows = Math.ceil(montre.length / cols) || 1;
+  background(g, '#f7f7f5', '#e7e8e6');
+  drawCenteredText(g, pack, 190, 150, 700, '#1a1d21', 1700);
+  const shown = designs.slice(0, 12),
+    cols = shown.length <= 4 ? 2 : shown.length <= 9 ? 3 : 4,
+    rows = Math.ceil(shown.length / cols) || 1;
   const zone = {x: 150, y: 330, w: 1700, h: 1280},
     cell = Math.min(zone.w / cols, zone.h / rows),
     gap = 28;
@@ -71,7 +71,7 @@ export function couverture(designs, {pack, n, usage, accent = '#2fd4a7'}) {
     gh = cell * rows,
     ox = zone.x + (zone.w - gw) / 2,
     oy = zone.y + (zone.h - gh) / 2;
-  montre.forEach((d, i) => {
+  shown.forEach((d, i) => {
     const cx = ox + (i % cols) * cell + gap / 2,
       cy = oy + Math.floor(i / cols) * cell + gap / 2,
       s = cell - gap;
@@ -84,13 +84,13 @@ export function couverture(designs, {pack, n, usage, accent = '#2fd4a7'}) {
     g.roundRect(cx, cy, s, s, 36);
     g.fill();
     g.restore();
-    pose(g, d, cx + 24, cy + 24, s - 48, s - 48);
+    drawPlaced(g, d, cx + 24, cy + 24, s - 48, s - 48);
   });
   g.fillStyle = accent;
   g.beginPath();
   g.roundRect(150, 1690, 1700, 190, 95);
   g.fill();
-  texteCentre(
+  drawCenteredText(
     g,
     n + (n > 1 ? ' designs' : ' design') + ' · PNG transparent 300 DPI',
     1760,
@@ -99,18 +99,18 @@ export function couverture(designs, {pack, n, usage, accent = '#2fd4a7'}) {
     '#04271e',
     1500
   );
-  texteCentre(g, usage, 1835, 56, 500, '#04271e', 1500);
+  drawCenteredText(g, usage, 1835, 56, 500, '#04271e', 1500);
   return c;
 }
 
 /** T-shirt : silhouette dessinée, clair ou foncé selon le design, design posé sur la poitrine. */
 function mockupTshirt(design) {
-  const c = canvas(TAILLE, TAILLE),
+  const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d'),
-    sombre = luminance(design) > 170;
-  fond(g, sombre ? '#cfd3d8' : '#eceeee', sombre ? '#b7bcc3' : '#d9dcdd');
-  const coul = sombre ? '#262a31' : '#fbfbfa',
-    ombre = sombre ? '#14161a' : '#dcdedc';
+    dark = luminance(design) > 170;
+  background(g, dark ? '#cfd3d8' : '#eceeee', dark ? '#b7bcc3' : '#d9dcdd');
+  const tone = dark ? '#262a31' : '#fbfbfa',
+    shadow = dark ? '#14161a' : '#dcdedc';
   const P = new Path2D();
   P.moveTo(720, 260);
   P.quadraticCurveTo(1000, 420, 1280, 260);
@@ -129,13 +129,13 @@ function mockupTshirt(design) {
   g.shadowColor = 'rgba(0,0,0,.25)';
   g.shadowBlur = 50;
   g.shadowOffsetY = 24;
-  g.fillStyle = coul;
+  g.fillStyle = tone;
   g.fill(P);
   g.restore();
-  g.strokeStyle = ombre;
+  g.strokeStyle = shadow;
   g.lineWidth = 6;
   g.stroke(P);
-  g.fillStyle = ombre;
+  g.fillStyle = shadow;
   g.beginPath();
   g.moveTo(720, 260);
   g.quadraticCurveTo(1000, 470, 1280, 260);
@@ -148,15 +148,15 @@ function mockupTshirt(design) {
   d.addColorStop(1, 'rgba(0,0,0,.10)');
   g.fillStyle = d;
   g.fill(P);
-  pose(g, design, 680, 640, 640, 760);
+  drawPlaced(g, design, 680, 640, 640, 760);
   return c;
 }
 
 /** Mug : corps cylindrique avec anse, design centré sur le côté (légère courbure par ombrage). */
 function mockupMug(design) {
-  const c = canvas(TAILLE, TAILLE),
+  const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d');
-  fond(g, '#eef0f1', '#d6d9db');
+  background(g, '#eef0f1', '#d6d9db');
   g.save();
   g.fillStyle = 'rgba(0,0,0,.14)';
   g.filter = 'blur(26px)';
@@ -178,12 +178,12 @@ function mockupMug(design) {
     y = 520,
     w = 1120,
     h = 1100;
-  const corps = g.createLinearGradient(x, 0, x + w, 0);
-  corps.addColorStop(0, '#d5d8da');
-  corps.addColorStop(0.2, '#ffffff');
-  corps.addColorStop(0.55, '#fbfbfb');
-  corps.addColorStop(1, '#c9cdd0');
-  g.fillStyle = corps;
+  const body = g.createLinearGradient(x, 0, x + w, 0);
+  body.addColorStop(0, '#d5d8da');
+  body.addColorStop(0.2, '#ffffff');
+  body.addColorStop(0.55, '#fbfbfb');
+  body.addColorStop(1, '#c9cdd0');
+  g.fillStyle = body;
   g.beginPath();
   g.roundRect(x, y, w, h, 60);
   g.fill();
@@ -191,13 +191,13 @@ function mockupMug(design) {
   g.beginPath();
   g.ellipse(x + w / 2, y, w / 2, 60, 0, 0, 7);
   g.fill();
-  pose(g, design, x + 170, y + 190, w - 340, h - 380);
-  const voile = g.createLinearGradient(x, 0, x + w, 0);
-  voile.addColorStop(0, 'rgba(0,0,0,.28)');
-  voile.addColorStop(0.22, 'rgba(0,0,0,0)');
-  voile.addColorStop(0.6, 'rgba(255,255,255,.05)');
-  voile.addColorStop(1, 'rgba(0,0,0,.34)');
-  g.fillStyle = voile;
+  drawPlaced(g, design, x + 170, y + 190, w - 340, h - 380);
+  const veil = g.createLinearGradient(x, 0, x + w, 0);
+  veil.addColorStop(0, 'rgba(0,0,0,.28)');
+  veil.addColorStop(0.22, 'rgba(0,0,0,0)');
+  veil.addColorStop(0.6, 'rgba(255,255,255,.05)');
+  veil.addColorStop(1, 'rgba(0,0,0,.34)');
+  g.fillStyle = veil;
   g.beginPath();
   g.roundRect(x, y, w, h, 60);
   g.fill();
@@ -205,17 +205,17 @@ function mockupMug(design) {
 }
 
 /** Les trois images JPG de l'annonce. designs : canvas non miroir, dans l'ordre du pack. */
-export async function creerImages(designs, opts, cede = async () => {}) {
+export async function createMockupImages(designs, opts, yieldNow = async () => {}) {
   if (!designs.length) return [];
-  const premier = designs[0],
-    sortie = [];
-  for (const [genre, dessiner] of [
-    ['couverture', () => couverture(designs, opts)],
-    ['tshirt', () => mockupTshirt(premier)],
-    ['mug', () => mockupMug(premier)]
+  const first = designs[0],
+    results = [];
+  for (const [mockupKind, draw] of [
+    ['couverture', () => cover(designs, opts)],
+    ['tshirt', () => mockupTshirt(first)],
+    ['mug', () => mockupMug(first)]
   ]) {
-    await cede();
-    sortie.push({genre, blob: await jpeg(dessiner())}); // une image à la fois : le fil principal respire entre les trois
+    await yieldNow();
+    results.push({mockupKind, blob: await jpeg(draw())}); // une image à la fois : le fil principal respire entre les trois
   }
-  return sortie;
+  return results;
 }

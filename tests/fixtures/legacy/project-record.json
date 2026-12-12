@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "savedAt": 1700000000000,
+  "settings": {
+    "sheet": "13x19",
+    "margin": "6,35",
+    "gap": "3",
+    "bord": "2",
+    "bordCol": "#000000",
+    "decoupe": true,
+    "placement": "contour",
+    "pack": "été",
+    "mirror": true
+  },
+  "entries": [
+    {
+      "id": 1,
+      "sourceId": 7,
+      "name": "a",
+      "widthIn": 3,
+      "qty": 5,
+      "rotate": true,
+      "hk": 1.5,
+      "lie": false
+    },
+    {
+      "id": 2,
+      "sourceId": 8,
+      "name": "b",
+      "widthIn": 1.5,
+      "qty": 1,
+      "rotate": false,
+      "hk": 1,
+      "lie": true
+    }
+  ]
+}

@@ -15,9 +15,9 @@ export async function buildPdfRows(
   height,
   getRow,
   dpi = 300,
-  cede = async () => false,
+  yieldNow = async () => false,
   cutPaths = [],
-  vecteurs = null
+  vectors = null
 ) {
   const rgb = deflater(),
     alpha = deflater(),
@@ -35,7 +35,7 @@ export async function buildPdfRows(
     }
     if (++n === BATCH || y === height - 1) {
       await Promise.all([rgb.write(c.subarray(0, n * width * 3)), alpha.write(a.subarray(0, n * width))]);
-      await cede();
+      await yieldNow();
       n = 0;
       const left = Math.min(BATCH, height - y - 1);
       c = new Uint8Array(left * width * 3);
@@ -47,11 +47,11 @@ export async function buildPdfRows(
   const W = pts(width, dpi),
     H = pts(height, dpi);
   let content = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
-  if (vecteurs && vecteurs.ops) content += '\n' + vecteurs.ops;
+  if (vectors && vectors.ops) content += '\n' + vectors.ops;
   const gs =
-    vecteurs && vecteurs.alphas.length
+    vectors && vectors.alphas.length
       ? ' /ExtGState << ' +
-        vecteurs.alphas
+        vectors.alphas
           .map(
             ([f, s]) => '/G' + f + '_' + s + ' << /Type /ExtGState /ca ' + f / 100 + ' /CA ' + s / 100 + ' >>'
           )

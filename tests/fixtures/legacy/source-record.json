@@ -1,0 +1,22 @@
+{
+  "id": 7,
+  "name": "logo7.png",
+  "kind": "raster",
+  "rmbg": true,
+  "tol": 30,
+  "shrink": 1,
+  "contig": true,
+  "trim": false,
+  "feather": 1,
+  "fixSeuil": true,
+  "fixNet": true,
+  "fixDebruit": 1,
+  "fixNettete": 2,
+  "usesvg": true,
+  "vopts": {
+    "ncol": 16
+  },
+  "maskRuns": null,
+  "manual": 0,
+  "traced": null
+}

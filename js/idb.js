@@ -1,7 +1,7 @@
 // Stockage local du projet (IndexedDB). Les données restent sur l'appareil, rien n'est envoyé.
 
 const STORES = ['project', 'sources']; // le projet en cours : vidé par « Nouveau projet »
-const AUTRES = ['library', 'libmeta']; // versions, copies, modèles : jamais vidés par clear()
+const UNCLEARED_STORES = ['library', 'libmeta']; // versions, copies, modèles : jamais vidés par clear()
 
 /** Ouvre la base et renvoie {put, get, del, clear, all}, ou lance une erreur si le navigateur la refuse. */
 export function openStore(name = 'gang-sheet-generator') {
@@ -12,7 +12,7 @@ export function openStore(name = 'gang-sheet-generator') {
     }
     const req = indexedDB.open(name, 2);
     req.onupgradeneeded = () => {
-      for (const s of [...STORES, ...AUTRES])
+      for (const s of [...STORES, ...UNCLEARED_STORES])
         if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
     };
     req.onerror = () => reject(req.error || new Error('stockage local refusé'));

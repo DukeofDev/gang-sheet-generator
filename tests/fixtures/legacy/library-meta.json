@@ -1,0 +1,26 @@
+[
+  {
+    "id": "vloyw3vu0dfrkn",
+    "type": "version",
+    "nom": "Version du 12 déc.",
+    "date": 1700000001000,
+    "nbDesigns": 2,
+    "octets": 8
+  },
+  {
+    "id": "cloyw3wlsu8oh7",
+    "type": "copie",
+    "nom": "Mon pack (copie)",
+    "date": 1700000002000,
+    "nbDesigns": 2,
+    "octets": 8
+  },
+  {
+    "id": "mloyw3xdku0595",
+    "type": "modele",
+    "nom": "Modèle mug",
+    "date": 1700000003000,
+    "nbDesigns": 2,
+    "octets": 8
+  }
+]

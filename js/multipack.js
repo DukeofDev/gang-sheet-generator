@@ -157,7 +157,7 @@ export function planSheet({pageW, pageH, margin, gap, designs}) {
     if (!(qty > 0) || !(d.w > 0) || !(d.h > 0)) continue;
     const fits = A > 0 && B > 0 && ((d.w <= A && d.h <= B) || (d.rotate && d.h <= A && d.w <= B));
     if (fits) live.push({...d, qty});
-    else unplaced.push({id: d.id, count: qty, reason: 'trop-grand'});
+    else unplaced.push({id: d.id, count: qty, reason: 'too-large'});
   }
   const raw = !live.length ? [] : live.length === 1 ? packOne(live[0], A, B, gap) : packMany(live, A, B, gap);
   const pages = raw.map(items => {

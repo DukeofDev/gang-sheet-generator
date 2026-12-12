@@ -71,11 +71,11 @@ export function autoMask(img, tol) {
     if (W > 1) seeds.push(y * W + W - 1);
   }
   const bins = new Map();
-  let opaque = 0;
+  let isOpaque = 0;
   for (const i of seeds) {
     const o = i * 4;
     if (d[o + 3] < 16) continue;
-    opaque++;
+    isOpaque++;
     const k = ((d[o] >> 4) << 8) | ((d[o + 1] >> 4) << 4) | (d[o + 2] >> 4),
       e = bins.get(k);
     if (e) {
@@ -85,7 +85,7 @@ export function autoMask(img, tol) {
       e[3] += d[o + 2];
     } else bins.set(k, [1, d[o], d[o + 1], d[o + 2]]);
   }
-  if (opaque < seeds.length * 0.3) return m; // le fond est déjà transparent
+  if (isOpaque < seeds.length * 0.3) return m; // le fond est déjà transparent
   let best = null;
   for (const e of bins.values()) if (!best || e[0] > best[0]) best = e;
   flood(img, m, seeds, [best[1] / best[0], best[2] / best[0], best[3] / best[0]], tol, 0, true);

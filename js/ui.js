@@ -1,21 +1,21 @@
 // Présentation : thèmes, onglets, toasts, feuille de réglages, zoom, contrôle avant export. Aucune logique d'impression ici.
-import {jauge} from './jauge.js';
-import {estimerCout, parsePrix} from './cout.js';
+import {gauge} from './gauge.js';
+import {estimateCost, parsePrice} from './cost.js';
 import {THEMES, tokens} from './themes.js';
-import {chargerPrefs, enregistrerPrefs, MODES, reglagesDuMode} from './prefs.js';
-import {checklist, contenuZip} from './preparation.js';
+import {loadPrefs, savePrefs, MODES, modeSettings} from './prefs.js';
+import {checklist, zipContents} from './preparation.js';
 import {parseNum, fmt} from './units.js';
 
 const $ = id => document.getElementById(id);
-const stockage = (() => {
+const storage = (() => {
   try {
     return window.localStorage;
   } catch {
     return null;
   }
 })();
-export const prefs = chargerPrefs(stockage);
-const sauve = () => enregistrerPrefs(stockage, prefs);
+export const prefs = loadPrefs(storage);
+const persistPrefs = () => savePrefs(storage, prefs);
 const fire = (el, type) => el.dispatchEvent(new Event(type, {bubbles: true}));
 let api = null;
 
@@ -32,7 +32,7 @@ export const buzz = (ms = 12) => {
 const mq = window.matchMedia
   ? window.matchMedia('(prefers-color-scheme: dark)')
   : {matches: false, addEventListener() {}};
-const schemeNow = () => (prefs.scheme === 'auto' ? (mq.matches ? 'sombre' : 'clair') : prefs.scheme);
+const schemeNow = () => (prefs.scheme === 'auto' ? (mq.matches ? 'dark' : 'light') : prefs.scheme);
 function applyTheme() {
   const s = schemeNow(),
     k = tokens(prefs.theme, s),
@@ -42,7 +42,7 @@ function applyTheme() {
     bg: k.bg,
     card: k.card,
     ink: k.ink,
-    mute: k.mute,
+    muted: k.muted,
     line: k.line,
     acc: k.acc,
     accink: k.accink,
@@ -67,11 +67,11 @@ function initThemes() {
     b.dataset.theme = t.id;
     b.setAttribute('role', 'radio');
     b.innerHTML = '<i></i><span></span>';
-    b.querySelector('i').style.background = t.clair.acc;
+    b.querySelector('i').style.background = t.light.acc;
     b.querySelector('span').textContent = t.label;
     b.addEventListener('click', () => {
       prefs.theme = t.id;
-      sauve();
+      persistPrefs();
       applyTheme();
       buzz();
     });
@@ -80,7 +80,7 @@ function initThemes() {
   for (const b of document.querySelectorAll('#schemeseg .segb'))
     b.addEventListener('click', () => {
       prefs.scheme = b.dataset.scheme;
-      sauve();
+      persistPrefs();
       applyTheme();
     });
   const box = $('themes'),
@@ -192,17 +192,17 @@ function initSettings() {
     });
     t.addEventListener('input', () => {
       prefs[id] = t.value;
-      sauve();
+      persistPrefs();
     });
   }
   sel.addEventListener('change', () => {
     prefs.sheet = sel.value;
-    sauve();
+    persistPrefs();
     syncControls();
   });
   const setCol = c => {
-    prefs.bordCol = c;
-    sauve();
+    prefs.outlineColor = c;
+    persistPrefs();
     syncControls();
     fire($('bord'), 'change');
   };
@@ -213,16 +213,16 @@ function initSettings() {
     });
   $('bordpick').addEventListener('input', () => setCol($('bordpick').value));
   $('decoupe').addEventListener('change', () => {
-    prefs.decoupe = $('decoupe').checked;
-    sauve();
+    prefs.cutLines = $('decoupe').checked;
+    persistPrefs();
   });
   $('pdfvec').addEventListener('change', () => {
     prefs.pdfVec = $('pdfvec').checked;
-    sauve();
+    persistPrefs();
   });
   $('serre').addEventListener('change', () => {
     prefs.placement = $('serre').checked ? 'contour' : 'rect';
-    sauve();
+    persistPrefs();
     fire($('bord'), 'change');
   });
   $('bord').addEventListener('input', () => syncControls());
@@ -238,13 +238,13 @@ export function syncControls() {
       $(id + '_v').textContent = fmt(v) + ' mm';
     }
   }
-  const bc = (prefs.bordCol || '#ffffff').toLowerCase(),
+  const bc = (prefs.outlineColor || '#ffffff').toLowerCase(),
     std = bc === '#ffffff' || bc === '#000000';
   for (const b of $('bordcol').querySelectorAll('button'))
     b.setAttribute('aria-checked', String(b.dataset.c === bc));
   $('bordpickl').setAttribute('aria-checked', String(!std));
   if (!std) $('bordpick').value = bc;
-  $('decoupe').checked = !!prefs.decoupe;
+  $('decoupe').checked = !!prefs.cutLines;
   $('serre').checked = prefs.placement === 'contour';
   $('pdfvec').checked = prefs.pdfVec !== false;
   $('bordcol').hidden = !(parseNum($('bord').value) > 0);
@@ -262,12 +262,12 @@ export function applyDefaults() {
   $('customRow').hidden = sel.value !== 'custom';
   $('margin').value = prefs.margin;
   $('gap').value = prefs.gap;
-  $('bord').value = prefs.bord || '0';
-  $('mirror').checked = reglagesDuMode(prefs.mode).mirror;
+  $('bord').value = prefs.outline || '0';
+  $('mirror').checked = modeSettings(prefs.mode).mirror;
   syncControls();
 }
 /** Applique une recette : mode, feuille, miroir, marges, espace et exports (tout se recalcule tout de suite). */
-export function appliquerReglages(r) {
+export function applyRecipeSettings(r) {
   prefs.mode = r.mode;
   $('mirror').checked = r.mirror;
   fire($('mirror'), 'change');
@@ -278,12 +278,12 @@ export function appliquerReglages(r) {
       $(id).value = r[id];
       fire($(id), 'input');
     }
-  if (r.bordCol) {
-    prefs.bordCol = r.bordCol;
+  if (r.outlineColor) {
+    prefs.outlineColor = r.outlineColor;
     fire($('bord'), 'change');
   }
-  if (r.decoupe !== undefined) {
-    prefs.decoupe = !!r.decoupe;
+  if (r.cutLines !== undefined) {
+    prefs.cutLines = !!r.cutLines;
     fire($('decoupe'), 'change');
   }
   if (r.placement) {
@@ -297,22 +297,22 @@ export function appliquerReglages(r) {
     ['psd', 'outpsd'],
     ['pdf', 'outpdf']
   ]) {
-    $(id).checked = !!r.sorties[k];
+    $(id).checked = !!r.outputs[k];
     fire($(id), 'change');
   }
-  sauve();
+  persistPrefs();
   syncControls();
 }
 function initMode() {
   for (const b of document.querySelectorAll('#modeSeg .segb'))
     b.addEventListener('click', () => {
       prefs.mode = b.dataset.mode;
-      const r = reglagesDuMode(prefs.mode);
+      const r = modeSettings(prefs.mode);
       $('mirror').checked = r.mirror;
       fire($('mirror'), 'change');
       $('sheet').value = r.sheet;
       fire($('sheet'), 'change');
-      sauve();
+      persistPrefs();
       syncControls();
       buzz();
       toast(
@@ -411,7 +411,7 @@ function initZoom() {
       if (moved > 8) suppress = true;
     }
   });
-  const fin = e => {
+  const endGesture = e => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
     if (!pts.size && e.type === 'pointerup' && moved < 8 && Date.now() - t0 < 350) {
@@ -423,8 +423,8 @@ function initZoom() {
     }
     if (pts.size < 2) d0 = 0;
   };
-  wrap.addEventListener('pointerup', fin);
-  wrap.addEventListener('pointercancel', fin);
+  wrap.addEventListener('pointerup', endGesture);
+  wrap.addEventListener('pointercancel', endGesture);
   wrap.addEventListener(
     'click',
     e => {
@@ -444,8 +444,8 @@ function renderPack(s) {
     ? s.designs +
       (s.designs > 1 ? ' designs' : ' design') +
       ' · ' +
-      s.exemplaires +
-      (s.exemplaires > 1 ? ' exemplaires' : ' exemplaire')
+      s.copies +
+      (s.copies > 1 ? ' exemplaires' : ' exemplaire')
     : 'Importe tes designs';
   const chips = $('sumChips');
   chips.textContent = '';
@@ -465,16 +465,16 @@ function renderPack(s) {
   $('sumBar').parentElement.setAttribute('aria-valuenow', String(Math.round(fill)));
   if (s.pages) add(fmt(Math.round(fill * 10) / 10) + ' % rempli');
   document.body.classList.toggle('has-designs', s.designs > 0);
-  $('dotPack').hidden = !s.nbProblemes;
+  $('dotPack').hidden = !s.problemCount;
 }
-function renderJauge(s) {
-  const j = jauge(s),
+function renderGauge(s) {
+  const j = gauge(s),
     g = $('gauge');
   g.hidden = !j.visible;
   if (!j.visible) return;
-  $('gaugetxt').textContent = j.texte;
+  $('gaugetxt').textContent = j.text;
   $('gaugebar').style.width = j.pct + '%';
-  g.dataset.niveau = j.niveau;
+  g.dataset.level = j.level;
 }
 function renderMini(s) {
   const w = $('miniwrap'),
@@ -510,20 +510,20 @@ function renderExport(s) {
   ul.textContent = '';
   for (const r of checklist({
     designs: s.designs,
-    exemplaires: s.exemplaires,
+    copies: s.copies,
     pages: s.pages,
-    aDetourer: s.aDetourer,
-    dpiBas: s.dpiBas,
-    tropGrands: s.tropGrands,
+    needsCutout: s.needsCutout,
+    lowDpi: s.lowDpi,
+    tooLarge: s.tooLarge,
     mode: prefs.mode,
     mirror: s.mirror,
-    nomPack: $('pack').value
+    packName: $('pack').value
   })) {
     const li = document.createElement('li');
     li.className = 'chk ' + (r.ok ? 'ok' : 'bad');
     li.innerHTML = '<span class="mk"></span><span class="tx"></span><span class="go"></span>';
     li.querySelector('.mk').textContent = r.ok ? '✓' : '!';
-    li.querySelector('.tx').textContent = r.texte;
+    li.querySelector('.tx').textContent = r.text;
     if (!r.ok) {
       li.querySelector('.go').textContent = '›';
       li.tabIndex = 0;
@@ -532,7 +532,7 @@ function renderExport(s) {
         if (r.id === 'nom') {
           $('pack').focus();
           $('pack').select();
-        } else goTab(r.ecran);
+        } else goTab(r.screen);
       };
       li.addEventListener('click', go);
       li.addEventListener('keydown', e => {
@@ -544,7 +544,7 @@ function renderExport(s) {
     }
     ul.append(li);
   }
-  if (!mockTouche) $('zmock').checked = s.zipDesigns.length > 0 && s.zipDesigns.length <= 12; // coché d'office seulement si le pack est léger
+  if (!mockEdited) $('zmock').checked = s.zipDesigns.length > 0 && s.zipDesigns.length <= 12; // coché d'office seulement si le pack est léger
   const o = {
     indiv: $('zindiv').checked,
     svg: $('zsvg').checked,
@@ -554,9 +554,9 @@ function renderExport(s) {
     mock: $('zmock').checked
   };
   const files = s.pages
-    ? contenuZip({
-        pack: s.nomExport,
-        feuille: s.sheetId,
+    ? zipContents({
+        pack: s.exportBaseName,
+        sheet: s.sheetId,
         pages: s.pages,
         mirror: s.mirror,
         designs: s.zipDesigns,
@@ -567,7 +567,7 @@ function renderExport(s) {
   zl.textContent = '';
   for (const f of files) {
     const li = document.createElement('li');
-    li.textContent = f.nom;
+    li.textContent = f.name;
     zl.append(li);
   }
   $('zipsum').textContent = files.length
@@ -575,53 +575,53 @@ function renderExport(s) {
     : 'Coche au moins un type de fichier.';
   $('zip').dataset.empty = files.length ? '' : '1';
 }
-const argent = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' $';
-function renderCout(s) {
-  const prix = parsePrix($('prix').value),
+const formatMoney = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' $';
+function renderCost(s) {
+  const price = parsePrice($('prix').value),
     ul = $('coutlist');
   ul.textContent = '';
   const r =
-    prix === null || !s.pages
+    price === null || !s.pages
       ? null
-      : estimerCout({
-          prixFeuille: prix,
+      : estimateCost({
+          sheetPrice: price,
           pages: s.pages,
-          aireFeuilleIn2: s.aireFeuilleIn2,
-          designs: s.coutDesigns
+          sheetAreaIn2: s.sheetAreaIn2,
+          designs: s.costDesigns
         });
   if (!r) {
     $('coutres').textContent =
-      $('prix').value.trim() && prix === null
+      $('prix').value.trim() && price === null
         ? 'Prix invalide : écris un nombre, comme 12,50.'
         : "Entre le prix d'une feuille pour voir le coût de ton pack.";
     return;
   }
   $('coutres').textContent =
-    argent(r.total) +
+    formatMoney(r.total) +
     ' pour ' +
     s.pages +
     (s.pages > 1 ? ' feuilles' : ' feuille') +
     ' · ' +
-    argent(r.parCopieMoyenne) +
+    formatMoney(r.averagePerCopy) +
     ' par copie en moyenne · ' +
-    r.pertePct +
+    r.wastePct +
     ' % de la surface sans design.';
   for (const d of r.designs) {
     const li = document.createElement('li');
-    li.textContent = d.nom + ' : ' + argent(d.parCopie) + ' par copie';
+    li.textContent = d.name + ' : ' + formatMoney(d.perCopy) + ' par copie';
     ul.append(li);
   }
 }
-let mockTouche = false; // dès que la personne coche ou décoche elle-même, on ne touche plus à la case
+let mockEdited = false; // dès que la personne coche ou décoche elle-même, on ne touche plus à la case
 export function refresh() {
   if (!api) return;
   const s = api.state();
   renderPack(s);
   renderMini(s);
-  renderJauge(s);
+  renderGauge(s);
   renderPages(s);
   renderExport(s);
-  renderCout(s);
+  renderCost(s);
   syncControls();
 }
 
@@ -730,11 +730,11 @@ export function makeSwipe(inner, {left, right}) {
   });
   const end = () => {
     if (x0 === null) return;
-    const fait = on;
+    const completed = on;
     x0 = null;
     inner.style.transition = '';
     inner.style.transform = '';
-    if (fait) {
+    if (completed) {
       inner.dataset.swiped = '1';
       setTimeout(() => delete inner.dataset.swiped, 50);
       if (dx < -80) left();
@@ -818,16 +818,16 @@ export function initUi(a) {
   for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.go));
   $('miniwrap').addEventListener('click', () => goTab('sheet'));
   $('gauge').addEventListener('click', () => goTab('sheet'));
-  $('prix').value = prefs.prix || '';
+  $('prix').value = prefs.price || '';
   $('prix').addEventListener('input', () => {
-    prefs.prix = $('prix').value;
-    sauve();
+    prefs.price = $('prix').value;
+    persistPrefs();
     refresh();
   });
   $('fab').addEventListener('click', () => $('file').click());
   for (const id of ['zindiv', 'zsvg', 'outpng', 'outpsd', 'outpdf', 'zmock'])
     $(id).addEventListener('change', () => {
-      if (id === 'zmock') mockTouche = true;
+      if (id === 'zmock') mockEdited = true;
       refresh();
     });
   $('pack').addEventListener('input', refresh);

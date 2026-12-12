@@ -85,9 +85,9 @@ test("rotation automatique quand c'est la seule façon de rentrer", () => {
     {id: 'a', w: 3000, h: 400, qty: 2, rotate: true},
     {id: 'b', w: 500, h: 500, qty: 2, rotate: true}
   ]);
-  const longs = r.pages.flatMap(p => p.items).filter(i => i.id === 'a');
-  assert.equal(longs.length, 2);
-  assert.ok(longs.every(i => i.rot && i.w === 400 && i.h === 3000));
+  const placedCopies = r.pages.flatMap(p => p.items).filter(i => i.id === 'a');
+  assert.equal(placedCopies.length, 2);
+  assert.ok(placedCopies.every(i => i.rot && i.w === 400 && i.h === 3000));
   verify(r.pages);
 });
 
@@ -96,13 +96,13 @@ test('rotation désactivée : un design trop long est refusé, pas tourné', () 
     {id: 'a', w: 3000, h: 400, qty: 2, rotate: false},
     {id: 'b', w: 500, h: 500, qty: 1, rotate: true}
   ]);
-  assert.deepEqual(r.unplaced, [{id: 'a', count: 2, reason: 'trop-grand'}]);
+  assert.deepEqual(r.unplaced, [{id: 'a', count: 2, reason: 'too-large'}]);
   assert.equal(count(r.pages), 1);
 });
 
 test('un design plus grand que la feuille est signalé', () => {
   const r = plan([{id: 'x', w: 2600, h: 3400, qty: 1, rotate: true}]);
-  assert.equal(r.unplaced[0].reason, 'trop-grand');
+  assert.equal(r.unplaced[0].reason, 'too-large');
   assert.equal(r.pages.length, 0);
 });
 

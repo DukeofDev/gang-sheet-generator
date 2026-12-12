@@ -15,9 +15,9 @@ function check(items, areaW, areaH, gap) {
     for (let j = i + 1; j < items.length; j++) {
       const a = items[i],
         b = items[j];
-      const apart =
+      const farApart =
         a.x + a.w + gap <= b.x || b.x + b.w + gap <= a.x || a.y + a.h + gap <= b.y || b.y + b.h + gap <= a.y;
-      assert.ok(apart, 'trop proches ou chevauchés : ' + JSON.stringify([a, b]));
+      assert.ok(farApart, 'trop proches ou chevauchés : ' + JSON.stringify([a, b]));
     }
 }
 

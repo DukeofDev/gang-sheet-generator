@@ -74,7 +74,7 @@ export function toPlanes(rgba, w, h) {
  * @param items [{x, y, sprite:{w,h,p:[R,G,B,A]}, name?}] ; des copies peuvent partager le même sprite (calculé une seule fois)
  * @returns Blob image/vnd.adobe.photoshop (300 DPI)
  */
-function* construire(pageW, pageH, items) {
+function* buildPsdChunks(pageW, pageH, items) {
   const cache = new Map();
   const encoded = s => {
     if (!cache.has(s)) {
@@ -206,14 +206,14 @@ function* construire(pageW, pageH, items) {
 
 /** Version directe : tout d'un coup. */
 export function buildPSD(pageW, pageH, items) {
-  const g = construire(pageW, pageH, items);
+  const g = buildPsdChunks(pageW, pageH, items);
   for (let r = g.next(); ; r = g.next()) if (r.done) return r.value;
 }
 /** Même fichier, en rendant la main au navigateur de temps en temps (`cede` : async () => bool). */
-export async function buildPSDAsync(pageW, pageH, items, cede) {
-  const g = construire(pageW, pageH, items);
+export async function buildPSDAsync(pageW, pageH, items, yieldNow) {
+  const g = buildPsdChunks(pageW, pageH, items);
   for (let r = g.next(); ; r = g.next()) {
     if (r.done) return r.value;
-    await cede();
+    await yieldNow();
   }
 }

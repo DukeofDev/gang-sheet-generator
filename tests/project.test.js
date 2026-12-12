@@ -13,8 +13,8 @@ const src = (id, extra = {}) => ({
   contig: true,
   trim: true,
   feather: 2,
-  usesvg: false,
-  vopts: {ncol: 16, simp: 40, minArea: 10, noise: 2},
+  useSvg: false,
+  vectorOptions: {ncol: 16, simp: 40, minArea: 10, noise: 2},
   mask: Uint8Array.from([1, 1, 0, 0, 1]),
   manual: 2,
   traced: null,
@@ -171,13 +171,13 @@ test("l'étirement (hauteur déliée) et le cadenas sont enregistrés et relus ;
   const rec = packProject({
     settings: {},
     entries: [
-      {id: 1, source: {id: 7}, name: 'a', widthIn: 3, qty: 5, rotate: true, hk: 1.5, lie: false},
+      {id: 1, source: {id: 7}, name: 'a', widthIn: 3, qty: 5, rotate: true, heightScale: 1.5, linked: false},
       {id: 2, source: {id: 8}, name: 'b', widthIn: 2, qty: 1, rotate: false}
     ]
   });
   const back = readProject(JSON.parse(JSON.stringify(rec)));
   assert.deepEqual(
-    back.entries.map(e => [e.hk, e.lie]),
+    back.entries.map(e => [e.heightScale, e.linked]),
     [
       [1.5, false],
       [1, true]
@@ -187,12 +187,12 @@ test("l'étirement (hauteur déliée) et le cadenas sont enregistrés et relus ;
     schema: SCHEMA,
     settings: {},
     entries: [
-      {id: 1, sourceId: 1, name: 'x', widthIn: 2, qty: 1, hk: -3, lie: 'non'},
-      {id: 2, sourceId: 1, name: 'y', widthIn: 2, qty: 1, hk: 99}
+      {id: 1, sourceId: 1, name: 'x', widthIn: 2, qty: 1, heightScale: -3, linked: 'non'},
+      {id: 2, sourceId: 1, name: 'y', widthIn: 2, qty: 1, heightScale: 99}
     ]
   });
   assert.deepEqual(
-    fou.entries.map(e => [e.hk, e.lie]),
+    fou.entries.map(e => [e.heightScale, e.linked]),
     [
       [1, true],
       [1, true]

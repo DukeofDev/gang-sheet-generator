@@ -1,6 +1,7 @@
 // Sauvegarde automatique du projet : mise en forme des enregistrements et écriture ciblée.
 // Rien ne quitte l'appareil : le stockage est l'IndexedDB du navigateur (voir idb.js).
 import {rleEncode} from './maskrle.js';
+import {upgradeProjectRecord} from './legacy.js';
 
 export const SCHEMA = 1;
 
@@ -17,12 +18,12 @@ export function packSource(s) {
     contig: !!s.contig,
     trim: !!s.trim,
     feather: s.feather,
-    fixSeuil: !!s.fixSeuil,
-    fixNet: !!s.fixNet,
-    fixDebruit: s.fixDebruit || 0,
-    fixNettete: s.fixNettete || 0,
-    usesvg: !!s.usesvg,
-    vopts: {...s.vopts},
+    fixAlphaThreshold: !!s.fixAlphaThreshold,
+    fixDust: !!s.fixDust,
+    fixDenoise: s.fixDenoise || 0,
+    fixSharpen: s.fixSharpen || 0,
+    useSvg: !!s.useSvg,
+    vectorOptions: {...s.vectorOptions},
     maskRuns: s.mask ? rleEncode(s.mask) : null,
     manual: s.manual || 0,
     traced: s.traced ? {...s.traced} : null
@@ -41,15 +42,16 @@ export function packProject({settings, entries}) {
       widthIn: e.widthIn,
       qty: e.qty,
       rotate: !!e.rotate,
-      hk: e.hk > 0 ? e.hk : 1,
-      lie: e.lie !== false
+      heightScale: e.heightScale > 0 ? e.heightScale : 1,
+      linked: e.linked !== false
     }))
   };
 }
 
 const str = v => (typeof v === 'string' ? v : undefined);
 /** Relit un enregistrement : null s'il est d'une autre version ou abîmé, sinon valeurs remises dans des limites sûres. */
-export function readProject(rec) {
+export function readProject(stored) {
+  const rec = upgradeProjectRecord(stored);
   if (!rec || rec.schema !== SCHEMA || !Array.isArray(rec.entries)) return null;
   const s = rec.settings || {};
   const settings = {
@@ -60,9 +62,9 @@ export function readProject(rec) {
     gap: str(s.gap),
     pack: str(s.pack),
     bg: str(s.bg),
-    bord: str(s.bord),
-    bordCol: str(s.bordCol),
-    decoupe: typeof s.decoupe === 'boolean' ? s.decoupe : undefined,
+    outline: str(s.outline),
+    outlineColor: str(s.outlineColor),
+    cutLines: typeof s.cutLines === 'boolean' ? s.cutLines : undefined,
     placement: s.placement === 'contour' || s.placement === 'rect' ? s.placement : undefined,
     mirror: typeof s.mirror === 'boolean' ? s.mirror : undefined,
     outputs: Array.isArray(s.outputs) ? s.outputs.filter(x => ['psd', 'png', 'pdf'].includes(x)) : undefined
@@ -75,8 +77,8 @@ export function readProject(rec) {
     widthIn: e.widthIn > 0 ? +e.widthIn : 2,
     qty: Math.max(0, Math.floor(+e.qty) || 0),
     rotate: !!e.rotate,
-    hk: e.hk >= 0.2 && e.hk <= 5 ? +e.hk : 1,
-    lie: e.lie !== false
+    heightScale: e.heightScale >= 0.2 && e.heightScale <= 5 ? +e.heightScale : 1,
+    linked: e.linked !== false
   }));
   return {savedAt: rec.savedAt || 0, settings, entries};
 }

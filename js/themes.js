@@ -1,21 +1,21 @@
 // Thèmes : fond toujours neutre, un seul accent par thème. Les couleurs vivent ici pour que les tests vérifient les contrastes.
 export const DEFAULT_THEME = 'graphite-menthe';
 
-const NEUTRE = {
-  clair: {
+const NEUTRAL_BASE = {
+  light: {
     bg: '#f3f4f5',
     card: '#ffffff',
     ink: '#1a1d21',
-    mute: '#596069',
+    muted: '#596069',
     line: '#dde0e4',
     ck1: '#ffffff',
     ck2: '#dfe2e6'
   },
-  sombre: {
+  dark: {
     bg: '#141517',
     card: '#1e2023',
     ink: '#eceef0',
-    mute: '#a1a7af',
+    muted: '#a1a7af',
     line: '#2e3237',
     ck1: '#8d929b',
     ck2: '#767b85'
@@ -27,38 +27,38 @@ export const THEMES = [
   {
     id: 'graphite-menthe',
     label: 'Graphite menthe',
-    clair: {acc: '#2fd4a7', accink: '#04271e', accText: '#00694f'},
-    sombre: {acc: '#3fe0b4', accink: '#04271e', accText: '#3fe0b4'}
+    light: {acc: '#2fd4a7', accink: '#04271e', accText: '#00694f'},
+    dark: {acc: '#3fe0b4', accink: '#04271e', accText: '#3fe0b4'}
   },
   {
     id: 'chaud-famille',
     label: 'Chaud famille',
-    clair: {acc: '#f4a14a', accink: '#2e1800', accText: '#8f4a00'},
-    sombre: {acc: '#f7b062', accink: '#2e1800', accText: '#f7b062'}
+    light: {acc: '#f4a14a', accink: '#2e1800', accText: '#8f4a00'},
+    dark: {acc: '#f7b062', accink: '#2e1800', accText: '#f7b062'}
   },
   {
     id: 'foret-douce',
     label: 'Forêt douce',
-    clair: {acc: '#8cd19b', accink: '#0f2a17', accText: '#2a6a3b'},
-    sombre: {acc: '#9bdba9', accink: '#0f2a17', accText: '#9bdba9'}
+    light: {acc: '#8cd19b', accink: '#0f2a17', accText: '#2a6a3b'},
+    dark: {acc: '#9bdba9', accink: '#0f2a17', accText: '#9bdba9'}
   },
   {
     id: 'bord-de-mer',
     label: 'Bord de mer',
-    clair: {acc: '#5cc0dc', accink: '#04222c', accText: '#0a6580'},
-    sombre: {acc: '#6dcbe5', accink: '#04222c', accText: '#6dcbe5'}
+    light: {acc: '#5cc0dc', accink: '#04222c', accText: '#0a6580'},
+    dark: {acc: '#6dcbe5', accink: '#04222c', accText: '#6dcbe5'}
   },
   {
     id: 'lavande',
     label: 'Lavande',
-    clair: {acc: '#b7a0f2', accink: '#1d1140', accText: '#5a3fb0'},
-    sombre: {acc: '#c4b1f6', accink: '#1d1140', accText: '#c4b1f6'}
+    light: {acc: '#b7a0f2', accink: '#1d1140', accText: '#5a3fb0'},
+    dark: {acc: '#c4b1f6', accink: '#1d1140', accText: '#c4b1f6'}
   },
   {
     id: 'framboise',
     label: 'Framboise',
-    clair: {acc: '#f2698f', accink: '#3a0618', accText: '#b3174e'},
-    sombre: {acc: '#f57fa1', accink: '#3a0618', accText: '#f57fa1'}
+    light: {acc: '#f2698f', accink: '#3a0618', accText: '#b3174e'},
+    dark: {acc: '#f57fa1', accink: '#3a0618', accText: '#f57fa1'}
   }
 ];
 
@@ -66,8 +66,8 @@ export const themeById = id => THEMES.find(t => t.id === id) || THEMES[0];
 
 /** Toutes les couleurs d'un thème pour un schéma 'clair' ou 'sombre'. */
 export const tokens = (id, scheme) => ({
-  ...NEUTRE[scheme === 'sombre' ? 'sombre' : 'clair'],
-  ...themeById(id)[scheme === 'sombre' ? 'sombre' : 'clair']
+  ...NEUTRAL_BASE[scheme === 'dark' ? 'dark' : 'light'],
+  ...themeById(id)[scheme === 'dark' ? 'dark' : 'light']
 });
 
 const lin = c => {

@@ -1,35 +1,35 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {listing} from '../js/listing.js';
-import {nomMockup, nomListing} from '../js/noms-fichiers.js';
-import {contenuZip} from '../js/preparation.js';
+import {mockupFileName, listingFileName} from '../js/file-names.js';
+import {zipContents} from '../js/preparation.js';
 
 const base = {
   pack: 'Tarot Sarcastique FR',
   mode: 'sublimation',
   mirror: true,
-  feuille: '13 × 19 po',
+  sheet: '13 × 19 po',
   pages: 2,
   designs: [
-    {nom: 'Le Fou', widthIn: 3, vectoriel: false},
-    {nom: 'La Lune', widthIn: 4, vectoriel: true},
-    {nom: 'Hécate', widthIn: 3, vectoriel: false}
+    {name: 'Le Fou', widthIn: 3, vector: false},
+    {name: 'La Lune', widthIn: 4, vector: true},
+    {name: 'Hécate', widthIn: 3, vector: false}
   ],
   options: {indiv: true, svg: true, png: true, psd: false, pdf: true}
 };
 
 test('titre : nom du pack, nombre de designs, usage — 140 caractères au plus', () => {
   const l = listing(base);
-  assert.ok(l.titre.length <= 140);
-  assert.match(l.titre, /Tarot Sarcastique FR/);
-  assert.match(l.titre, /3 designs/);
-  assert.match(l.titre, /[Ss]ublimation/);
+  assert.ok(l.title.length <= 140);
+  assert.match(l.title, /Tarot Sarcastique FR/);
+  assert.match(l.title, /3 designs/);
+  assert.match(l.title, /[Ss]ublimation/);
   const long = listing({...base, pack: 'Un nom de pack vraiment très très long '.repeat(8)});
-  assert.ok(long.titre.length <= 140);
+  assert.ok(long.title.length <= 140);
 });
 test('DTF : le titre parle de DTF et ne mentionne pas le miroir', () => {
   const l = listing({...base, mode: 'dtf', mirror: false});
-  assert.match(l.titre, /DTF/);
+  assert.match(l.title, /DTF/);
   assert.doesNotMatch(l.description, /miroir/i);
 });
 test("sublimation en miroir : la description l'explique", () => {
@@ -45,13 +45,13 @@ test('la description reflète exactement ce que contient le pack', () => {
   assert.match(d, /SVG/);
   assert.match(d, /PDF/);
   assert.doesNotMatch(d, /PSD/);
-  const sans = listing({
+  const withoutSvg = listing({
     ...base,
     options: {indiv: false, svg: false, png: true, psd: true, pdf: false}
   }).description;
-  assert.doesNotMatch(sans, /SVG/);
-  assert.match(sans, /PSD/);
-  assert.doesNotMatch(sans, /PNG individuels/);
+  assert.doesNotMatch(withoutSvg, /SVG/);
+  assert.match(withoutSvg, /PSD/);
+  assert.doesNotMatch(withoutSvg, /PNG individuels/);
 });
 test('la description liste les designs avec leur taille', () => {
   const d = listing(base).description;
@@ -60,9 +60,9 @@ test('la description liste les designs avec leur taille', () => {
 });
 test('longue liste de designs : résumée, jamais interminable', () => {
   const designs = Array.from({length: 40}, (_, i) => ({
-    nom: 'Design ' + (i + 1),
+    name: 'Design ' + (i + 1),
     widthIn: 3,
-    vectoriel: false
+    vector: false
   }));
   const d = listing({...base, designs}).description;
   assert.ok(d.split('\n').length < 60);
@@ -84,7 +84,7 @@ test('tags DTF', () => {
   assert.ok(!t.includes('sublimation'));
 });
 test('texte final : titre, description et tags prêts à copier, sans « undefined »', () => {
-  const t = listing(base).texte;
+  const t = listing(base).text;
   assert.match(t, /TITRE/);
   assert.match(t, /DESCRIPTION/);
   assert.match(t, /TAGS/);
@@ -92,32 +92,32 @@ test('texte final : titre, description et tags prêts à copier, sans « undefin
 });
 test('nom de pack vide ou symboles : repli propre', () => {
   const l = listing({...base, pack: '  '});
-  assert.match(l.titre, /Pack de designs/);
+  assert.match(l.title, /Pack de designs/);
   assert.ok(listing({...base, pack: '★★★'}).tags.every(x => x.length > 0));
 });
 test('un seul design : singulier', () => {
   const l = listing({...base, designs: [base.designs[0]], pages: 1});
-  assert.match(l.titre, /1 design /);
+  assert.match(l.title, /1 design /);
   assert.match(l.description, /1 page\b/);
 });
 test('noms des fichiers de mockups et du listing', () => {
-  assert.equal(nomMockup('Été 2024!', 'couverture'), 'ete-2024_couverture.jpg');
-  assert.equal(nomMockup('Été 2024!', 'tshirt'), 'ete-2024_mockup-tshirt.jpg');
-  assert.equal(nomMockup('Été 2024!', 'mug'), 'ete-2024_mockup-mug.jpg');
-  assert.equal(nomListing('Été 2024!'), 'ete-2024_listing.txt');
+  assert.equal(mockupFileName('Été 2024!', 'couverture'), 'ete-2024_couverture.jpg');
+  assert.equal(mockupFileName('Été 2024!', 'tshirt'), 'ete-2024_mockup-tshirt.jpg');
+  assert.equal(mockupFileName('Été 2024!', 'mug'), 'ete-2024_mockup-mug.jpg');
+  assert.equal(listingFileName('Été 2024!'), 'ete-2024_listing.txt');
 });
 test('contenuZip : mockups et listing ajoutés seulement si demandés', () => {
   const o = {indiv: false, svg: false, png: false, psd: false, pdf: false};
-  const a = contenuZip({
+  const a = zipContents({
     pack: 'Pack',
-    feuille: '8.5x11',
+    sheet: '8.5x11',
     pages: 1,
     mirror: false,
     designs: [],
     options: {...o, mock: true}
   });
   assert.deepEqual(
-    a.map(f => f.nom),
+    a.map(f => f.name),
     ['pack_couverture.jpg', 'pack_mockup-tshirt.jpg', 'pack_mockup-mug.jpg', 'pack_listing.txt']
   );
   assert.deepEqual(
@@ -125,7 +125,7 @@ test('contenuZip : mockups et listing ajoutés seulement si demandés', () => {
     ['jpg', 'jpg', 'jpg', 'txt']
   );
   assert.equal(
-    contenuZip({pack: 'Pack', feuille: '8.5x11', pages: 1, mirror: false, designs: [], options: o}).length,
+    zipContents({pack: 'Pack', sheet: '8.5x11', pages: 1, mirror: false, designs: [], options: o}).length,
     0
   );
 });

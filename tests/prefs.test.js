@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chargerPrefs, enregistrerPrefs, DEFAUTS, MODES, reglagesDuMode} from '../js/prefs.js';
+import {loadPrefs, savePrefs, DEFAULTS, MODES, modeSettings} from '../js/prefs.js';
 
-const faux = (init = {}) => {
+const fakeStorage = (init = {}) => {
   const m = {...init};
   return {
     getItem: k => (k in m ? m[k] : null),
@@ -14,40 +14,40 @@ const faux = (init = {}) => {
 };
 
 test("sans rien d'enregistré : les défauts, Graphite menthe, Sublimation", () => {
-  const p = chargerPrefs(faux());
-  assert.deepEqual(p, DEFAUTS);
+  const p = loadPrefs(fakeStorage());
+  assert.deepEqual(p, DEFAULTS);
   assert.equal(p.theme, 'graphite-menthe');
   assert.equal(p.mode, 'sublimation');
   assert.equal(p.scheme, 'auto');
 });
 test("on retrouve ce qu'on a enregistré (feuille, marge, espace, mode, thème)", () => {
-  const s = faux();
+  const s = fakeStorage();
   assert.equal(
-    enregistrerPrefs(s, {
-      ...DEFAUTS,
+    savePrefs(s, {
+      ...DEFAULTS,
       theme: 'lavande',
       mode: 'dtf',
       sheet: '22x24',
       margin: '5',
       gap: '2,5',
-      scheme: 'sombre'
+      scheme: 'dark'
     }),
     true
   );
-  assert.deepEqual(chargerPrefs(s), {
-    ...DEFAUTS,
+  assert.deepEqual(loadPrefs(s), {
+    ...DEFAULTS,
     theme: 'lavande',
     mode: 'dtf',
     sheet: '22x24',
     margin: '5',
     gap: '2,5',
-    scheme: 'sombre'
+    scheme: 'dark'
   });
 });
 test('valeurs invalides ou JSON cassé : retombe sur les défauts, sans planter', () => {
-  assert.deepEqual(chargerPrefs(faux({'gsg.prefs': '{pas du json'})), DEFAUTS);
-  const p = chargerPrefs(
-    faux({
+  assert.deepEqual(loadPrefs(fakeStorage({'gsg.prefs': '{pas du json'})), DEFAULTS);
+  const p = loadPrefs(
+    fakeStorage({
       'gsg.prefs': JSON.stringify({
         theme: 'rose-bonbon',
         mode: 'x',
@@ -58,10 +58,10 @@ test('valeurs invalides ou JSON cassé : retombe sur les défauts, sans planter'
       })
     })
   );
-  assert.deepEqual(p, DEFAUTS);
+  assert.deepEqual(p, DEFAULTS);
 });
 test("stockage indisponible : pas d'exception, enregistrer renvoie false", () => {
-  const casse = {
+  const corrupted = {
     getItem() {
       throw new Error('non');
     },
@@ -69,13 +69,13 @@ test("stockage indisponible : pas d'exception, enregistrer renvoie false", () =>
       throw new Error('quota');
     }
   };
-  assert.deepEqual(chargerPrefs(casse), DEFAUTS);
-  assert.equal(enregistrerPrefs(casse, DEFAUTS), false);
-  assert.deepEqual(chargerPrefs(null), DEFAUTS);
+  assert.deepEqual(loadPrefs(corrupted), DEFAULTS);
+  assert.equal(savePrefs(corrupted, DEFAULTS), false);
+  assert.deepEqual(loadPrefs(null), DEFAULTS);
 });
 test('modes : sublimation = miroir + 13×19, DTF = sans miroir + 22×24', () => {
-  assert.deepEqual(reglagesDuMode('sublimation'), {mirror: true, sheet: '13x19'});
-  assert.deepEqual(reglagesDuMode('dtf'), {mirror: false, sheet: '22x24'});
+  assert.deepEqual(modeSettings('sublimation'), {mirror: true, sheet: '13x19'});
+  assert.deepEqual(modeSettings('dtf'), {mirror: false, sheet: '22x24'});
   assert.deepEqual(Object.keys(MODES), ['sublimation', 'dtf']);
-  assert.deepEqual(reglagesDuMode('inconnu'), reglagesDuMode('sublimation'));
+  assert.deepEqual(modeSettings('inconnu'), modeSettings('sublimation'));
 });

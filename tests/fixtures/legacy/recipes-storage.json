@@ -1,0 +1,15 @@
+[
+  {
+    "id": "perso-ma-recette",
+    "label": "Ma recette",
+    "description": "Recette personnelle : feuille 22 × 24 po, sans miroir.",
+    "perso": true,
+    "mode": "dtf",
+    "sheet": "22x24",
+    "mirror": false,
+    "margin": "6,35",
+    "gap": "3",
+    "tailles": [2, 3],
+    "sorties": {"indiv": false, "svg": false, "png": true, "psd": false, "pdf": true}
+  }
+]

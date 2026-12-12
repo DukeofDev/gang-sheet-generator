@@ -1,8 +1,8 @@
 // Écran Export : contrôle avant export (lignes vertes/rouges) et liste du contenu du ZIP.
-import {nomPng, nomSvg, nomGangsheet, nomMockup, nomListing} from './noms-fichiers.js';
+import {pngFileName, svgFileName, sheetFileName, mockupFileName, listingFileName} from './file-names.js';
 import {MODES} from './prefs.js';
 
-const pl = (n, un, plusieurs) => n + ' ' + (n > 1 ? plusieurs : un);
+const pl = (n, single, pluralForm) => n + ' ' + (n > 1 ? pluralForm : single);
 
 /**
  * @param {{designs:number, exemplaires:number, pages:number, aDetourer:number, dpiBas:number, tropGrands:number,
@@ -11,59 +11,59 @@ const pl = (n, un, plusieurs) => n + ' ' + (n > 1 ? plusieurs : un);
  */
 export function checklist(s) {
   const mode = MODES[s.mode] || MODES.sublimation;
-  const miroirOk = s.mirror === mode.mirror;
+  const mirrorMatches = s.mirror === mode.mirror;
   return [
     {
       id: 'designs',
-      ok: s.designs > 0 && s.exemplaires > 0,
-      ecran: 'designs',
-      texte:
-        s.designs > 0 && s.exemplaires > 0
+      ok: s.designs > 0 && s.copies > 0,
+      screen: 'designs',
+      text:
+        s.designs > 0 && s.copies > 0
           ? pl(s.designs, 'design', 'designs') +
             ' · ' +
-            pl(s.exemplaires, 'exemplaire', 'exemplaires') +
+            pl(s.copies, 'exemplaire', 'exemplaires') +
             ' · ' +
             pl(s.pages, 'page', 'pages')
           : 'Ajoute des designs et une quantité'
     },
     {
       id: 'detourage',
-      ok: s.aDetourer === 0,
-      ecran: 'designs',
-      texte: s.aDetourer
-        ? pl(s.aDetourer, 'image à détourer', 'images à détourer')
+      ok: s.needsCutout === 0,
+      screen: 'designs',
+      text: s.needsCutout
+        ? pl(s.needsCutout, 'image à détourer', 'images à détourer')
         : 'Tous les fonds sont prêts'
     },
     {
       id: 'dpi',
-      ok: s.dpiBas === 0,
-      ecran: 'designs',
-      texte: s.dpiBas
-        ? pl(s.dpiBas, 'design sous 200 DPI', 'designs sous 200 DPI')
+      ok: s.lowDpi === 0,
+      screen: 'designs',
+      text: s.lowDpi
+        ? pl(s.lowDpi, 'design sous 200 DPI', 'designs sous 200 DPI')
         : 'Résolution suffisante (200 DPI et plus)'
     },
     {
       id: 'preflight',
       ok: !(s.preflight > 0),
-      ecran: 'pack',
-      texte:
+      screen: 'pack',
+      text:
         s.preflight > 0
           ? pl(s.preflight, "design à vérifier avant d'imprimer", "designs à vérifier avant d'imprimer")
           : "Aucun problème d'impression repéré"
     },
     {
       id: 'taille',
-      ok: s.tropGrands === 0,
-      ecran: 'feuille',
-      texte: s.tropGrands
-        ? pl(s.tropGrands, 'design plus grand que la feuille', 'designs plus grands que la feuille')
+      ok: s.tooLarge === 0,
+      screen: 'sheet',
+      text: s.tooLarge
+        ? pl(s.tooLarge, 'design plus grand que la feuille', 'designs plus grands que la feuille')
         : 'Tout rentre dans la feuille'
     },
     {
       id: 'miroir',
-      ok: miroirOk,
-      ecran: 'feuille',
-      texte: miroirOk
+      ok: mirrorMatches,
+      screen: 'sheet',
+      text: mirrorMatches
         ? mode.mirror
           ? 'Miroir activé (' + mode.label + ')'
           : 'Pas de miroir (' + mode.label + ')'
@@ -73,10 +73,10 @@ export function checklist(s) {
     },
     {
       id: 'nom',
-      ok: !!String(s.nomPack || '').trim(),
-      ecran: 'export',
-      texte: String(s.nomPack || '').trim()
-        ? 'Nom du pack : ' + String(s.nomPack).trim()
+      ok: !!String(s.packName || '').trim(),
+      screen: 'export',
+      text: String(s.packName || '').trim()
+        ? 'Nom du pack : ' + String(s.packName).trim()
         : 'Donne un nom à ton pack'
     }
   ];
@@ -87,26 +87,26 @@ export function checklist(s) {
  * @param {{pack:string, feuille:string, pages:number, mirror:boolean, designs:{nom:string, widthIn:number, vectoriel:boolean, numero?:number}[],
  *   options:{indiv:boolean, svg:boolean, png:boolean, psd:boolean, pdf:boolean}}} s
  */
-export function contenuZip(s) {
+export function zipContents(s) {
   const out = [],
     o = s.options;
   if (o.indiv)
     s.designs.forEach((d, i) =>
-      out.push({nom: nomPng(s.pack, d.numero || i + 1, d.widthIn, 300, s.mirror), type: 'png'})
+      out.push({name: pngFileName(s.pack, d.numero || i + 1, d.widthIn, 300, s.mirror), type: 'png'})
     );
   if (o.svg)
     s.designs.forEach((d, i) => {
-      if (d.vectoriel) out.push({nom: nomSvg(s.pack, d.numero || i + 1, d.widthIn), type: 'svg'});
+      if (d.vector) out.push({name: svgFileName(s.pack, d.numero || i + 1, d.widthIn), type: 'svg'});
     });
   for (let n = 1; n <= s.pages; n++)
     for (const k of ['png', 'psd', 'pdf'])
-      if (o[k]) out.push({nom: nomGangsheet(s.pack, s.feuille, n, k, s.mirror), type: k});
+      if (o[k]) out.push({name: sheetFileName(s.pack, s.sheet, n, k, s.mirror), type: k});
   if (o.mock) {
     out.push(
-      {nom: nomMockup(s.pack, 'couverture'), type: 'jpg'},
-      {nom: nomMockup(s.pack, 'tshirt'), type: 'jpg'},
-      {nom: nomMockup(s.pack, 'mug'), type: 'jpg'},
-      {nom: nomListing(s.pack), type: 'txt'}
+      {name: mockupFileName(s.pack, 'couverture'), type: 'jpg'},
+      {name: mockupFileName(s.pack, 'tshirt'), type: 'jpg'},
+      {name: mockupFileName(s.pack, 'mug'), type: 'jpg'},
+      {name: listingFileName(s.pack), type: 'txt'}
     );
   }
   return out;

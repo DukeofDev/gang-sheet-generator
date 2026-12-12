@@ -43,7 +43,7 @@ export function despeckle(lab, W, H, minArea) {
   const n = W * H,
     seen = new Uint8Array(n),
     stack = new Int32Array(n),
-    comp = new Int32Array(n);
+    component = new Int32Array(n);
   let merged = 0;
   for (let start = 0; start < n; start++) {
     if (seen[start]) continue;
@@ -58,7 +58,7 @@ export function despeckle(lab, W, H, minArea) {
       const p = stack[--sp],
         x = p % W,
         y = (p - x) / W;
-      comp[count++] = p;
+      component[count++] = p;
       if (x === 0 || y === 0 || x === W - 1 || y === H - 1) border = true;
       const look = q => {
         if (lab[q] === label) {
@@ -83,7 +83,7 @@ export function despeckle(lab, W, H, minArea) {
         to = l;
       }
     if (to < 0) to = 0;
-    for (let k = 0; k < count; k++) lab[comp[k]] = to;
+    for (let k = 0; k < count; k++) lab[component[k]] = to;
     merged++;
   }
   return merged;

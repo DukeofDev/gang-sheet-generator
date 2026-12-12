@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import {readZip, estImageZip} from '../js/zipread.js';
+import {readZip, isZipImage} from '../js/zipread.js';
 import {buildZip} from '../js/zip.js';
 import {crc32} from '../js/png.js';
 
@@ -11,11 +11,11 @@ const inflateNode = async b => new Uint8Array(zlib.inflateRawSync(b));
 /** ZIP minimal avec compression deflate (méthode 8), fabriqué à la main pour le test. */
 function zipDeflate(files) {
   const parts = [],
-    central = [];
+    centralDirectory = [];
   let off = 0;
   for (const f of files) {
     const raw = f.data,
-      comp = zlib.deflateRawSync(raw),
+      labels = zlib.deflateRawSync(raw),
       name = enc.encode(f.name),
       crc = crc32(raw);
     const lh = Buffer.alloc(30);
@@ -23,31 +23,31 @@ function zipDeflate(files) {
     lh.writeUInt16LE(20, 4);
     lh.writeUInt16LE(8, 8);
     lh.writeUInt32LE(crc, 14);
-    lh.writeUInt32LE(comp.length, 18);
+    lh.writeUInt32LE(labels.length, 18);
     lh.writeUInt32LE(raw.length, 22);
     lh.writeUInt16LE(name.length, 26);
-    parts.push(lh, name, comp);
+    parts.push(lh, name, labels);
     const ch = Buffer.alloc(46);
     ch.writeUInt32LE(0x02014b50, 0);
     ch.writeUInt16LE(20, 4);
     ch.writeUInt16LE(20, 6);
     ch.writeUInt16LE(8, 10);
     ch.writeUInt32LE(crc, 16);
-    ch.writeUInt32LE(comp.length, 20);
+    ch.writeUInt32LE(labels.length, 20);
     ch.writeUInt32LE(raw.length, 24);
     ch.writeUInt16LE(name.length, 28);
     ch.writeUInt32LE(off, 42);
-    central.push(ch, name);
-    off += 30 + name.length + comp.length;
+    centralDirectory.push(ch, name);
+    off += 30 + name.length + labels.length;
   }
-  const size = central.reduce((t, p) => t + p.length, 0),
+  const size = centralDirectory.reduce((t, p) => t + p.length, 0),
     end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
   end.writeUInt16LE(files.length, 8);
   end.writeUInt16LE(files.length, 10);
   end.writeUInt32LE(size, 12);
   end.writeUInt32LE(off, 16);
-  return new Uint8Array(Buffer.concat([...parts, ...central, end]));
+  return new Uint8Array(Buffer.concat([...parts, ...centralDirectory, end]));
 }
 
 test('lit un ZIP sans compression produit par notre propre export', async () => {
@@ -65,10 +65,10 @@ test('lit un ZIP sans compression produit par notre propre export', async () => 
 });
 
 test('lit un ZIP compressé (deflate), le cas des ZIP faits par Windows, macOS ou Android', async () => {
-  const texte = enc.encode('abcabcabc'.repeat(500));
-  const out = await readZip(zipDeflate([{name: 'x.png', data: texte}]), inflateNode);
+  const text = enc.encode('abcabcabc'.repeat(500));
+  const out = await readZip(zipDeflate([{name: 'x.png', data: text}]), inflateNode);
   assert.equal(out.length, 1);
-  assert.deepEqual([...out[0].data], [...texte]);
+  assert.deepEqual([...out[0].data], [...text]);
 });
 
 test("ignore les dossiers et refuse un fichier qui n'est pas un ZIP", async () => {
@@ -92,12 +92,12 @@ test('détecte un CRC corrompu au lieu de livrer une image abîmée', async () =
 });
 
 test('estImageZip garde les images, ignore __MACOSX, fichiers cachés et autres formats', () => {
-  assert.equal(estImageZip('mes designs/chat.PNG'), true);
-  assert.equal(estImageZip('a.jpeg'), true);
-  assert.equal(estImageZip('a.webp'), true);
-  assert.equal(estImageZip('logo.svg'), true);
-  assert.equal(estImageZip('__MACOSX/._chat.png'), false);
-  assert.equal(estImageZip('dossier/.cache.png'), false);
-  assert.equal(estImageZip('Thumbs.db'), false);
-  assert.equal(estImageZip('notes.txt'), false);
+  assert.equal(isZipImage('mes designs/chat.PNG'), true);
+  assert.equal(isZipImage('a.jpeg'), true);
+  assert.equal(isZipImage('a.webp'), true);
+  assert.equal(isZipImage('logo.svg'), true);
+  assert.equal(isZipImage('__MACOSX/._chat.png'), false);
+  assert.equal(isZipImage('dossier/.cache.png'), false);
+  assert.equal(isZipImage('Thumbs.db'), false);
+  assert.equal(isZipImage('notes.txt'), false);
 });

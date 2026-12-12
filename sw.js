@@ -2,9 +2,9 @@
 // Stratégie : le réseau d'abord (en ignorant le cache HTTP du navigateur), le cache seulement si le réseau échoue.
 // À chaque mise à jour : changer VERSION ici ET dans js/version.js (un test vérifie qu'ils sont identiques),
 // et ajouter tout nouveau fichier à la liste FICHIERS (un autre test vérifie qu'aucun module n'est oublié).
-const VERSION = '2026-12-12.23';
+const VERSION = '2026-12-12.24';
 const CACHE = 'gang-sheet-' + VERSION;
-const FICHIERS = [
+const CACHED_FILES = [
   './',
   './index.html',
   './css/style.css',
@@ -22,7 +22,7 @@ const FICHIERS = [
   './js/mask.js',
   './js/maskrle.js',
   './js/multipack.js',
-  './js/noms-fichiers.js',
+  './js/file-names.js',
   './js/packing.js',
   './js/pdf.js',
   './js/png.js',
@@ -38,37 +38,38 @@ const FICHIERS = [
   './js/vectorpresets.js',
   './js/version.js',
   './js/zip.js',
-  './js/acorriger.js',
+  './js/problems.js',
   './js/dedupe.js',
-  './js/nettoyage.js',
+  './js/name-cleanup.js',
   './js/zipread.js',
   './js/prefs.js',
   './js/listing.js',
-  './js/taches.js',
+  './js/tasks.js',
   './js/contour.js',
-  './js/svgpdf.js',
-  './js/emboitage.js',
-  './js/memoire.js',
-  './js/rognage.js',
-  './js/fichier-projet.js',
-  './js/bibliotheque.js',
-  './js/decoupe.js',
-  './js/ameliorer.js',
-  './js/cout.js',
-  './js/jauge.js',
-  './js/remplissage.js',
-  './js/cedeur.js',
-  './js/progres.js',
-  './js/ouvrier.js',
+  './js/svg-pdf.js',
+  './js/nesting.js',
+  './js/memory.js',
+  './js/trimming.js',
+  './js/project-file.js',
+  './js/legacy.js',
+  './js/library.js',
+  './js/cut-paths.js',
+  './js/enhance.js',
+  './js/cost.js',
+  './js/gauge.js',
+  './js/fill-space.js',
+  './js/yielding.js',
+  './js/progress.js',
+  './js/task-runner.js',
   './js/worker.js',
   './js/mockups.js',
   './js/preflight.js',
-  './js/taille.js',
-  './js/variantes.js',
-  './js/lot.js',
-  './js/lot-ui.js',
-  './js/recettes.js',
-  './js/recettes-ui.js',
+  './js/size.js',
+  './js/variants.js',
+  './js/bulk.js',
+  './js/bulk-ui.js',
+  './js/recipes.js',
+  './js/recipes-ui.js',
   './js/preparation.js',
   './js/themes.js',
   './js/ui.js',
@@ -85,7 +86,7 @@ self.addEventListener('install', event => {
       const cache = await caches.open(CACHE);
       // 'reload' : on ne prend jamais une copie du cache HTTP du navigateur.
       await Promise.all(
-        FICHIERS.map(async f => {
+        CACHED_FILES.map(async f => {
           const res = await fetch(new Request(f, {cache: 'reload'}));
           if (!res.ok) throw new Error(f + ' : ' + res.status);
           await cache.put(f, res);

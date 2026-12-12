@@ -1,10 +1,10 @@
 // Doublons : empreinte exacte (octets) et empreinte visuelle (dHash 64 bits) pour les quasi-doublons.
 
 /** FNV-1a 64 bits, en hexadécimal (16 caractères). */
-export function fnv1a(octets) {
+export function fnv1a(bytes) {
   let h = 0xcbf29ce484222325n;
-  for (let i = 0; i < octets.length; i++) {
-    h ^= BigInt(octets[i]);
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= BigInt(bytes[i]);
     h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
   }
   return h.toString(16).padStart(16, '0');
@@ -61,38 +61,38 @@ export function hamming(a, b) {
   return d;
 }
 
-const SEUIL_QUASI = 6;
+const NEAR_DUPLICATE_THRESHOLD = 6;
 
 /**
  * @param items [{id, exact, dh|null}] dans l'ordre d'import
  * @returns {{exacts: number[][], quasi: number[][]}} groupes d'au moins 2 ; le premier de chaque groupe est l'original.
  */
-export function groupes(items) {
-  const parExact = new Map();
+export function groupDuplicates(items) {
+  const byExactKey = new Map();
   for (const it of items) {
-    if (!parExact.has(it.exact)) parExact.set(it.exact, []);
-    parExact.get(it.exact).push(it);
+    if (!byExactKey.has(it.exact)) byExactKey.set(it.exact, []);
+    byExactKey.get(it.exact).push(it);
   }
-  const exacts = [],
-    reps = [];
-  for (const g of parExact.values()) {
-    if (g.length > 1) exacts.push(g.map(x => x.id));
-    reps.push(g[0]);
+  const exactGroups = [],
+    representatives = [];
+  for (const g of byExactKey.values()) {
+    if (g.length > 1) exactGroups.push(g.map(x => x.id));
+    representatives.push(g[0]);
   }
-  const cand = reps.filter(r => r.dh),
+  const cand = representatives.filter(r => r.dh),
     parent = cand.map((_, i) => i);
-  const racine = i => {
+  const findRoot = i => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]];
     return i;
   };
   for (let i = 0; i < cand.length; i++)
     for (let j = i + 1; j < cand.length; j++)
-      if (hamming(cand[i].dh, cand[j].dh) <= SEUIL_QUASI) parent[racine(j)] = racine(i);
+      if (hamming(cand[i].dh, cand[j].dh) <= NEAR_DUPLICATE_THRESHOLD) parent[findRoot(j)] = findRoot(i);
   const clusters = new Map();
   cand.forEach((c, i) => {
-    const r = racine(i);
+    const r = findRoot(i);
     if (!clusters.has(r)) clusters.set(r, []);
     clusters.get(r).push(c.id);
   });
-  return {exacts, quasi: [...clusters.values()].filter(g => g.length > 1)};
+  return {exactGroups, near: [...clusters.values()].filter(g => g.length > 1)};
 }

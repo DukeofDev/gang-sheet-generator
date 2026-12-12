@@ -1,20 +1,21 @@
 // Une image importée (navigateur) : détourage, vectorisation, et rendu à la taille exacte demandée.
-import {ameliorer} from './ameliorer.js';
+import {enhance} from './enhance.js';
 import {flood, autoMask, erode, buildCutData, alphaMask} from './mask.js';
 import {svgInfo, traceRgba} from './vector.js';
 import {canvas, trimmed, resize, putRgba, renderSvg, trimSvg, nextId, bumpId} from './canvas.js';
 import {History} from './history.js';
 import {stroke} from './brush.js';
 import {rleDecode} from './maskrle.js';
+import {upgradeSourceRecord} from './legacy.js';
 import {PRESETS} from './vectorpresets.js';
 import {withDpi} from './png.js';
 import {DPI} from './units.js';
-import {analyser, appliquerSeuilAlpha, retirerIsoles} from './preflight.js';
+import {analyze, applyAlphaThreshold, removeIsolated} from './preflight.js';
 import {fnv1a, grayOf, dhash} from './dedupe.js';
 
 const MAXWORK = 3000;
 /** Laisse le navigateur répondre au toucher entre deux gros calculs (un import de 60 images ne doit pas figer l'écran). */
-const rendLaMain = () => new Promise(r => setTimeout(r, 0));
+const yieldToBrowser = () => new Promise(r => setTimeout(r, 0));
 
 function makeWork(bmp) {
   const k = Math.min(1, MAXWORK / Math.max(bmp.width, bmp.height));
@@ -54,19 +55,19 @@ export class Source {
     this.trim = true;
     this.feather = 1;
     this.traced = null;
-    this.usesvg = false;
-    this.fixSeuil = false;
-    this.fixNet = false;
-    this.fixDebruit = 0;
-    this.fixNettete = 0;
-    this.vopts = {
+    this.useSvg = false;
+    this.fixAlphaThreshold = false;
+    this.fixDust = false;
+    this.fixDenoise = 0;
+    this.fixSharpen = 0;
+    this.vectorOptions = {
       ncol: PRESETS.logo.ncol,
       simp: PRESETS.logo.simp,
       minArea: PRESETS.logo.minArea,
       noise: PRESETS.logo.noise
     };
-    this.fondOpaque = undefined;
-    this.vide = false;
+    this.opaqueBackground = undefined;
+    this.empty = false;
     this._sig = null;
     this.svgRaw = null;
     this.vec = null;
@@ -90,18 +91,18 @@ export class Source {
       s.svgRaw = {text, vb, id: nextId()};
     } else {
       if (/jpe?g|webp/.test(file.type) || /\.(jpe?g|webp)$/i.test(file.name || ''))
-        s.vopts = {
+        s.vectorOptions = {
           ncol: PRESETS.photo.ncol,
           simp: PRESETS.photo.simp,
           minArea: PRESETS.photo.minArea,
           noise: PRESETS.photo.noise
         };
       await s.ensureWork();
-      await rendLaMain();
+      await yieldToBrowser();
       s.rmbg = s.wk.clearRatio < 0.002;
       if (s.rmbg) {
         s.initMask();
-        await rendLaMain();
+        await yieldToBrowser();
       }
     }
     await s.prepare();
@@ -109,7 +110,8 @@ export class Source {
   }
 
   /** Recrée une image depuis un enregistrement de la sauvegarde automatique. */
-  static async fromRecord(r) {
+  static async fromRecord(storedRecord) {
+    const r = upgradeSourceRecord(storedRecord);
     const s = new Source(r.blob, r.name);
     s.id = r.id;
     bumpId(r.id);
@@ -121,14 +123,14 @@ export class Source {
       contig: r.contig,
       trim: r.trim,
       feather: r.feather ?? 1,
-      usesvg: r.usesvg,
+      useSvg: r.useSvg,
       manual: r.manual || 0,
-      fixSeuil: !!r.fixSeuil,
-      fixNet: !!r.fixNet,
-      fixDebruit: [0, 1, 2].includes(r.fixDebruit) ? r.fixDebruit : 0,
-      fixNettete: [0, 1, 2].includes(r.fixNettete) ? r.fixNettete : 0
+      fixAlphaThreshold: !!r.fixAlphaThreshold,
+      fixDust: !!r.fixDust,
+      fixDenoise: [0, 1, 2].includes(r.fixDenoise) ? r.fixDenoise : 0,
+      fixSharpen: [0, 1, 2].includes(r.fixSharpen) ? r.fixSharpen : 0
     });
-    s.vopts = {...s.vopts, ...r.vopts};
+    s.vectorOptions = {...s.vectorOptions, ...r.vectorOptions};
     s.traced = r.traced ? {...r.traced} : null;
     if (r.kind === 'svg') {
       const text = await r.blob.text(),
@@ -157,7 +159,7 @@ export class Source {
       throw new Error('image illisible ou abîmée.');
     }
     this.wk = makeWork(bmp);
-    if (this.fondOpaque === undefined) this.fondOpaque = this.wk.clearRatio < 0.002;
+    if (this.opaqueBackground === undefined) this.opaqueBackground = this.wk.clearRatio < 0.002;
     this.fullC = null;
     this.eroCache = null;
     this.cutCache = {};
@@ -222,7 +224,7 @@ export class Source {
   }
   dropSvg() {
     this.traced = null;
-    this.usesvg = false;
+    this.useSvg = false;
   }
   maskChanged() {
     this.maskVer++;
@@ -293,12 +295,12 @@ export class Source {
       this.canvas = null;
     } else {
       this.canvas = this.makeCanvas();
-      this.vec = this.traced && this.usesvg ? this.traced : null;
+      this.vec = this.traced && this.useSvg ? this.traced : null;
     }
     const v = this.vec;
     this.ratio = v ? v.vb[2] / v.vb[3] : this.canvas.width / this.canvas.height;
     this.srcPx = v ? Infinity : this.canvas.width;
-    this.vide =
+    this.empty =
       this.kind !== 'svg' &&
       (this.rmbg && this.mask ? !this.mask.includes(1) : !!this.wk && this.wk.clearRatio > 0.999);
     this.version++;
@@ -307,17 +309,23 @@ export class Source {
   }
 
   /** Corrections d'impression choisies (seuil alpha, nettoyage) appliquées à une copie : l'original n'est jamais touché. */
-  async corrigerPixels(c, w, h) {
+  async fixPixels(c, w, h) {
     const g = c.getContext('2d', {willReadFrequently: true}),
       im = g.getImageData(0, 0, w, h);
-    if (this.fixDebruit || this.fixNettete) {
+    if (this.fixDenoise || this.fixSharpen) {
       // lourd : dans un Worker quand c'est possible
-      const charge = {data: im.data, width: w, height: h, debruit: this.fixDebruit, nettete: this.fixNettete};
-      const r = Source.runner ? await Source.runner('ameliorer', charge) : ameliorer(im.data, w, h, charge);
+      const charge = {
+        data: im.data,
+        width: w,
+        height: h,
+        denoiseLevel: this.fixDenoise,
+        sharpness: this.fixSharpen
+      };
+      const r = Source.runner ? await Source.runner('ameliorer', charge) : enhance(im.data, w, h, charge);
       if (r !== im.data) im.data.set(r);
     }
-    if (this.fixSeuil) appliquerSeuilAlpha(im.data, 128);
-    if (this.fixNet) retirerIsoles(im.data, w, h);
+    if (this.fixAlphaThreshold) applyAlphaThreshold(im.data, 128);
+    if (this.fixDust) removeIsolated(im.data, w, h);
     const out = canvas(w, h);
     out.getContext('2d').putImageData(im, 0, 0);
     return out;
@@ -331,11 +339,11 @@ export class Source {
       key = this.version + ':' + bucket;
     if (this._pf && this._pf.key === key) return this._pf.res;
     const d = this.canvas.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, w, h).data;
-    const res = analyser(d, w, h, {dpi: bucket});
+    const res = analyze(d, w, h, {dpi: bucket});
     this._pf = {key, res};
     return res;
   }
-  pfPret(dpi) {
+  preflightReady(dpi) {
     const b = Math.max(25, Math.round(dpi / 25) * 25);
     return !!this._pf && this._pf.key === this.version + ':' + b;
   }
@@ -344,8 +352,8 @@ export class Source {
     const key = this.version + ':' + w + 'x' + h;
     if (this._up && this._up.key === key) return this._up.c;
     let c = this.vec ? await renderSvg(this.vec, w, h) : resize(this.canvas, w, h);
-    if (!this.vec && (this.fixSeuil || this.fixNet || this.fixDebruit || this.fixNettete))
-      c = await this.corrigerPixels(c, w, h);
+    if (!this.vec && (this.fixAlphaThreshold || this.fixDust || this.fixDenoise || this.fixSharpen))
+      c = await this.fixPixels(c, w, h);
     this._up = {key, c};
     return c;
   }
@@ -360,12 +368,12 @@ export class Source {
   }
 
   /** État du fond pour « À corriger » : 'transparent', 'opaque' (à détourer) ou 'retire' (détourage actif). */
-  fondEtat() {
+  backgroundState() {
     return this.kind === 'svg'
       ? 'transparent'
       : this.rmbg
         ? 'retire'
-        : this.fondOpaque
+        : this.opaqueBackground
           ? 'opaque'
           : 'transparent';
   }
@@ -406,16 +414,16 @@ export class Source {
     if (s !== 1) c = resize(c, Math.max(1, Math.round(c.width * s)), Math.max(1, Math.round(c.height * s)));
     const id = c.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, c.width, c.height);
     const r = runner
-      ? await runner({data: id.data, width: id.width, height: id.height}, this.vopts, onStage)
-      : await traceRgba(tracer, id, this.vopts, onStage);
+      ? await runner({data: id.data, width: id.width, height: id.height}, this.vectorOptions, onStage)
+      : await traceRgba(tracer, id, this.vectorOptions, onStage);
     this.traced = {text: r.text, vb: [0, 0, r.W, r.H], id: nextId(), solid: true, shapes: r.shapes};
-    this.usesvg = true;
+    this.useSvg = true;
     await this.prepare();
     return r;
   }
 
   /** PNG détouré (300 DPI) de l'image actuelle. */
-  async detouredPng() {
+  async cutoutPng() {
     await this.ensureWork();
     const c = this.makeCanvas(),
       blob = await new Promise(r => c.toBlob(r, 'image/png'));

@@ -17,7 +17,7 @@ function dosDateTime(d) {
 export async function buildZip(files, date = new Date()) {
   const {time, date: day} = dosDateTime(date),
     parts = [],
-    central = [];
+    centralDirectory = [];
   let offset = 0;
   for (const f of files) {
     const bytes = f.data instanceof Blob ? new Uint8Array(await f.data.arrayBuffer()) : f.data;
@@ -52,10 +52,10 @@ export async function buildZip(files, date = new Date()) {
     c.setUint32(24, bytes.length, true);
     c.setUint16(28, name.length, true);
     c.setUint32(42, offset, true);
-    central.push(ch, name);
+    centralDirectory.push(ch, name);
     offset += 30 + name.length + bytes.length;
   }
-  const dirSize = central.reduce((t, p) => t + p.length, 0),
+  const dirSize = centralDirectory.reduce((t, p) => t + p.length, 0),
     end = new Uint8Array(22),
     e = new DataView(end.buffer);
   e.setUint32(0, 0x06054b50, true);
@@ -63,5 +63,5 @@ export async function buildZip(files, date = new Date()) {
   e.setUint16(10, files.length, true);
   e.setUint32(12, dirSize, true);
   e.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, end], {type: 'application/zip'});
+  return new Blob([...parts, ...centralDirectory, end], {type: 'application/zip'});
 }

@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,accept_downloads=True); pg=ctx.new_page()
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
     pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(700); pg.click('.tab[data-go=designs]')
-    pg.set_input_files('#file',['formes.svg','degrade.svg','elle.png']); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=60000); pg.wait_for_timeout(1200)
+    pg.set_input_files('#file',['shapes.svg','gradient.svg','lshape.png']); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=60000); pg.wait_for_timeout(1200)
     w=[4,2,3]; q=[2,1,1]
     for i in range(3):
         it=pg.locator('#list .item').nth(i); it.locator('.w').fill(str(w[i])); it.locator('.w').press('Enter'); it.locator('.q').fill(str(q[i])); it.locator('.q').press('Enter')

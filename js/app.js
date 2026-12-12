@@ -4,23 +4,30 @@ import {DPI, mmToPx, fmt, parseNum} from './units.js';
 import {pack} from './packing.js';
 import {planSheet} from './multipack.js';
 import {dpiInfo} from './dpi.js';
-import {slug, nomPng, nomSvg, nomGangsheet, nomMockup, nomListing} from './noms-fichiers.js';
+import {
+  slug,
+  pngFileName,
+  svgFileName,
+  sheetFileName,
+  mockupFileName,
+  listingFileName
+} from './file-names.js';
 import {buildPSDAsync} from './psd.js';
 import {encodePngRows} from './pngstream.js';
 import {buildPdfRows} from './pdf.js';
-import {pxContour, parseCouleur} from './contour.js';
-import {polygones} from './decoupe.js';
-import {estimerExportMo, niveauMemoire} from './memoire.js';
-import {convertirSvg, matricePdf} from './svgpdf.js';
+import {outlinePx, parseColor} from './contour.js';
+import {extractPolygons} from './cut-paths.js';
+import {estimateExportMb, memoryLevel} from './memory.js';
+import {convertSvgToPdf, pdfMatrix} from './svg-pdf.js';
 import {buildZip} from './zip.js';
 import {composeRow} from './compose.js';
 import {PRESETS, presetById, customSheet, sheetPx as toPx} from './sheets.js';
 import {Source} from './source.js';
 import {openStore} from './idb.js';
 import {Autosaver, packProject, packSource} from './project.js';
-import {Bibliotheque, nomVersion, nomCopie, TYPES} from './bibliotheque.js';
-import {empaqueter, deballer} from './fichier-projet.js';
-import {PRESETS as VPRESETS, svgWarning} from './vectorpresets.js';
+import {Library, versionName, copyName, TYPES} from './library.js';
+import {packProjectFile, unpackProjectFile} from './project-file.js';
+import {PRESETS as VECTOR_PRESETS, svgWarning} from './vectorpresets.js';
 import {
   initUi,
   goTab,
@@ -32,35 +39,35 @@ import {
   bindStepper,
   applyDefaults,
   syncControls,
-  appliquerReglages,
+  applyRecipeSettings,
   prefs
 } from './ui.js';
-import {initRecettes} from './recettes-ui.js';
-import {initLot} from './lot-ui.js';
+import {initRecipes} from './recipes-ui.js';
+import {initLot} from './bulk-ui.js';
 import {
-  hauteurIn,
-  changerLargeur,
-  changerHauteur,
+  heightIn,
+  changeWidth,
+  changeHeight,
   inchesPourDpi,
-  estEtire,
-  proportionsOrigine
-} from './taille.js';
-import {contenuZip} from './preparation.js';
+  isStretched,
+  restoreOriginalProportions
+} from './size.js';
+import {zipContents} from './preparation.js';
 import {listing} from './listing.js';
-import {lancerTache, AnnulationError} from './ouvrier.js';
-import {pourcent, libelle} from './progres.js';
-import {budget} from './cedeur.js';
-import {proposerRemplissage} from './remplissage.js';
-import {instantane, restaurer} from './lot.js';
-import {creerImages} from './mockups.js';
+import {runTask, CancellationError} from './task-runner.js';
+import {percent, progressLabel} from './progress.js';
+import {budget} from './yielding.js';
+import {proposeFill} from './fill-space.js';
+import {snapshot, restore} from './bulk.js';
+import {createMockupImages} from './mockups.js';
 import {withDpi} from './png.js';
-import {readZip, estImageZip} from './zipread.js';
-import {nomPropre, nomUnique} from './nettoyage.js';
-import {groupes} from './dedupe.js';
-import {problemes, resumeCorriger} from './acorriger.js';
+import {readZip, isZipImage} from './zipread.js';
+import {cleanName, uniqueName} from './name-cleanup.js';
+import {groupDuplicates} from './dedupe.js';
+import {listProblems, summarizeProblems} from './problems.js';
 import {maxInches} from './dpi.js';
-import {previewSprites, entrySprites, entryRgba, planesOf, masqueSilhouette} from './render.js';
-import {planChoisi} from './emboitage.js';
+import {previewSprites, entrySprites, entryRgba, planesOf, silhouetteMask} from './render.js';
+import {chooseBestPlan} from './nesting.js';
 
 const MAX_DESIGN_PX = 16e6; // limite des canvas des navigateurs mobiles
 const $ = id => document.getElementById(id);
@@ -88,17 +95,17 @@ const sheetPx = sh => toPx(sh.w, sh.h);
 const sheetText = sh => fmt(sh.w) + ' × ' + fmt(sh.h) + ' po';
 const entryPx = e => {
   const w = Math.max(1, Math.round(e.widthIn * DPI));
-  return {w, h: Math.max(1, Math.round(hauteurIn(e) * DPI))};
+  return {w, h: Math.max(1, Math.round(heightIn(e) * DPI))};
 };
 /** Contour demandé (px à 300 DPI + couleur) : seulement sur les feuilles, jamais sur les fichiers individuels. */
-const bordure = () => {
+const outlineSettings = () => {
   const mm = num('bord');
-  return {px: pxContour(Number.isFinite(mm) ? mm : 0, DPI), couleur: parseCouleur(prefs.bordCol)};
+  return {px: outlinePx(Number.isFinite(mm) ? mm : 0, DPI), color: parseColor(prefs.outlineColor)};
 };
 /** Emplacement d'un design sur la feuille : sa taille + le contour de chaque côté. */
 const slotPx = e => {
   const {w, h} = entryPx(e),
-    b = bordure().px;
+    b = outlineSettings().px;
   return {w: w + 2 * b, h: h + 2 * b};
 };
 const validW = e => {
@@ -122,20 +129,20 @@ function settings() {
   return {margin: mmToPx(margin), gap: mmToPx(gap)};
 }
 /** Taille d'une cellule de la grille du placement serré : 1 mm, plus grosse sur les très grandes feuilles pour rester rapide. */
-const celluleSerre = (W, H) => Math.max(12, Math.ceil(W / 300), Math.ceil(H / 420));
-const masques = new Map();
+const nestingCellSize = (W, H) => Math.max(12, Math.ceil(W / 300), Math.ceil(H / 420));
+const maskCache = new Map();
 /** Silhouette de chaque design (en cache) : seulement si le placement serré est activé. */
-async function calculerMasques(cell, mirror) {
-  const bord = bordure(),
+async function computeMasks(cell, mirror) {
+  const outline = outlineSettings(),
     out = new Map();
   for (const e of entries.filter(x => validW(x) && x.qty > 0)) {
     const {w, h} = entryPx(e),
-      k = [e.id, e.source.version, w, h, mirror, cell, bord.px, bord.couleur.join()].join(':');
-    if (!masques.has(k)) {
-      masques.set(k, await masqueSilhouette(e.source, w, h, mirror, cell, bord));
-      if (masques.size > 120) masques.delete(masques.keys().next().value);
+      k = [e.id, e.source.version, w, h, mirror, cell, outline.px, outline.color.join()].join(':');
+    if (!maskCache.has(k)) {
+      maskCache.set(k, await silhouetteMask(e.source, w, h, mirror, cell, outline));
+      if (maskCache.size > 120) maskCache.delete(maskCache.keys().next().value);
     }
-    out.set(e.id, masques.get(k));
+    out.set(e.id, maskCache.get(k));
   }
   return out;
 }
@@ -149,7 +156,7 @@ function planFor(sh, st, masks) {
     mask: masks ? masks.get(e.id) || null : null
   }));
   const opts = {pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs};
-  return masks ? planChoisi({...opts, cell: celluleSerre(W, H)}) : {...planSheet(opts), mode: 'rect'};
+  return masks ? chooseBestPlan({...opts, cell: nestingCellSize(W, H)}) : {...planSheet(opts), mode: 'rect'};
 }
 function capacity(e, st) {
   const sh = sheet();
@@ -171,49 +178,49 @@ function formatOf(src) {
 }
 /** Largeur demandée par le programme (recettes, lot, « Max ») : on garde toujours les proportions actuelles. */
 function setWidth(e, v) {
-  changerLargeur(e, v, true);
-  majCarte(e);
-  syncTaille();
+  changeWidth(e, v, true);
+  updateCard(e);
+  syncSize();
 }
 /** Largeur / hauteur tapées par la personne : suivent le cadenas de ce design. */
-function setLargeurUi(e, v) {
-  changerLargeur(e, v, e.lie !== false);
-  majCarte(e);
-  syncTaille();
+function setWidthUi(e, v) {
+  changeWidth(e, v, e.linked !== false);
+  updateCard(e);
+  syncSize();
   later();
 }
-function setHauteurUi(e, v) {
-  changerHauteur(e, v, e.lie !== false);
-  majCarte(e);
-  syncTaille();
+function setHeightUi(e, v) {
+  changeHeight(e, v, e.linked !== false);
+  updateCard(e);
+  syncSize();
   later();
 }
-function toggleLie(e) {
-  e.lie = e.lie === false;
-  majCarte(e);
-  syncTaille();
+function toggleLinked(e) {
+  e.linked = e.linked === false;
+  updateCard(e);
+  syncSize();
   markP();
   buzz(8);
 }
 function resetProp(e) {
-  proportionsOrigine(e);
-  majCarte(e);
-  syncTaille();
+  restoreOriginalProportions(e);
+  updateCard(e);
+  syncSize();
   later();
   buzz();
 }
-function majCarte(e) {
+function updateCard(e) {
   if (!e.el) return;
   const q = s => e.el.querySelector(s),
-    foc = document.activeElement;
-  if (foc !== q('.w')) q('.w').value = fmt(e.widthIn);
-  if (foc !== q('.h')) q('.h').value = fmt(Math.round(hauteurIn(e) * 100) / 100);
+    focused = document.activeElement;
+  if (focused !== q('.w')) q('.w').value = fmt(e.widthIn);
+  if (focused !== q('.h')) q('.h').value = fmt(Math.round(heightIn(e) * 100) / 100);
   refreshItem(e);
 }
 function setQty(e, v) {
   e.qty = v;
   if (e.el) e.el.querySelector('.q').value = v;
-  syncTaille();
+  syncSize();
 }
 async function openEditor(id) {
   await select(id);
@@ -224,7 +231,7 @@ function itemEl(e) {
   const li = document.createElement('li');
   li.className = 'item';
   li.dataset.id = e.id;
-  const LIEN =
+  const LINK_ICONS =
     '<svg class="lk-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
     '<svg class="lk-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg>';
   li.innerHTML =
@@ -233,7 +240,7 @@ function itemEl(e) {
     '<div class="chips"><span class="chip fmt"></span><span class="dpi"></span><span class="chip st"></span></div></div></div>' +
     '<div class="dims"><div class="fld"><span class="lbl">Largeur (po)</span><div class="stepper"><button type="button" class="sbtn wm" aria-label="Moins large">−</button><input type="text" inputmode="decimal" class="w" aria-label="Largeur en pouces"><button type="button" class="sbtn wp" aria-label="Plus large">+</button></div></div>' +
     '<button type="button" class="lk" aria-pressed="true" aria-label="Proportions liées : touche pour les délier">' +
-    LIEN +
+    LINK_ICONS +
     '</button>' +
     '<div class="fld"><span class="lbl">Hauteur (po)</span><div class="stepper"><button type="button" class="sbtn hm" aria-label="Moins haut">−</button><input type="text" inputmode="decimal" class="h" aria-label="Hauteur en pouces"><button type="button" class="sbtn hp" aria-label="Plus haut">+</button></div></div></div>' +
     '<button type="button" class="lkhint" hidden></button>' +
@@ -244,7 +251,7 @@ function itemEl(e) {
     inner = q('.in');
   q('.nm').value = e.name;
   q('.w').value = fmt(e.widthIn);
-  q('.h').value = fmt(Math.round(hauteurIn(e) * 100) / 100);
+  q('.h').value = fmt(Math.round(heightIn(e) * 100) / 100);
   q('.q').value = e.qty;
   inner.addEventListener('click', ev => {
     if (document.body.classList.contains('selecting')) return;
@@ -259,7 +266,7 @@ function itemEl(e) {
     plus: q('.wp'),
     input: q('.w'),
     get: () => e.widthIn,
-    set: v => setLargeurUi(e, v),
+    set: v => setWidthUi(e, v),
     step: 0.1,
     min: 0.25,
     max: 40,
@@ -269,14 +276,14 @@ function itemEl(e) {
     minus: q('.hm'),
     plus: q('.hp'),
     input: q('.h'),
-    get: () => hauteurIn(e),
-    set: v => setHauteurUi(e, v),
+    get: () => heightIn(e),
+    set: v => setHeightUi(e, v),
     step: 0.1,
     min: 0.25,
     max: 40,
     format: v => fmt(Math.round(v * 100) / 100)
   });
-  q('.lk').addEventListener('click', () => toggleLie(e));
+  q('.lk').addEventListener('click', () => toggleLinked(e));
   q('.lkhint').addEventListener('click', () => resetProp(e));
   bindStepper({
     minus: q('.qm'),
@@ -285,7 +292,7 @@ function itemEl(e) {
     get: () => e.qty,
     set: v => {
       e.qty = v;
-      syncTaille();
+      syncSize();
       later();
     },
     step: 1,
@@ -328,28 +335,31 @@ function refreshItem(e) {
   const ok = validW(e),
     s = e.source,
     info = dpiInfo({srcPx: s.srcPx, inches: inchesPourDpi(e), vector: s.srcPx === Infinity});
-  const lie = e.lie !== false,
+  const linked = e.linked !== false,
     lk = li.querySelector('.lk'),
     hint = li.querySelector('.lkhint');
-  lk.setAttribute('aria-pressed', String(lie));
-  lk.classList.toggle('off', !lie);
+  lk.setAttribute('aria-pressed', String(linked));
+  lk.classList.toggle('off', !linked);
   lk.setAttribute(
     'aria-label',
-    lie ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier'
+    linked ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier'
   );
-  hint.hidden = !estEtire(e);
-  hint.textContent = estEtire(e) ? "Image étirée · toucher pour rétablir les proportions d'origine" : '';
+  hint.hidden = !isStretched(e);
+  hint.textContent = isStretched(e) ? "Image étirée · toucher pour rétablir les proportions d'origine" : '';
   li.querySelector('.chip.fmt').textContent = formatOf(s);
   const b = li.querySelector('.dpi');
   b.className = 'dpi ' + info.level;
   b.textContent = info.vector ? 'Vectoriel' : ok ? info.dpi + ' DPI' : 'Taille invalide';
   b.title = info.vector ? 'Redimensionné sans perte' : 'Max ' + fmt(info.maxIn) + ' po à 300 DPI';
   const st = li.querySelector('.chip.st'),
-    opaque = s.fondEtat() === 'opaque';
-  st.className = 'chip st ' + (opaque ? 'warn' : 'ok');
-  st.textContent = opaque ? 'À détourer' : 'Prêt';
-  st.title = s.fondEtat() === 'retire' ? 'Fond retiré automatiquement' : '';
-  li.querySelector('canvas.th').classList.toggle('solid', s.kind === 'raster' && !s.rmbg && !!s.fondOpaque);
+    isOpaque = s.backgroundState() === 'opaque';
+  st.className = 'chip st ' + (isOpaque ? 'warn' : 'ok');
+  st.textContent = isOpaque ? 'À détourer' : 'Prêt';
+  st.title = s.backgroundState() === 'retire' ? 'Fond retiré automatiquement' : '';
+  li.querySelector('canvas.th').classList.toggle(
+    'solid',
+    s.kind === 'raster' && !s.rmbg && !!s.opaqueBackground
+  );
   li.classList.toggle('sel', e.id === sel);
 }
 async function paintThumb(e) {
@@ -406,7 +416,7 @@ function removeEntry(e) {
 }
 
 /** Retire plusieurs designs d'un coup ; renvoie la fonction qui les remet à leur place. Les données ne sont effacées que quand la fenêtre d'annulation se ferme. */
-function retirerPlusieurs(list) {
+function removeEntries(list) {
   const pos = list
     .map(e => [e, entries.indexOf(e)])
     .filter(([, i]) => i >= 0)
@@ -419,9 +429,9 @@ function retirerPlusieurs(list) {
   }
   renderList();
   later();
-  let annule = false;
+  let cancelled = false;
   setTimeout(() => {
-    if (annule) return;
+    if (cancelled) return;
     for (const [e] of pos)
       if (!entries.some(x => x.source === e.source) && sources.has(e.source.id)) {
         e.source.release();
@@ -430,37 +440,37 @@ function retirerPlusieurs(list) {
       }
   }, 30000);
   return () => {
-    annule = true;
+    cancelled = true;
     for (const [e, i] of pos) if (sources.has(e.source.id)) entries.splice(Math.min(i, entries.length), 0, e);
     renderList();
     later();
   };
 }
 /** Crée les variantes (même image, autre largeur) juste après leur design d'origine ; renvoie la fonction qui les retire. */
-function creerVariantes(variantPlan) {
-  const crees = [];
+function createVariants(variantPlan) {
+  const created = [];
   for (const p of variantPlan) {
-    const o = entries.find(e => e.id === p.depuisId);
+    const o = entries.find(e => e.id === p.fromId);
     if (!o) continue;
     const c = {
       id: nextEntry++,
       source: o.source,
-      name: p.nom,
+      name: p.name,
       widthIn: p.widthIn,
       qty: p.qty,
       rotate: o.rotate,
-      hk: o.hk,
-      lie: o.lie
+      heightScale: o.heightScale,
+      linked: o.linked
     };
     let i = entries.indexOf(o) + 1;
-    while (i < entries.length && crees.includes(entries[i])) i++;
+    while (i < entries.length && created.includes(entries[i])) i++;
     entries.splice(i, 0, c);
-    crees.push(c);
+    created.push(c);
   }
   renderList();
   later();
   return () => {
-    for (const c of crees) {
+    for (const c of created) {
       const i = entries.indexOf(c);
       if (i >= 0) entries.splice(i, 1);
     }
@@ -468,7 +478,7 @@ function creerVariantes(variantPlan) {
     later();
   };
 }
-async function retablirFond(src) {
+async function restoreBackground(src) {
   await src.ensureWork();
   src.rmbg = false;
   src.maskChanged();
@@ -490,7 +500,7 @@ let saver = null,
 const markP = () => {
   if (saver) saver.markProject();
 };
-Source.runner = (type, charge) => lancerTache(type, charge);
+Source.runner = (type, charge) => runTask(type, charge);
 const markS = src => {
   if (saver) saver.markSource(src.id);
 };
@@ -501,9 +511,9 @@ function settingsNow() {
     ch: $('ch').value,
     margin: $('margin').value,
     gap: $('gap').value,
-    bord: $('bord').value,
-    bordCol: prefs.bordCol,
-    decoupe: !!prefs.decoupe,
+    outline: $('bord').value,
+    outlineColor: prefs.outlineColor,
+    cutLines: !!prefs.cutLines,
     placement: prefs.placement,
     mirror: $('mirror').checked,
     pack: $('pack').value,
@@ -523,8 +533,8 @@ function applySettings(st) {
     ['pack', 'pack']
   ])
     if (st[k] !== undefined) $(id).value = st[k];
-  if (st.bordCol) prefs.bordCol = st.bordCol;
-  if (st.decoupe !== undefined) prefs.decoupe = !!st.decoupe;
+  if (st.outlineColor) prefs.outlineColor = st.outlineColor;
+  if (st.cutLines !== undefined) prefs.cutLines = !!st.cutLines;
   if (st.placement) prefs.placement = st.placement;
   if (st.mirror !== undefined) $('mirror').checked = st.mirror;
   if (st.outputs)
@@ -552,8 +562,8 @@ function showSaved(r) {
 async function initSaver() {
   try {
     const store = await openStore();
-    bib = new Bibliotheque(store);
-    majListeProjets();
+    bib = new Library(store);
+    refreshProjectList();
     saver = new Autosaver(store, {
       getProject: () => ({settings: settingsNow(), entries}),
       getSource: id => sources.get(id),
@@ -585,13 +595,13 @@ async function resumeProject() {
   if (!saved) return;
   pendingResume = null;
   $('resume').hidden = true;
-  await chargerSauvegarde(saved);
+  await loadSavedProject(saved);
 }
 /** Charge {project, sources} (sauvegarde automatique, version, copie, modèle ou fichier) à la place du projet en cours. */
-async function chargerSauvegarde(saved, ancienIds = []) {
+async function loadSavedProject(saved, previousIds = []) {
   say('Chargement du projet…');
   const byId = new Map();
-  for (const id of ancienIds) if (saver) saver.removeSource(id);
+  for (const id of previousIds) if (saver) saver.removeSource(id);
   for (const rec of saved.sources) {
     try {
       const src = await Source.fromRecord(rec);
@@ -614,8 +624,8 @@ async function chargerSauvegarde(saved, ancienIds = []) {
       widthIn: e.widthIn,
       qty: e.qty,
       rotate: e.rotate,
-      hk: e.hk,
-      lie: e.lie
+      heightScale: e.heightScale,
+      linked: e.linked
     });
     nextEntry = Math.max(nextEntry, e.id + 1);
   }
@@ -631,11 +641,11 @@ async function chargerSauvegarde(saved, ancienIds = []) {
   later(0);
 }
 /** Vide le projet en cours (mémoire seulement) ; renvoie les identifiants des anciennes images. */
-function viderEtat() {
+function clearState() {
   const ids = [...sources.keys()];
   for (const src of sources.values()) src.release();
   sources.clear();
-  ignores.clear();
+  skipped.clear();
   entries.length = 0;
   sel = null;
   page = 0;
@@ -649,8 +659,8 @@ function viderEtat() {
   return ids;
 }
 async function newProject() {
-  await garderVersion('Avant « Nouveau projet »');
-  viderEtat();
+  await saveVersion('Avant « Nouveau projet »');
+  clearState();
   applyDefaults();
   renderList();
   if (saver) {
@@ -687,26 +697,26 @@ armed($('resumeno'), 'Confirmer : effacer le projet ?', newProject);
 $('resumeyes').addEventListener('click', resumeProject);
 
 /* ---------- Projets : versions, copies, modèles, fichier ---------- */
-const etatProjet = () => ({
+const projectState = () => ({
   project: packProject({settings: settingsNow(), entries}),
   records: [...new Set(entries.map(e => e.source))].map(packSource)
 });
 /** Garde une version du projet en cours avant de le remplacer (rien à garder si le projet est vide). */
-async function garderVersion(nom) {
+async function saveVersion(name) {
   if (!bib || !entries.length) return;
   try {
-    await bib.enregistrer({type: 'version', nom, ...etatProjet()});
-    majListeProjets();
+    await bib.save({type: 'version', name, ...projectState()});
+    refreshProjectList();
   } catch {
     /* stockage plein : on continue, le projet reste en mémoire */
   }
 }
 const mo2 = n => (n / 1048576).toFixed(1).replace('.', ',') + ' Mo';
-async function majListeProjets() {
+async function refreshProjectList() {
   if (!bib) return;
   let l = [];
   try {
-    l = await bib.lister();
+    l = await bib.list();
   } catch {
     l = [];
   }
@@ -725,62 +735,62 @@ async function majListeProjets() {
     const t = document.createElement('span');
     t.className = 'pjtype ' + m.type;
     t.textContent = TYPES[m.type];
-    const nom = document.createElement('b');
-    nom.textContent = m.nom;
+    const name = document.createElement('b');
+    name.textContent = m.name;
     const inf = document.createElement('small');
     inf.textContent =
       d.toLocaleDateString('fr-CA', {day: 'numeric', month: 'short'}) +
       ' ' +
       d.toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'}) +
       ' · ' +
-      plural(m.nbDesigns, 'design', 'designs') +
+      plural(m.designCount, 'design', 'designs') +
       ' · ' +
-      mo2(m.octets);
-    const ouvrir = document.createElement('button');
-    ouvrir.type = 'button';
-    ouvrir.className = 'btn small';
-    ouvrir.textContent = m.type === 'modele' ? 'Utiliser' : 'Ouvrir';
+      mo2(m.bytes);
+    const openButton = document.createElement('button');
+    openButton.type = 'button';
+    openButton.className = 'btn small';
+    openButton.textContent = m.type === 'template' ? 'Utiliser' : 'Ouvrir';
     const sup = document.createElement('button');
     sup.type = 'button';
     sup.className = 'btn quiet small';
     sup.textContent = 'Supprimer';
-    sup.setAttribute('aria-label', 'Supprimer ' + m.nom);
-    ouvrir.addEventListener('click', () => ouvrirEnregistre(m));
+    sup.setAttribute('aria-label', 'Supprimer ' + m.name);
+    openButton.addEventListener('click', () => openSavedProject(m));
     armed(sup, 'Confirmer ?', async () => {
-      await bib.supprimer(m.id);
-      majListeProjets();
+      await bib.remove(m.id);
+      refreshProjectList();
     });
-    li.append(t, nom, inf, ouvrir, sup);
+    li.append(t, name, inf, openButton, sup);
     ul.append(li);
   }
 }
 /** Remplace le projet en cours (après en avoir gardé une version). */
-async function remplacerProjet(saved, message) {
-  await garderVersion("Avant ouverture d'un autre projet");
-  const anciens = viderEtat();
+async function replaceProject(saved, message) {
+  await saveVersion("Avant ouverture d'un autre projet");
+  const previousState = clearState();
   if (saver) saver.paused = true;
   applyDefaults();
-  await chargerSauvegarde(saved, anciens);
+  await loadSavedProject(saved, previousState);
   goTab('pack');
   toast(message);
 }
-async function ouvrirEnregistre(m) {
+async function openSavedProject(m) {
   let e = null;
   try {
-    e = bib && (await bib.ouvrir(m.id));
+    e = bib && (await bib.open(m.id));
   } catch {
     e = null;
   }
   if (!e) {
-    toast('Impossible de rouvrir « ' + m.nom + ' » : enregistrement abîmé.');
+    toast('Impossible de rouvrir « ' + m.name + ' » : enregistrement abîmé.');
     return;
   }
-  await remplacerProjet(
+  await replaceProject(
     {project: e.project, sources: e.records},
-    '« ' + m.nom + " » ouvert · l'ancien projet est dans les versions"
+    '« ' + m.name + " » ouvert · l'ancien projet est dans les versions"
   );
 }
-async function enregistrerEtat(type, nom, message) {
+async function saveProjectState(type, name, message) {
   if (!bib) {
     toast('Enregistrement impossible : stockage local indisponible sur ce navigateur');
     return;
@@ -790,8 +800,8 @@ async function enregistrerEtat(type, nom, message) {
     return;
   }
   try {
-    await bib.enregistrer({type, nom, ...etatProjet()});
-    majListeProjets();
+    await bib.save({type, name, ...projectState()});
+    refreshProjectList();
     buzz();
     toast(message);
     $('projcard').open = true;
@@ -799,30 +809,30 @@ async function enregistrerEtat(type, nom, message) {
     toast('Pas enregistré : ' + ((err && err.message) || 'espace insuffisant ?'));
   }
 }
-const nomDuPack = () => $('pack').value.trim() || (entries[0] ? entries[0].name : 'Projet');
+const packDisplayName = () => $('pack').value.trim() || (entries[0] ? entries[0].name : 'Projet');
 $('pjver').addEventListener('click', () =>
-  enregistrerEtat('version', nomVersion(new Date()), 'Version enregistrée')
+  saveProjectState('version', versionName(new Date()), 'Version enregistrée')
 );
 $('pjdup').addEventListener('click', async () => {
-  const l = bib ? await bib.lister() : [];
-  enregistrerEtat(
-    'copie',
-    nomCopie(
-      nomDuPack(),
-      l.map(x => x.nom)
+  const l = bib ? await bib.list() : [];
+  saveProjectState(
+    'copy',
+    copyName(
+      packDisplayName(),
+      l.map(x => x.name)
     ),
     'Copie enregistrée dans la liste'
   );
 });
 $('pjmod').addEventListener('click', async () => {
-  const l = bib ? await bib.lister() : [],
-    base = 'Modèle · ' + nomDuPack();
-  enregistrerEtat(
-    'modele',
-    l.some(x => x.nom === base)
-      ? nomCopie(
+  const l = bib ? await bib.list() : [],
+    base = 'Modèle · ' + packDisplayName();
+  saveProjectState(
+    'template',
+    l.some(x => x.name === base)
+      ? copyName(
           base,
-          l.map(x => x.nom)
+          l.map(x => x.name)
         )
       : base,
     'Modèle enregistré : « Utiliser » le rouvre en copie'
@@ -834,8 +844,8 @@ $('pjexp').addEventListener('click', async () => {
     return;
   }
   try {
-    const blob = await buildZip(await empaqueter(etatProjet()));
-    await saveFile(blob, slug(nomDuPack(), 'projet') + '.gangsheet');
+    const blob = await buildZip(await packProjectFile(projectState()));
+    await saveFile(blob, slug(packDisplayName(), 'projet') + '.gangsheet');
     toast('Fichier de projet exporté (' + mo2(blob.size) + ')');
   } catch (err) {
     toast('Export impossible : ' + ((err && err.message) || err));
@@ -846,8 +856,8 @@ $('pjfile').addEventListener('change', async ev => {
   ev.target.value = '';
   if (!f) return;
   try {
-    const {project, records} = deballer(await readZip(new Uint8Array(await f.arrayBuffer())));
-    await remplacerProjet(
+    const {project, records} = unpackProjectFile(await readZip(new Uint8Array(await f.arrayBuffer())));
+    await replaceProject(
       {project, sources: records},
       'Projet « ' + f.name.replace(/\.[a-z]+$/i, '') + ' » importé'
     );
@@ -867,75 +877,75 @@ const MIME = {
 const importMsg = t => {
   $('importmsg').textContent = t;
 };
-const estImage = f =>
+const isImageFile = f =>
   /^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type) || /\.(png|jpe?g|webp|svg)$/i.test(f.name || '');
-const estZip = f =>
+const isZipFile = f =>
   /\.zip$/i.test(f.name || '') || f.type === 'application/zip' || f.type === 'application/x-zip-compressed';
 
 /** Déplie les ZIP en fichiers images ; renvoie {fichiers, ignores, erreurs}. */
-async function deplier(list) {
-  const fichiers = [],
-    erreurs = [];
-  let ignores = 0;
+async function expandZips(list) {
+  const files = [],
+    errors = [];
+  let skipped = 0;
   for (const f of list) {
-    if (estZip(f)) {
+    if (isZipFile(f)) {
       try {
-        const contenu = await readZip(new Uint8Array(await f.arrayBuffer()));
-        const imgs = contenu.filter(c => estImageZip(c.name));
-        ignores += contenu.length - imgs.length;
-        if (!imgs.length) erreurs.push('« ' + f.name + ' » ne contient aucune image.');
+        const contents = await readZip(new Uint8Array(await f.arrayBuffer()));
+        const imgs = contents.filter(c => isZipImage(c.name));
+        skipped += contents.length - imgs.length;
+        if (!imgs.length) errors.push('« ' + f.name + ' » ne contient aucune image.');
         for (const c of imgs.slice(0, 300)) {
           const ext = c.name.split('.').pop().toLowerCase();
-          fichiers.push(new File([c.data], c.name.split('/').pop(), {type: MIME[ext] || ''}));
+          files.push(new File([c.data], c.name.split('/').pop(), {type: MIME[ext] || ''}));
         }
         if (imgs.length > 300)
-          erreurs.push('« ' + f.name + ' » : seulement les 300 premières images ont été prises.');
+          errors.push('« ' + f.name + ' » : seulement les 300 premières images ont été prises.');
       } catch (err) {
-        erreurs.push('« ' + f.name + ' » : ' + ((err && err.message) || 'ZIP illisible.'));
+        errors.push('« ' + f.name + ' » : ' + ((err && err.message) || 'ZIP illisible.'));
       }
-    } else if (estImage(f)) fichiers.push(f);
+    } else if (isImageFile(f)) files.push(f);
     else {
-      ignores++;
-      erreurs.push(
+      skipped++;
+      errors.push(
         '« ' + (f.name || 'fichier') + " » : formats acceptés : PNG, JPG, WebP, SVG ou un ZIP d'images."
       );
     }
   }
-  return {fichiers, ignores, erreurs};
+  return {files, skipped, errors};
 }
 
-async function addFiles(files) {
-  const list = [...files];
+async function addFiles(inputFiles) {
+  const list = [...inputFiles];
   if (!list.length) return;
   if (pendingResume) await resumeProject();
   say('');
   importMsg('Lecture des fichiers…');
-  const {fichiers, erreurs} = await deplier(list);
+  const {files, errors} = await expandZips(list);
   let added = 0;
-  const avant = entries.length;
-  for (const [k, file] of fichiers.entries()) {
+  const before = entries.length;
+  for (const [k, file] of files.entries()) {
     try {
-      importMsg('Image ' + (k + 1) + ' sur ' + fichiers.length + ' : ' + file.name);
+      importMsg('Image ' + (k + 1) + ' sur ' + files.length + ' : ' + file.name);
       const src = await Source.fromFile(file);
       src.onChange = () => sourceChanged(src);
       await src.signature();
       sources.set(src.id, src);
       markS(src);
       const r = src.ratio,
-        nom = nomUnique(
-          nomPropre(file.name),
+        name = uniqueName(
+          cleanName(file.name),
           entries.map(x => x.name)
         );
-      const e = {id: nextEntry++, source: src, name: nom, widthIn: r >= 1 ? 2 : 2 * r, qty: 1, rotate: true};
+      const e = {id: nextEntry++, source: src, name: name, widthIn: r >= 1 ? 2 : 2 * r, qty: 1, rotate: true};
       if (!entries.length) {
         const st = settings();
         if (st) e.qty = Math.max(1, capacity(e, st));
       }
       entries.push(e);
       added++;
-      if (fichiers.length > 1) src.release();
+      if (files.length > 1) src.release();
     } catch (err) {
-      erreurs.push('« ' + file.name + ' » : ' + ((err && err.message) || 'impossible de lire cette image.'));
+      errors.push('« ' + file.name + ' » : ' + ((err && err.message) || 'impossible de lire cette image.'));
     }
   }
   if (added) {
@@ -943,20 +953,20 @@ async function addFiles(files) {
     await select(entries[entries.length - added].id);
   }
   refreshFix();
-  const nbFix = resumeCorriger(entries.map(entryProblems)).designs;
+  const fixCount = summarizeProblems(entries.map(entryProblems)).designs;
   importMsg(
     (added
       ? plural(added, 'design ajouté', 'designs ajoutés') +
-        (nbFix ? ' · ' + nbFix + ' à corriger (voir plus bas)' : ' · rien à corriger')
+        (fixCount ? ' · ' + fixCount + ' à corriger (voir plus bas)' : ' · rien à corriger')
       : 'Aucun design ajouté') +
-      (erreurs.length ? ' · ' + erreurs.join(' ') : '').replace(/\.*$/, '') +
+      (errors.length ? ' · ' + errors.join(' ') : '').replace(/\.*$/, '') +
       '.'
   );
-  if (added && entries.length > avant) later();
+  if (added && entries.length > before) later();
 }
 
 /** Coller : événement « paste » (ordinateur) ou bouton « Coller une image » (téléphone). */
-const imageCollee = (blob, i) =>
+const pastedImageName = (blob, i) =>
   new File(
     [blob],
     'Image collée' +
@@ -967,12 +977,12 @@ const imageCollee = (blob, i) =>
   );
 document.addEventListener('paste', ev => {
   if (ev.target && ev.target.closest && ev.target.closest('input[type=text],textarea')) return;
-  const fichiers = [...(ev.clipboardData ? ev.clipboardData.files : [])].filter(
-    f => estImage(f) || estZip(f)
+  const files = [...(ev.clipboardData ? ev.clipboardData.files : [])].filter(
+    f => isImageFile(f) || isZipFile(f)
   );
-  if (!fichiers.length) return;
+  if (!files.length) return;
   ev.preventDefault();
-  addFiles(fichiers.map((f, i) => (f.name && f.name !== 'image.png' ? f : imageCollee(f, i))));
+  addFiles(files.map((f, i) => (f.name && f.name !== 'image.png' ? f : pastedImageName(f, i))));
 });
 $('paste').addEventListener('click', async () => {
   if (!navigator.clipboard || !navigator.clipboard.read) {
@@ -983,7 +993,7 @@ $('paste').addEventListener('click', async () => {
     const out = [];
     for (const item of await navigator.clipboard.read()) {
       const t = item.types.find(x => /^image\/(png|jpeg|webp|svg\+xml)$/.test(x));
-      if (t) out.push(imageCollee(await item.getType(t), out.length));
+      if (t) out.push(pastedImageName(await item.getType(t), out.length));
     }
     if (!out.length) {
       importMsg("Le presse-papiers ne contient pas d'image.");
@@ -996,62 +1006,63 @@ $('paste').addEventListener('click', async () => {
 });
 
 /* ---------- À corriger ---------- */
-const ignores = new Set(); // « code:id » : problèmes que tu as choisi de garder
+const skipped = new Set(); // « code:id » : problèmes que tu as choisi de garder
 const dupInfo = new Map(); // id de source -> {exactDe, quasiDe}
 function computeDupes() {
   dupInfo.clear();
   const items = [],
-    vus = new Set(),
-    nom = new Map();
+    seen = new Set(),
+    name = new Map();
   for (const e of entries) {
-    if (vus.has(e.source.id) || !e.source._sig) continue;
-    vus.add(e.source.id);
-    nom.set(e.source.id, e.name);
+    if (seen.has(e.source.id) || !e.source._sig) continue;
+    seen.add(e.source.id);
+    name.set(e.source.id, e.name);
     items.push({id: e.source.id, exact: e.source._sig.exact, dh: e.source._sig.dh});
   }
-  const g = groupes(items);
-  for (const grp of g.exacts) for (const k of grp.slice(1)) dupInfo.set(k, {exactDe: nom.get(grp[0])});
-  for (const grp of g.quasi)
-    for (const k of grp.slice(1)) if (!dupInfo.has(k)) dupInfo.set(k, {quasiDe: nom.get(grp[0])});
+  const g = groupDuplicates(items);
+  for (const grp of g.exactGroups)
+    for (const k of grp.slice(1)) dupInfo.set(k, {exactDuplicateOf: name.get(grp[0])});
+  for (const grp of g.near)
+    for (const k of grp.slice(1)) if (!dupInfo.has(k)) dupInfo.set(k, {nearDuplicateOf: name.get(grp[0])});
 }
 function entryProblems(e) {
   const sh = sheet(),
     s = e.source,
     d = dupInfo.get(s.id) || {};
-  const list = problemes({
+  const list = listProblems({
     kind: s.kind,
     srcPx: s.srcPx,
     widthIn: inchesPourDpi(e),
-    hauteurIn: hauteurIn(e),
-    vide: s.vide,
-    fond: s.fondEtat(),
-    exactDe: d.exactDe || null,
-    quasiDe: d.quasiDe || null,
-    feuille: sh.ok ? {w: sh.w, h: sh.h} : undefined,
-    preflight: pfDe(e),
-    corrige: {seuil: s.fixSeuil, nettoyer: s.fixNet}
+    heightIn: heightIn(e),
+    empty: s.empty,
+    background: s.backgroundState(),
+    exactDuplicateOf: d.exactDuplicateOf || null,
+    nearDuplicateOf: d.nearDuplicateOf || null,
+    sheet: sh.ok ? {w: sh.w, h: sh.h} : undefined,
+    preflight: preflightOf(e),
+    applied: {threshold: s.fixAlphaThreshold, removeDust: s.fixDust}
   });
-  return list.filter(p => !ignores.has(p.code + ':' + e.id));
+  return list.filter(p => !skipped.has(p.code + ':' + e.id));
 }
 const ACTIONS = {
-  retirer: 'Retirer',
-  detourer: 'Détourer',
-  reduire: 'Réduire',
-  ajuster: 'Ajuster',
-  garder: 'Garder',
-  seuil: 'Netteté des bords',
-  nettoyer: 'Nettoyer'
+  remove: 'Retirer',
+  cutout: 'Détourer',
+  shrink: 'Réduire',
+  fitToSheet: 'Ajuster',
+  keep: 'Garder',
+  threshold: 'Netteté des bords',
+  removeDust: 'Nettoyer'
 };
 /** Préflight : l'analyse des pixels se fait une image à la fois, sans bloquer l'écran, puis « À corriger » se met à jour. */
 const dpiReel = e => e.source.srcPx / Math.max(0.05, inchesPourDpi(e));
-const pfDe = e => {
+const preflightOf = e => {
   const s = e.source;
-  return s.pfPret(dpiReel(e)) ? s.preflight(dpiReel(e)) : null;
+  return s.preflightReady(dpiReel(e)) ? s.preflight(dpiReel(e)) : null;
 };
-let pfEnCours = false;
-async function lancerPreflight() {
-  if (pfEnCours) return;
-  pfEnCours = true;
+let preflightRunning = false;
+async function runPreflight() {
+  if (preflightRunning) return;
+  preflightRunning = true;
   try {
     for (;;) {
       const e = entries.find(
@@ -1059,7 +1070,7 @@ async function lancerPreflight() {
           x.source.kind !== 'svg' &&
           x.source.canvas &&
           Number.isFinite(x.source.srcPx) &&
-          !x.source.pfPret(dpiReel(x))
+          !x.source.preflightReady(dpiReel(x))
       );
       if (!e) break;
       await new Promise(r => setTimeout(r, 30));
@@ -1071,65 +1082,65 @@ async function lancerPreflight() {
           res: null
         };
       }
-      refreshFixSansPf();
+      refreshFixWithoutPreflight();
     }
   } finally {
-    pfEnCours = false;
+    preflightRunning = false;
   }
 }
 /** Barre de progression avec bouton Annuler. fn({signal, maj(texte, fait, total)}) ; renvoie null si la personne annule. */
-async function avecProgres(texte, fn, {total = 0} = {}) {
+async function withProgress(text, fn, {total = 0} = {}) {
   const ctl = new AbortController(),
     p = $('prog');
-  let fait = 0,
-    label = texte;
-  const maj = (t, f, n) => {
+  let completed = 0,
+    label = text;
+  const update = (t, f, n) => {
     if (t !== undefined) label = t;
-    if (f !== undefined) fait = f;
+    if (f !== undefined) completed = f;
     if (n !== undefined) total = n;
-    $('progtxt').textContent = libelle(label, fait, total);
-    const pc = pourcent(fait, total);
+    $('progtxt').textContent = progressLabel(label, completed, total);
+    const pc = percent(completed, total);
     p.classList.toggle('indet', pc === null);
     $('progbar').style.width = pc === null ? '' : pc + '%';
   };
-  const annule = () => ctl.abort();
-  $('progx').addEventListener('click', annule);
+  const cancelled = () => ctl.abort();
+  $('progx').addEventListener('click', cancelled);
   p.hidden = false;
-  maj();
+  update();
   try {
-    return await fn({signal: ctl.signal, maj});
+    return await fn({signal: ctl.signal, update});
   } catch (e) {
-    if (e instanceof AnnulationError || ctl.signal.aborted) {
+    if (e instanceof CancellationError || ctl.signal.aborted) {
       toast("Annulé : rien n'a été modifié");
       return null;
     }
     throw e;
   } finally {
-    $('progx').removeEventListener('click', annule);
+    $('progx').removeEventListener('click', cancelled);
     p.hidden = true;
   }
 }
-const tracerDispo = () => (typeof ImageTracer === 'undefined' ? null : ImageTracer);
+const availableTracer = () => (typeof ImageTracer === 'undefined' ? null : ImageTracer);
 /** Calculs lourds dans un Worker, annulables ; sans Worker ils tournent sur le fil principal. */
-const masqueRunner = signal => (img, tol) => lancerTache('masque', {img, tol}, {signal});
-const traceRunner = (signal, progres) => (img, opts, onStage) =>
-  lancerTache(
+const maskRunner = signal => (img, tol) => runTask('mask', {img, tol}, {signal});
+const traceRunner = (signal, progress) => (img, opts, onStage) =>
+  runTask(
     'trace',
     {img, opts},
     {
       signal,
-      progres: t => {
+      progress: t => {
         onStage(t);
-        progres && progres(t);
+        progress && progress(t);
       },
-      outils: {tracer: tracerDispo()}
+      tools: {tracer: availableTracer()}
     }
   );
 
 /** Détourage automatique d'un design sans l'ouvrir dans l'éditeur. */
 async function detourerAuto(src, signal) {
   await src.ensureWork();
-  await src.initMaskAsync(masqueRunner(signal)); // si on annule, rien n'est modifié
+  await src.initMaskAsync(maskRunner(signal)); // si on annule, rien n'est modifié
   src.rmbg = true;
   src.maskVer++;
   src.dropSvg();
@@ -1139,12 +1150,12 @@ async function detourerAuto(src, signal) {
 }
 async function corriger(e, action) {
   const s = e.source;
-  if (action === 'retirer') {
+  if (action === 'remove') {
     removeEntry(e);
     return;
   }
-  if (action === 'detourer') {
-    if ((await avecProgres('Détourage', ({signal}) => detourerAuto(s, signal))) === null) return;
+  if (action === 'cutout') {
+    if ((await withProgress('Détourage', ({signal}) => detourerAuto(s, signal))) === null) return;
     for (const x of entries)
       if (x.source === s) {
         refreshItem(x);
@@ -1152,9 +1163,9 @@ async function corriger(e, action) {
       }
     if (cur() === s) showSubject();
   }
-  if (action === 'seuil' || action === 'nettoyer') {
-    if (action === 'seuil') s.fixSeuil = true;
-    else s.fixNet = true;
+  if (action === 'threshold' || action === 'removeDust') {
+    if (action === 'threshold') s.fixAlphaThreshold = true;
+    else s.fixDust = true;
     s.version++;
     s._up = null;
     s._th = null;
@@ -1165,26 +1176,29 @@ async function corriger(e, action) {
         paintThumb(x);
       }
     buzz();
-    toast(action === 'seuil' ? 'Bords nets : pixels semi-transparents rendus nets' : 'Poussière retirée', {
-      label: 'Annuler',
-      run: () => {
-        if (action === 'seuil') s.fixSeuil = false;
-        else s.fixNet = false;
-        s.version++;
-        s._up = null;
-        s._th = null;
-        markS(s);
-        later(0);
-        refreshFix();
+    toast(
+      action === 'threshold' ? 'Bords nets : pixels semi-transparents rendus nets' : 'Poussière retirée',
+      {
+        label: 'Annuler',
+        run: () => {
+          if (action === 'threshold') s.fixAlphaThreshold = false;
+          else s.fixDust = false;
+          s.version++;
+          s._up = null;
+          s._th = null;
+          markS(s);
+          later(0);
+          refreshFix();
+        }
       }
-    });
+    );
     later(0);
   }
-  if (action === 'reduire') {
+  if (action === 'shrink') {
     const m = maxInches(s.srcPx);
     if (m >= 0.25) setWidth(e, (m * e.widthIn) / inchesPourDpi(e));
   }
-  if (action === 'ajuster') {
+  if (action === 'fitToSheet') {
     const sh = sheet(),
       st = settings();
     if (!sh.ok || !st) return;
@@ -1192,7 +1206,7 @@ async function corriger(e, action) {
       aw = W - 2 * st.margin,
       ah = H - 2 * st.margin,
       w = e.widthIn * DPI,
-      h = hauteurIn(e) * DPI;
+      h = heightIn(e) * DPI;
     const k = Math.max(Math.min(aw / w, ah / h), Math.min(ah / w, aw / h));
     setWidth(e, Math.max(0.25, Math.floor(e.widthIn * Math.min(1, k) * 100) / 100));
   }
@@ -1200,23 +1214,23 @@ async function corriger(e, action) {
   refreshFix();
 }
 function refreshFix() {
-  refreshFixSansPf();
-  lancerPreflight();
+  refreshFixWithoutPreflight();
+  runPreflight();
 }
-function refreshFixSansPf() {
+function refreshFixWithoutPreflight() {
   computeDupes();
   const ul = $('fixlist');
   ul.textContent = '';
-  const lignes = entries.map(e => ({e, p: entryProblems(e)})).filter(x => x.p.length);
-  const r = resumeCorriger(lignes.map(x => x.p));
-  $('fix').hidden = !lignes.length;
+  const problemRows = entries.map(e => ({e, p: entryProblems(e)})).filter(x => x.p.length);
+  const r = summarizeProblems(problemRows.map(x => x.p));
+  $('fix').hidden = !problemRows.length;
   $('fix').classList.toggle('calm', !r.designs);
   $('fixTitle').textContent = r.designs ? 'À corriger (' + r.designs + ')' : "Infos sur l'import";
-  lignes.sort(
+  problemRows.sort(
     (a, b) =>
-      ['bad', 'warn', 'info'].indexOf(a.p[0].gravite) - ['bad', 'warn', 'info'].indexOf(b.p[0].gravite)
+      ['bad', 'warn', 'info'].indexOf(a.p[0].severity) - ['bad', 'warn', 'info'].indexOf(b.p[0].severity)
   );
-  for (const {e, p} of lignes) {
+  for (const {e, p} of problemRows) {
     const li = document.createElement('li');
     li.className = 'fixi';
     const t = document.createElement('div');
@@ -1225,9 +1239,9 @@ function refreshFixSansPf() {
     li.append(t);
     for (const pb of p) {
       const row = document.createElement('div');
-      row.className = 'fixr ' + pb.gravite;
+      row.className = 'fixr ' + pb.severity;
       const txt = document.createElement('span');
-      txt.textContent = pb.texte;
+      txt.textContent = pb.text;
       row.append(txt);
       if (pb.action) {
         const b = document.createElement('button');
@@ -1237,13 +1251,13 @@ function refreshFixSansPf() {
         b.addEventListener('click', () => corriger(e, pb.action));
         row.append(b);
       }
-      if (pb.gravite !== 'info' && pb.action !== 'garder') {
+      if (pb.severity !== 'info' && pb.action !== 'keep') {
         const g = document.createElement('button');
         g.type = 'button';
         g.className = 'btn';
         g.textContent = 'Garder';
         g.addEventListener('click', () => {
-          ignores.add(pb.code + ':' + e.id);
+          skipped.add(pb.code + ':' + e.id);
           refreshFix();
         });
         row.append(g);
@@ -1288,7 +1302,7 @@ function undoUi(s) {
   $('redo').disabled = !s.history.canRedo;
 }
 function vopt(s) {
-  const v = s.vopts;
+  const v = s.vectorOptions;
   $('ncol').value = v.ncol;
   $('noise').value = v.noise;
   $('simp').value = v.simp;
@@ -1319,12 +1333,12 @@ function showSubject() {
   vsay('');
   vectorUi(s);
   syncTool();
-  syncTaille();
+  syncSize();
   fillFormat(e);
   drawEditor();
 }
 /** Panneau Taille : slider, quantité, rotation et la phrase qui explique le DPI. */
-function syncTaille() {
+function syncSize() {
   const e = getEntry(sel);
   if (!e) return;
   const s = e.source,
@@ -1332,19 +1346,19 @@ function syncTaille() {
     svg = s.srcPx === Infinity;
   $('wsl').max = Math.max(13, Math.ceil(e.widthIn));
   $('wsl').value = e.widthIn;
-  const hIn = Math.round(hauteurIn(e) * 100) / 100,
-    lie = e.lie !== false;
+  const hIn = Math.round(heightIn(e) * 100) / 100,
+    linked = e.linked !== false;
   $('wval').textContent = fmt(e.widthIn) + ' × ' + fmt(hIn) + ' po';
   if (document.activeElement !== $('edwv')) $('edwv').value = fmt(e.widthIn);
   if (document.activeElement !== $('edhv')) $('edhv').value = fmt(hIn);
-  $('edlink').setAttribute('aria-pressed', String(lie));
-  $('edlink').classList.toggle('off', !lie);
+  $('edlink').setAttribute('aria-pressed', String(linked));
+  $('edlink').classList.toggle('off', !linked);
   $('edlink').setAttribute(
     'aria-label',
-    lie ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier'
+    linked ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier'
   );
-  $('edreset').hidden = !estEtire(e);
-  $('edreset').textContent = estEtire(e)
+  $('edreset').hidden = !isStretched(e);
+  $('edreset').textContent = isStretched(e)
     ? "Image étirée · toucher pour rétablir les proportions d'origine"
     : '';
   $('edqv').value = e.qty;
@@ -1406,7 +1420,7 @@ function fillFormat(e) {
       ? 'Transparent'
       : s.rmbg
         ? 'Retiré (original intact)'
-        : s.fondOpaque
+        : s.opaqueBackground
           ? 'Plein, à détourer'
           : 'Transparent'
   );
@@ -1422,7 +1436,7 @@ function vectorUi(s) {
   $('vwarn').textContent = s.traced ? svgWarning(s.traced.shapes) || '' : '';
   if (s.traced) {
     img.src = URL.createObjectURL(new Blob([s.traced.text], {type: 'image/svg+xml'}));
-    $('usesvg').checked = s.usesvg;
+    $('usesvg').checked = s.useSvg;
   }
 }
 async function select(id) {
@@ -1436,15 +1450,15 @@ async function select(id) {
   for (const x of entries) x.el && x.el.classList.toggle('sel', x.id === sel);
   const sc = e.source;
   $('photoBlock').hidden = sc.kind === 'svg';
-  $('fixden').value = String(sc.fixDebruit || 0);
-  $('fixnet').value = String(sc.fixNettete || 0);
+  $('fixden').value = String(sc.fixDenoise || 0);
+  $('fixnet').value = String(sc.fixSharpen || 0);
 }
 for (const id of ['fixden', 'fixnet'])
   $(id).addEventListener('change', () => {
     const s = cur();
     if (!s) return;
-    s.fixDebruit = +$('fixden').value;
-    s.fixNettete = +$('fixnet').value;
+    s.fixDenoise = +$('fixden').value;
+    s.fixSharpen = +$('fixnet').value;
     s.version++;
     s._up = null;
     s._th = null;
@@ -1515,7 +1529,7 @@ function sourceChanged(src) {
     vsay('');
     vectorUi(src);
     drawEditor();
-    syncTaille();
+    syncSize();
   }
   markS(src);
   clearTimeout(srcTimer);
@@ -1530,7 +1544,7 @@ async function afterPrepare(src) {
       paintThumb(e);
     }
   if (cur() === src) {
-    syncTaille();
+    syncSize();
     drawEditor();
   }
   later(0);
@@ -1549,22 +1563,22 @@ $('rmbg').addEventListener('change', () => {
   s.rmbg = $('rmbg').checked;
   $('tools').hidden = !s.rmbg;
   if (s.rmbg && !s.mask) {
-    recalculerMasque(s);
+    recomputeMask(s);
     return;
   }
   s.maskChanged();
   drawEditor();
 });
 /** Recalcule le fond automatique dans un Worker ; si une demande plus récente est partie entre-temps, celle-ci est ignorée. */
-async function recalculerMasque(s) {
+async function recomputeMask(s) {
   const n = (s.maskReq = (s.maskReq || 0) + 1);
   try {
     const ok = await s.initMaskAsync((img, tol) =>
-      s.maskReq === n ? lancerTache('masque', {img, tol}) : Promise.reject(new AnnulationError())
+      s.maskReq === n ? runTask('mask', {img, tol}) : Promise.reject(new CancellationError())
     );
     if (!ok || s.maskReq !== n) return;
   } catch (e) {
-    if (e instanceof AnnulationError) return;
+    if (e instanceof CancellationError) return;
     vsay('Détourage impossible : ' + ((e && e.message) || e));
     return;
   }
@@ -1578,7 +1592,7 @@ $('tol').addEventListener('input', () => {
   s.tol = +$('tol').value;
   if (s.manual) return;
   clearTimeout(tolTimer);
-  tolTimer = setTimeout(() => recalculerMasque(s), 120);
+  tolTimer = setTimeout(() => recomputeMask(s), 120);
 });
 $('shrink').addEventListener('input', () => {
   const s = cur();
@@ -1607,7 +1621,7 @@ $('contig').addEventListener('change', () => {
 });
 $('auto').addEventListener('click', () => {
   const s = cur();
-  if (s && s.wk) recalculerMasque(s);
+  if (s && s.wk) recomputeMask(s);
 });
 $('undo').addEventListener('click', () => {
   const s = cur();
@@ -1685,7 +1699,7 @@ $('ed').addEventListener('pointerleave', () => {
 });
 
 /* Vectorisation */
-const readVopts = () => ({
+const readVectorOptions = () => ({
   ncol: +$('ncol').value,
   noise: +$('noise').value,
   simp: +$('simp').value,
@@ -1695,19 +1709,19 @@ for (const id of ['ncol', 'noise'])
   $(id).addEventListener('change', () => {
     const s = cur();
     if (s) {
-      s.vopts = readVopts();
+      s.vectorOptions = readVectorOptions();
       markS(s);
     }
   });
 $('simp').addEventListener('input', () => {
   $('simpv').textContent = $('simp').value;
   const s = cur();
-  if (s) s.vopts = readVopts();
+  if (s) s.vectorOptions = readVectorOptions();
 });
 $('minarea').addEventListener('input', () => {
   $('minareav').textContent = $('minarea').value;
   const s = cur();
-  if (s) s.vopts = readVopts();
+  if (s) s.vectorOptions = readVectorOptions();
 });
 for (const [id, key] of [
   ['pLogo', 'logo'],
@@ -1715,9 +1729,9 @@ for (const [id, key] of [
 ])
   $(id).addEventListener('click', () => {
     const s = cur(),
-      p = VPRESETS[key];
+      p = VECTOR_PRESETS[key];
     if (!s) return;
-    s.vopts = {ncol: p.ncol, simp: p.simp, minArea: p.minArea, noise: p.noise};
+    s.vectorOptions = {ncol: p.ncol, simp: p.simp, minArea: p.minArea, noise: p.noise};
     vopt(s);
     markS(s);
     vsay('Préréglage « ' + p.label + ' » appliqué.');
@@ -1729,16 +1743,16 @@ $('vec').addEventListener('click', async () => {
     vsay("La bibliothèque de vectorisation n'a pas pu se charger.");
     return;
   }
-  s.vopts = readVopts();
+  s.vectorOptions = readVectorOptions();
   $('vec').disabled = true;
   vsay('Vectorisation en cours…');
   await new Promise(r => setTimeout(r, 40));
   try {
-    const r = await avecProgres('Vectorisation', ({signal, maj}) =>
+    const r = await withProgress('Vectorisation', ({signal, update}) =>
       s.vectorize(
         ImageTracer,
         vsay,
-        traceRunner(signal, t => maj(t))
+        traceRunner(signal, t => update(t))
       )
     );
     if (r === null) {
@@ -1765,7 +1779,7 @@ $('vec').addEventListener('click', async () => {
 $('usesvg').addEventListener('change', () => {
   const s = cur();
   if (s) {
-    s.usesvg = $('usesvg').checked;
+    s.useSvg = $('usesvg').checked;
     afterPrepare(s);
   }
 });
@@ -1809,7 +1823,7 @@ $('dlpng').addEventListener('click', async () => {
       vsay('PNG enregistré (' + w + ' × ' + h + ' px).');
     } else {
       if (!s.wk) return;
-      const r = await s.detouredPng();
+      const r = await s.cutoutPng();
       await saveFile(r.blob, slug(s.name) + '_detoure.png');
       vsay('PNG enregistré (' + r.w + ' × ' + r.h + ' px).');
     }
@@ -1823,13 +1837,13 @@ $('dlpng').addEventListener('click', async () => {
 $('wsl').addEventListener('input', () => {
   const e = getEntry(sel);
   if (!e) return;
-  setLargeurUi(e, Math.round(+$('wsl').value * 100) / 100);
+  setWidthUi(e, Math.round(+$('wsl').value * 100) / 100);
 });
 for (const b of document.querySelectorAll('#wpresets [data-w]'))
   b.addEventListener('click', () => {
     const e = getEntry(sel);
     if (!e) return;
-    setLargeurUi(e, +b.dataset.w);
+    setWidthUi(e, +b.dataset.w);
     buzz(6);
   });
 bindStepper({
@@ -1839,7 +1853,7 @@ bindStepper({
   get: () => (getEntry(sel) || {widthIn: 1}).widthIn,
   set: v => {
     const e = getEntry(sel);
-    if (e) setLargeurUi(e, v);
+    if (e) setWidthUi(e, v);
   },
   step: 0.1,
   min: 0.25,
@@ -1852,11 +1866,11 @@ bindStepper({
   input: $('edhv'),
   get: () => {
     const e = getEntry(sel);
-    return e ? hauteurIn(e) : 1;
+    return e ? heightIn(e) : 1;
   },
   set: v => {
     const e = getEntry(sel);
-    if (e) setHauteurUi(e, v);
+    if (e) setHeightUi(e, v);
   },
   step: 0.1,
   min: 0.25,
@@ -1865,7 +1879,7 @@ bindStepper({
 });
 $('edlink').addEventListener('click', () => {
   const e = getEntry(sel);
-  if (e) toggleLie(e);
+  if (e) toggleLinked(e);
 });
 $('edreset').addEventListener('click', () => {
   const e = getEntry(sel);
@@ -1916,10 +1930,10 @@ function packName() {
 }
 function uiState() {
   const sh = sheet(),
-    planOk = !!plan && sh.ok,
-    placed = planOk ? plan.pages.reduce((t, p) => t + p.items.length, 0) : 0;
-  const aDetourer = entries.filter(e => e.source.fondEtat() === 'opaque').length;
-  const dpiBas = entries.filter(
+    planIsValid = !!plan && sh.ok,
+    placed = planIsValid ? plan.pages.reduce((t, p) => t + p.items.length, 0) : 0;
+  const needsCutout = entries.filter(e => e.source.backgroundState() === 'opaque').length;
+  const lowDpi = entries.filter(
     e =>
       validW(e) &&
       e.qty > 0 &&
@@ -1929,31 +1943,31 @@ function uiState() {
   const valid = entries.filter(validW);
   return {
     designs: entries.length,
-    exemplaires: placed,
-    pages: planOk ? plan.pages.length : 0,
-    fills: planOk ? plan.pages.map(p => p.fill) : [],
+    copies: placed,
+    pages: planIsValid ? plan.pages.length : 0,
+    fills: planIsValid ? plan.pages.map(p => p.fill) : [],
     page,
     sheetLabel: sh.ok ? sheetText(sh) : '',
     sheetId: sh.ok ? sh.id : '',
     mirror: $('mirror').checked,
-    aDetourer,
-    dpiBas,
+    needsCutout,
+    lowDpi,
     preflight: entries.filter(e =>
       entryProblems(e).some(p =>
-        ['semi-transparent', 'pixels-isoles', 'blanc-sur-blanc', 'lignes-fines'].includes(p.code)
+        ['semi-transparent', 'isolated-pixels', 'white-on-white', 'thin-lines'].includes(p.code)
       )
     ).length,
-    tropGrands: planOk ? new Set(plan.unplaced.map(u => u.id)).size : 0,
-    nbProblemes: resumeCorriger(entries.map(entryProblems)).graves,
-    aireFeuilleIn2: sh.ok ? sh.w * sh.h : 0,
-    coutDesigns: valid
+    tooLarge: planIsValid ? new Set(plan.unplaced.map(u => u.id)).size : 0,
+    problemCount: summarizeProblems(entries.map(entryProblems)).severe,
+    sheetAreaIn2: sh.ok ? sh.w * sh.h : 0,
+    costDesigns: valid
       .filter(e => e.qty > 0)
-      .map(e => ({nom: e.name, aireIn2: e.widthIn * hauteurIn(e), copies: e.qty})),
-    nomExport: packName(),
+      .map(e => ({name: e.name, areaIn2: e.widthIn * heightIn(e), copies: e.qty})),
+    exportBaseName: packName(),
     zipDesigns: valid.map(e => ({
-      nom: e.name,
+      name: e.name,
       widthIn: e.widthIn,
-      vectoriel: e.source.kind === 'svg' || !!e.source.traced,
+      vector: e.source.kind === 'svg' || !!e.source.traced,
       numero: entries.indexOf(e) + 1
     }))
   };
@@ -1961,12 +1975,12 @@ function uiState() {
 
 /* ---------- Aperçu ---------- */
 function later(ms = 250) {
-  fermerRemplissage();
+  closeFill();
   markP();
   clearTimeout(timer);
   view = null;
   $('go').disabled = true;
-  timer = setTimeout(update, ms);
+  timer = setTimeout(recalculate, ms);
 }
 const wanted = () =>
   [$('outpsd').checked && 'psd', $('outpng').checked && 'png', $('outpdf').checked && 'pdf'].filter(Boolean);
@@ -1986,14 +2000,14 @@ function goLabel() {
     more;
   $('go').disabled = !view || !w.length;
   $('zip').disabled = !view;
-  majMemoire();
+  updateMemoryWarning();
 }
 /** Prévient quand l'export risque de dépasser la mémoire de l'appareil (surtout sur téléphone). */
-function majMemoire() {
+function updateMemoryWarning() {
   const el = $('memwarn');
   el.hidden = true;
   if (!plan || !plan.pages.length) return;
-  const b = bordure().px,
+  const b = outlineSettings().px,
     sprites = [...new Set(plan.pages.flatMap(p => p.items.map(i => i.id)))]
       .map(id => {
         const e = getEntry(id),
@@ -2004,8 +2018,8 @@ function majMemoire() {
       })
       .filter(Boolean);
   const {W: pageW} = sheetPx(sheet()),
-    mo = estimerExportMo({sprites, psd: $('outpsd').checked, pageW}),
-    n = niveauMemoire(mo, navigator.deviceMemory);
+    mo = estimateExportMb({sprites, psd: $('outpsd').checked, pageW}),
+    n = memoryLevel(mo, navigator.deviceMemory);
   if (n === 'ok') return;
   el.hidden = false;
   el.classList.toggle('trop', n === 'trop');
@@ -2019,7 +2033,7 @@ function majMemoire() {
 }
 
 const tick = () => document.dispatchEvent(new Event('gsg:update'));
-async function update() {
+async function recalculate() {
   try {
     await updateInner();
   } finally {
@@ -2068,7 +2082,7 @@ async function updateInner() {
   if (prefs.placement === 'contour') {
     say('Calcul du placement serré…');
     try {
-      masks = await calculerMasques(celluleSerre(W, H), $('mirror').checked);
+      masks = await computeMasks(nestingCellSize(W, H), $('mirror').checked);
     } catch {
       masks = null;
     }
@@ -2138,7 +2152,7 @@ async function drawPage(my, scale) {
     for (const id of need) {
       const e = getEntry(id),
         {w, h} = entryPx(e);
-      pre.set(id, await previewSprites(e.source, w, h, mirror, scale, bordure()));
+      pre.set(id, await previewSprites(e.source, w, h, mirror, scale, outlineSettings()));
     }
   } catch {
     if (my === upTok) $('count').textContent = 'Impossible de dessiner une des images.';
@@ -2184,7 +2198,7 @@ async function drawPage(my, scale) {
     'Page ' + (page + 1) + ' / ' + n + ' · ' + fmt(Math.round(pg.fill * 10) / 10) + ' % rempli';
   $('prev').disabled = page === 0;
   $('next').disabled = page >= n - 1;
-  view = {sh, plan, mirror, bord: bordure()};
+  view = {sh, plan, mirror, outline: outlineSettings()};
   goLabel();
   tick();
 }
@@ -2202,18 +2216,24 @@ $('pvwrap').addEventListener('click', ev => {
     {W, H} = sheetPx(sheet()),
     x = ((ev.clientX - r.left) / r.width) * W,
     y = ((ev.clientY - r.top) / r.height) * H;
-  let pris = null; // plusieurs cadres peuvent se chevaucher (placement serré) : on prend le plus petit sous le doigt
+  let picked = null; // plusieurs cadres peuvent se chevaucher (placement serré) : on prend le plus petit sous le doigt
   for (const p of pg.items)
-    if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h && (!pris || p.w * p.h < pris.w * pris.h))
-      pris = p;
-  if (pris) openEditor(pris.id);
+    if (
+      x >= p.x &&
+      x <= p.x + p.w &&
+      y >= p.y &&
+      y <= p.y + p.h &&
+      (!picked || p.w * p.h < picked.w * picked.h)
+    )
+      picked = p;
+  if (picked) openEditor(picked.id);
 });
 $('prev').addEventListener('click', () => turn(-1));
 $('next').addEventListener('click', () => turn(1));
 
 /* ---------- Remplir l'espace libre ---------- */
-let propositionRemplissage = null;
-const majToutesLesCartes = () => {
+let fillProposal = null;
+const updateAllCards = () => {
   for (const e of entries) {
     refreshItem(e);
     if (e.el) {
@@ -2221,10 +2241,10 @@ const majToutesLesCartes = () => {
       e.el.querySelector('.q').value = e.qty;
     }
   }
-  syncTaille();
+  syncSize();
 };
-function fermerRemplissage() {
-  propositionRemplissage = null;
+function closeFill() {
+  fillProposal = null;
   $('fillcard').hidden = true;
 }
 $('fillgo').addEventListener('click', () => {
@@ -2236,26 +2256,26 @@ $('fillgo').addEventListener('click', () => {
   }
   const {W, H} = sheetPx(sh),
     designs = entries.filter(validW).map(e => ({id: e.id, ...slotPx(e), qty: e.qty, rotate: e.rotate}));
-  const r = proposerRemplissage({pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs});
+  const r = proposeFill({pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs});
   const pts = x => fmt(Math.round(x));
   if (!r) {
-    propositionRemplissage = null;
+    fillProposal = null;
     $('filltxt').textContent = designs.some(d => d.qty > 0)
       ? "Rien à ajouter : il n'y a pas de place pour une copie de plus dans la dernière page."
       : "Ajoute d'abord un design à la feuille.";
     $('fillok').hidden = true;
     $('fillno').textContent = 'Fermer';
   } else {
-    propositionRemplissage = r;
-    const total = r.ajouts.reduce((t, a) => t + a.count, 0);
+    fillProposal = r;
+    const total = r.additions.reduce((t, a) => t + a.count, 0);
     $('filltxt').textContent =
       plural(total, 'copie', 'copies') +
       ' dans les trous de la dernière page : ' +
-      r.ajouts.map(a => (getEntry(a.id) || {name: '?'}).name + ' ×' + a.count).join(', ') +
+      r.additions.map(a => (getEntry(a.id) || {name: '?'}).name + ' ×' + a.count).join(', ') +
       '. Remplissage de la dernière page : ' +
-      pts(r.avant) +
+      pts(r.before) +
       ' % → ' +
-      pts(r.apres) +
+      pts(r.after) +
       ' % (+' +
       pts(r.gain) +
       ' points).';
@@ -2265,28 +2285,28 @@ $('fillgo').addEventListener('click', () => {
   $('fillcard').hidden = false;
   $('fillcard').scrollIntoView({block: 'nearest', behavior: 'smooth'});
 });
-$('fillno').addEventListener('click', fermerRemplissage);
+$('fillno').addEventListener('click', closeFill);
 $('fillok').addEventListener('click', () => {
-  const r = propositionRemplissage;
+  const r = fillProposal;
   if (!r) return;
-  const snap = instantane(entries);
+  const snap = snapshot(entries);
   let total = 0;
-  for (const a of r.ajouts) {
+  for (const a of r.additions) {
     const e = getEntry(a.id);
     if (e) {
       e.qty += a.count;
       total += a.count;
     }
   }
-  fermerRemplissage();
-  majToutesLesCartes();
+  closeFill();
+  updateAllCards();
   later(0);
   buzz();
   toast(plural(total, 'copie ajoutée', 'copies ajoutées'), {
     label: 'Annuler',
     run: () => {
-      restaurer(entries, snap);
-      majToutesLesCartes();
+      restore(entries, snap);
+      updateAllCards();
       later(0);
     }
   });
@@ -2301,62 +2321,62 @@ for (const id of ['outpsd', 'outpng', 'outpdf'])
 $('pack').addEventListener('input', markP);
 const pause = ms => new Promise(r => setTimeout(r, ms));
 /** Rend la main au navigateur toutes les ~24 ms et s'arrête net si la personne a annulé. */
-const cederAvec = signal => {
+const yieldWithCancel = signal => {
   const b = budget(24);
   return async () => {
-    if (signal.aborted) throw new AnnulationError();
+    if (signal.aborted) throw new CancellationError();
     return b();
   };
 };
 const mo = blob => (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo';
 
 /** Pixels de chaque design de la vue, une seule fois (à l'endroit, et tourné si une copie l'est). */
-async function renderSprites(v, cede = async () => {}) {
+async function renderSprites(v, yieldNow = async () => {}) {
   const sprites = new Map();
   for (const id of new Set(v.plan.pages.flatMap(p => p.items.map(i => i.id)))) {
     const e = getEntry(id),
       {w, h} = entryPx(e),
       rot = v.plan.pages.some(p => p.items.some(i => i.id === id && i.rot));
-    sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot, v.bord));
-    await cede();
+    sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot, v.outline));
+    await yieldNow();
   }
   return sprites;
 }
 const polysCache = new WeakMap();
 const vecCache = new Map(),
-  repliVec = new Map(); // conversion SVG → PDF par source ; designs restés en image (avec la raison)
-let nbVecto = 0;
+  svgFallbacks = new Map(); // conversion SVG → PDF par source ; designs restés en image (avec la raison)
+let vectorCount = 0;
 /** Conversion vectorielle d'un design pour le PDF, ou null (désactivée, contour raster, SVG trop complexe : le design reste en image). */
-function vecteurDe(e, bord) {
-  if (prefs.pdfVec === false || bord.px > 0 || !e.source.vec || !e.source.vec.text) return null;
+function vectorOf(e, outline) {
+  if (prefs.pdfVec === false || outline.px > 0 || !e.source.vec || !e.source.vec.text) return null;
   const k = e.source.id + ':' + e.source.version;
   if (!vecCache.has(k)) {
-    vecCache.set(k, convertirSvg(e.source.vec.text));
+    vecCache.set(k, convertSvgToPdf(e.source.vec.text));
     if (vecCache.size > 80) vecCache.delete(vecCache.keys().next().value);
   }
   const r = vecCache.get(k);
   if (!r.ok) {
-    repliVec.set(e.name, r.raison);
+    svgFallbacks.set(e.name, r.reason);
     return null;
   }
   return r;
 }
-const rapportVec = () => {
-  const r = [...repliVec].map(([n, reason]) => n + ' (' + reason + ')');
+const vectorReport = () => {
+  const r = [...svgFallbacks].map(([n, reason]) => n + ' (' + reason + ')');
   const t =
-    (nbVecto ? ' Vectoriel dans le PDF : ' + plural(nbVecto, 'copie', 'copies') + '.' : '') +
+    (vectorCount ? ' Vectoriel dans le PDF : ' + plural(vectorCount, 'copie', 'copies') + '.' : '') +
     (r.length ? ' Gardés en image dans le PDF : ' + r.join(' ; ') + '.' : '');
   return t;
 };
 /** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
-async function sheetFile(v, sprites, planes, n, kind, baseName, cede) {
+async function sheetFile(v, sprites, planes, n, kind, baseName, yieldNow) {
   const {W, H} = sheetPx(v.sh),
     pg = v.plan.pages[n];
   const placed = pg.items.map(it => {
     const sp = sprites.get(it.id);
     return {x: it.x, y: it.y, ...(it.rot ? sp.rot : sp.up), name: it.id, copy: it.copy};
   });
-  const name = nomGangsheet(baseName, v.sh.id, n + 1, kind, v.mirror);
+  const name = sheetFileName(baseName, v.sh.id, n + 1, kind, v.mirror);
   if (kind === 'psd') {
     const items = pg.items.map(it => {
       const sp = sprites.get(it.id),
@@ -2364,30 +2384,30 @@ async function sheetFile(v, sprites, planes, n, kind, baseName, cede) {
       if (!planes.has(s)) planes.set(s, planesOf(s));
       return {x: it.x, y: it.y, sprite: planes.get(s), name: getEntry(it.id).name + ' ' + (it.copy + 1)};
     });
-    return {name, blob: await buildPSDAsync(W, H, items, cede)};
+    return {name, blob: await buildPSDAsync(W, H, items, yieldNow)};
   }
   const row = new Uint8ClampedArray(W * 4);
   let rows = y => {
     composeRow(placed, y, W, row, v.plan.mode === 'contour');
     return row;
   };
-  if (kind === 'png') return {name, blob: await encodePngRows(W, H, rows, DPI, cede)};
+  if (kind === 'png') return {name, blob: await encodePngRows(W, H, rows, DPI, yieldNow)};
   // SVG : dessinés en vectoriel par-dessus l'image ; les autres designs restent dans l'image
   const vecItems = [],
     vec = new Map();
   for (const it of pg.items) {
     const e = getEntry(it.id);
-    if (!vec.has(it.id)) vec.set(it.id, e ? vecteurDe(e, v.bord) : null);
+    if (!vec.has(it.id)) vec.set(it.id, e ? vectorOf(e, v.outline) : null);
     if (vec.get(it.id)) vecItems.push(it);
   }
-  let vecteurs = null;
+  let vectors = null;
   if (vecItems.length) {
     const ops = [],
       seen = new Map();
     for (const it of vecItems) {
       const r = vec.get(it.id),
         e = getEntry(it.id),
-        m = matricePdf({
+        m = pdfMatrix({
           vb: e.source.vec.vb,
           w: it.rot ? it.h : it.w,
           h: it.rot ? it.w : it.h,
@@ -2401,26 +2421,26 @@ async function sheetFile(v, sprites, planes, n, kind, baseName, cede) {
       ops.push('q ' + m.join(' ') + ' cm\n' + r.ops + '\nQ');
       for (const a of r.alphas) seen.set(a.join('_'), a);
     }
-    vecteurs = {ops: ops.join('\n'), alphas: [...seen.values()]};
-    nbVecto += vecItems.length;
-    const gardes = new Set(vecItems);
+    vectors = {ops: ops.join('\n'), alphas: [...seen.values()]};
+    vectorCount += vecItems.length;
+    const kept = new Set(vecItems);
     const row2 = new Uint8ClampedArray(W * 4),
-      restants = placed.filter((p, i) => !gardes.has(pg.items[i]));
+      remaining = placed.filter((p, i) => !kept.has(pg.items[i]));
     rows = y => {
-      composeRow(restants, y, W, row2, v.plan.mode === 'contour');
+      composeRow(remaining, y, W, row2, v.plan.mode === 'contour');
       return row2;
     };
   }
   const cuts = [];
-  if (prefs.decoupe)
+  if (prefs.cutLines)
     for (const it of pg.items) {
       // lignes de découpe : contour de chaque copie, décalé à sa place sur la page
       const s = it.rot ? sprites.get(it.id).rot : sprites.get(it.id).up;
-      if (!polysCache.has(s)) polysCache.set(s, polygones(s.rgba, s.w, s.h));
+      if (!polysCache.has(s)) polysCache.set(s, extractPolygons(s.rgba, s.w, s.h));
       for (const poly of polysCache.get(s)) cuts.push(poly.map(([x, y]) => [it.x + x, it.y + y]));
-      await cede();
+      await yieldNow();
     }
-  return {name, blob: await buildPdfRows(W, H, rows, DPI, cede, cuts, vecteurs)};
+  return {name, blob: await buildPdfRows(W, H, rows, DPI, yieldNow, cuts, vectors)};
 }
 const exportName = v => {
   const p = $('pack').value.trim();
@@ -2431,8 +2451,8 @@ const exportName = v => {
 
 $('go').addEventListener('click', async () => {
   if (!view || !wanted().length) return;
-  repliVec.clear();
-  nbVecto = 0;
+  svgFallbacks.clear();
+  vectorCount = 0;
   const v = view,
     pk = exportName(v),
     done = [],
@@ -2441,13 +2461,13 @@ $('go').addEventListener('click', async () => {
   $('go').disabled = true;
   $('zip').disabled = true;
   try {
-    const r = await avecProgres(
+    const r = await withProgress(
       'Préparation des images…',
-      async ({signal, maj}) => {
-        const cede = cederAvec(signal);
+      async ({signal, update}) => {
+        const yieldNow = yieldWithCancel(signal);
         say('Préparation des images…');
         await pause(40);
-        const sprites = await renderSprites(v, cede),
+        const sprites = await renderSprites(v, yieldNow),
           planes = new Map();
         let i = 0;
         for (let n = 0; n < v.plan.pages.length; n++)
@@ -2456,14 +2476,14 @@ $('go').addEventListener('click', async () => {
               'Création du ' +
               kind.toUpperCase() +
               (v.plan.pages.length > 1 ? ' (page ' + (n + 1) + ' / ' + v.plan.pages.length + ')' : '');
-            maj(t, i, total);
+            update(t, i, total);
             say(t + '…');
             await pause(40);
-            const f = await sheetFile(v, sprites, planes, n, kind, pk, cede);
+            const f = await sheetFile(v, sprites, planes, n, kind, pk, yieldNow);
             await saveFile(f.blob, f.name);
             done.push(f.name + ' (' + mo(f.blob) + ')');
             i++;
-            maj(undefined, i, total);
+            update(undefined, i, total);
             await pause(250);
           }
         return true;
@@ -2475,7 +2495,7 @@ $('go').addEventListener('click', async () => {
         ? done.length
           ? done.length + " fichier(s) enregistré(s) avant l'annulation."
           : 'Export annulé : aucun fichier créé.'
-        : 'Prêt : ' + done.join(', ') + '.' + rapportVec()
+        : 'Prêt : ' + done.join(', ') + '.' + vectorReport()
     );
   } catch (e) {
     say((done.length ? done.length + ' fichier(s) enregistré(s). ' : '') + why(e));
@@ -2493,20 +2513,20 @@ const zipOptions = () => ({
 });
 $('zip').addEventListener('click', async () => {
   if (!view) return;
-  repliVec.clear();
-  nbVecto = 0;
+  svgFallbacks.clear();
+  vectorCount = 0;
   const v = view,
     pk = exportName(v),
     files = [],
     o = zipOptions(),
     valid = entries.filter(validW);
   if (
-    !contenuZip({
+    !zipContents({
       pack: pk,
-      feuille: v.sh.id,
+      sheet: v.sh.id,
       pages: v.plan.pages.length,
       mirror: v.mirror,
-      designs: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: true})),
+      designs: valid.map(e => ({name: e.name, widthIn: e.widthIn, vector: true})),
       options: o
     }).length
   ) {
@@ -2518,13 +2538,13 @@ $('zip').addEventListener('click', async () => {
   const kinds = ['png', 'psd', 'pdf'].filter(k => o[k]);
   const total = (o.indiv ? valid.length : 0) + v.plan.pages.length * kinds.length + (o.mock ? 1 : 0) + 1;
   try {
-    const zip = await avecProgres(
+    const zip = await withProgress(
       'Préparation des images…',
-      async ({signal, maj}) => {
-        const cede = cederAvec(signal);
+      async ({signal, update}) => {
+        const yieldNow = yieldWithCancel(signal);
         let i = 0;
-        const etape = t => {
-          maj(t, i, total);
+        const nextStep = t => {
+          update(t, i, total);
           say(t + '…');
           i++;
         };
@@ -2534,13 +2554,13 @@ $('zip').addEventListener('click', async () => {
           for (let k = 0; k < valid.length; k++) {
             const e = valid[k],
               {w, h} = entryPx(e);
-            etape('Design ' + (k + 1) + ' / ' + valid.length);
+            nextStep('Design ' + (k + 1) + ' / ' + valid.length);
             await pause(20);
             const rgba = await entryRgba(e.source, w, h, v.mirror);
-            await cede();
+            await yieldNow();
             files.push({
-              name: nomPng(pk, entries.indexOf(e) + 1, e.widthIn, DPI, v.mirror),
-              data: await encodePngRows(w, h, y => rgba.subarray(y * w * 4, (y + 1) * w * 4), DPI, cede)
+              name: pngFileName(pk, entries.indexOf(e) + 1, e.widthIn, DPI, v.mirror),
+              data: await encodePngRows(w, h, y => rgba.subarray(y * w * 4, (y + 1) * w * 4), DPI, yieldNow)
             });
           }
         if (o.svg)
@@ -2549,23 +2569,23 @@ $('zip').addEventListener('click', async () => {
               text = src.kind === 'svg' ? src.svgRaw.text : src.traced && src.traced.text;
             if (text)
               files.push({
-                name: nomSvg(pk, entries.indexOf(e) + 1, e.widthIn),
+                name: svgFileName(pk, entries.indexOf(e) + 1, e.widthIn),
                 data: new TextEncoder().encode(text)
               });
           }
         if (kinds.length) {
-          const sprites = await renderSprites(v, cede),
+          const sprites = await renderSprites(v, yieldNow),
             planes = new Map();
           for (let n = 0; n < v.plan.pages.length; n++)
             for (const kind of kinds) {
-              etape('Feuille ' + (n + 1) + ' / ' + v.plan.pages.length + ' : ' + kind.toUpperCase());
+              nextStep('Feuille ' + (n + 1) + ' / ' + v.plan.pages.length + ' : ' + kind.toUpperCase());
               await pause(20);
-              const f = await sheetFile(v, sprites, planes, n, kind, pk, cede);
+              const f = await sheetFile(v, sprites, planes, n, kind, pk, yieldNow);
               files.push({name: f.name, data: f.blob});
             }
         }
         if (o.mock) {
-          etape('Mockups et annonce');
+          nextStep('Mockups et annonce');
           await pause(20);
           const mini = [];
           for (const e of valid) {
@@ -2587,28 +2607,31 @@ $('zip').addEventListener('click', async () => {
               0
             );
             mini.push(c);
-            await cede();
+            await yieldNow();
           }
           const usage = prefs.mode === 'dtf' ? 'DTF gang sheet' : 'Sublimation';
-          const imgs = await creerImages(mini, {pack: pk, n: valid.length, usage}, cede);
+          const imgs = await createMockupImages(mini, {pack: pk, n: valid.length, usage}, yieldNow);
           for (const im of imgs)
-            files.push({name: nomMockup(pk, im.genre), data: new Uint8Array(await im.blob.arrayBuffer())});
+            files.push({
+              name: mockupFileName(pk, im.mockupKind),
+              data: new Uint8Array(await im.blob.arrayBuffer())
+            });
           const l = listing({
             pack: pk,
             mode: prefs.mode,
             mirror: v.mirror,
-            feuille: (presetById(v.sh.id) || {}).label || v.sh.id,
+            sheet: (presetById(v.sh.id) || {}).label || v.sh.id,
             pages: v.plan.pages.length,
             designs: valid.map(e => ({
-              nom: e.name,
+              name: e.name,
               widthIn: e.widthIn,
-              vectoriel: e.source.kind === 'svg' || !!e.source.traced
+              vector: e.source.kind === 'svg' || !!e.source.traced
             })),
             options: o
           });
-          files.push({name: nomListing(pk), data: new TextEncoder().encode(l.texte)});
+          files.push({name: listingFileName(pk), data: new TextEncoder().encode(l.text)});
         }
-        etape('Assemblage du ZIP');
+        nextStep('Assemblage du ZIP');
         await pause(20);
         return buildZip(files);
       },
@@ -2617,7 +2640,7 @@ $('zip').addEventListener('click', async () => {
     if (zip === null) say('Export annulé : aucun fichier créé.');
     else {
       await saveFile(zip, slug(pk, 'pack') + '_pack.zip');
-      say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.' + rapportVec());
+      say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.' + vectorReport());
       buzz(30);
       toast('Pack exporté : ' + files.length + ' fichiers');
     }
@@ -2667,9 +2690,9 @@ goLabel();
 applyDefaults();
 initLot({
   entries: () => entries,
-  problemesDe: entryProblems,
-  retirerPlusieurs,
-  detourer: async (s, signal) => {
+  problemsOf: entryProblems,
+  removeEntries,
+  cutout: async (s, signal) => {
     await detourerAuto(s, signal);
     for (const x of entries)
       if (x.source === s) {
@@ -2677,8 +2700,8 @@ initLot({
         paintThumb(x);
       }
   },
-  retablirFond,
-  creerVariantes,
+  restoreBackground,
+  createVariants,
   refreshAll: () => {
     for (const e of entries) {
       refreshItem(e);
@@ -2688,28 +2711,28 @@ initLot({
         li.querySelector('.q').value = e.qty;
       }
     }
-    syncTaille();
+    syncSize();
   },
   later: () => later(),
   toast,
   buzz,
-  progres: avecProgres
+  progress: withProgress
 });
-initRecettes({
-  appliquer: r => {
-    appliquerReglages(r);
+initRecipes({
+  applyBatch: r => {
+    applyRecipeSettings(r);
   },
-  reglagesActuels: () => ({
+  currentSettings: () => ({
     mode: prefs.mode,
     sheet: $('sheet').value,
     mirror: $('mirror').checked,
     margin: $('margin').value,
     gap: $('gap').value,
-    bord: $('bord').value,
-    bordCol: prefs.bordCol,
-    decoupe: !!prefs.decoupe,
+    outline: $('bord').value,
+    outlineColor: prefs.outlineColor,
+    cutLines: !!prefs.cutLines,
     placement: prefs.placement,
-    sorties: {
+    outputs: {
       indiv: $('zindiv').checked,
       svg: $('zsvg').checked,
       png: $('outpng').checked,
@@ -2717,7 +2740,7 @@ initRecettes({
       pdf: $('outpdf').checked
     }
   }),
-  largeurPourTous: po => {
+  widthForAll: po => {
     const l = entries.filter(e => e.source.srcPx !== undefined);
     for (const e of l) setWidth(e, po);
     later();
@@ -2752,5 +2775,5 @@ initUi({
     drawEditor();
   }
 });
-update();
+recalculate();
 initSaver();

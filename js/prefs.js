@@ -1,28 +1,29 @@
 // Réglages mémorisés sur l'appareil (jamais envoyés nulle part) : thème, mode, feuille, marge, espace.
 import {THEMES} from './themes.js';
 import {PRESETS} from './sheets.js';
+import {upgradePrefs} from './legacy.js';
 
 export const MODES = {
   sublimation: {label: 'Sublimation', mirror: true, sheet: '13x19'},
   dtf: {label: 'DTF', mirror: false, sheet: '22x24'}
 };
-export const DEFAUTS = {
+export const DEFAULTS = {
   theme: 'graphite-menthe',
   scheme: 'auto',
   mode: 'sublimation',
   sheet: '8.5x11',
   margin: '6,35',
   gap: '3',
-  prix: '',
-  bord: '0',
-  bordCol: '#ffffff',
-  decoupe: false,
+  price: '',
+  outline: '0',
+  outlineColor: '#ffffff',
+  cutLines: false,
   placement: 'rect',
   pdfVec: true
 };
-const CLE = 'gsg.prefs';
+const STORAGE_KEY = 'gsg.prefs';
 
-export const reglagesDuMode = mode => {
+export const modeSettings = mode => {
   const m = MODES[mode] || MODES.sublimation;
   return {mirror: m.mirror, sheet: m.sheet};
 };
@@ -33,35 +34,36 @@ const mm = v => {
 };
 
 /** Lit les préférences ; toute valeur invalide retombe sur son défaut. */
-export function chargerPrefs(stockage) {
-  let brut = {};
+export function loadPrefs(storage) {
+  let raw = {};
   try {
-    brut = JSON.parse((stockage && stockage.getItem(CLE)) || '{}') || {};
+    raw = upgradePrefs(JSON.parse((storage && storage.getItem(STORAGE_KEY)) || '{}') || {});
   } catch {
-    brut = {};
+    raw = {};
   }
-  const p = {...DEFAUTS};
-  if (THEMES.some(t => t.id === brut.theme)) p.theme = brut.theme;
-  if (['auto', 'clair', 'sombre'].includes(brut.scheme)) p.scheme = brut.scheme;
-  if (brut.mode in MODES) p.mode = brut.mode;
-  if (brut.sheet === 'custom' || PRESETS.some(x => x.id === brut.sheet)) p.sheet = brut.sheet;
-  if (mm(brut.margin)) p.margin = String(brut.margin);
-  if (mm(brut.gap)) p.gap = String(brut.gap);
-  if (typeof brut.prix === 'string' && brut.prix.length <= 12 && /^[\d.,\s$]*$/.test(brut.prix))
-    p.prix = brut.prix;
-  if (mm(brut.bord) && parseFloat(String(brut.bord).replace(',', '.')) <= 5) p.bord = String(brut.bord);
-  if (typeof brut.bordCol === 'string' && /^#[0-9a-f]{6}$/i.test(brut.bordCol))
-    p.bordCol = brut.bordCol.toLowerCase();
-  if (brut.decoupe === true) p.decoupe = true;
-  if (brut.placement === 'contour') p.placement = 'contour';
-  if (brut.pdfVec === false) p.pdfVec = false;
+  const p = {...DEFAULTS};
+  if (THEMES.some(t => t.id === raw.theme)) p.theme = raw.theme;
+  if (['auto', 'light', 'dark'].includes(raw.scheme)) p.scheme = raw.scheme;
+  if (raw.mode in MODES) p.mode = raw.mode;
+  if (raw.sheet === 'custom' || PRESETS.some(x => x.id === raw.sheet)) p.sheet = raw.sheet;
+  if (mm(raw.margin)) p.margin = String(raw.margin);
+  if (mm(raw.gap)) p.gap = String(raw.gap);
+  if (typeof raw.price === 'string' && raw.price.length <= 12 && /^[\d.,\s$]*$/.test(raw.price))
+    p.price = raw.price;
+  if (mm(raw.outline) && parseFloat(String(raw.outline).replace(',', '.')) <= 5)
+    p.outline = String(raw.outline);
+  if (typeof raw.outlineColor === 'string' && /^#[0-9a-f]{6}$/i.test(raw.outlineColor))
+    p.outlineColor = raw.outlineColor.toLowerCase();
+  if (raw.cutLines === true) p.cutLines = true;
+  if (raw.placement === 'contour') p.placement = 'contour';
+  if (raw.pdfVec === false) p.pdfVec = false;
   return p;
 }
 
 /** Renvoie true si c'est enregistré (false si le navigateur refuse : navigation privée, stockage plein). */
-export function enregistrerPrefs(stockage, prefs) {
+export function savePrefs(storage, prefs) {
   try {
-    stockage.setItem(CLE, JSON.stringify(prefs));
+    storage.setItem(STORAGE_KEY, JSON.stringify(prefs));
     return true;
   } catch {
     return false;
