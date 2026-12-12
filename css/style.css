@@ -58,7 +58,7 @@ h2{font-size:15px;margin:0 0 10px}h3{font-size:14px;margin:16px 0 8px;padding-to
 .seg label,.segb{flex:1;min-height:44px;display:grid;place-items:center;padding:6px 8px;border:0;border-radius:11px;background:transparent;font-size:14px;cursor:pointer;text-align:center;transition:background .15s}
 .seg label:has(:checked),.segb[aria-checked="true"]{background:var(--card);box-shadow:var(--shadow);font-weight:650;color:var(--ink)}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
-.seg.mini .segb{min-height:36px;font-size:13px}
+.seg.mini .segb{min-height:44px;min-width:44px;font-size:13px}
 .tools4{display:grid;grid-template-columns:1fr 1fr}
 input[type=text],select{width:100%;min-height:44px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--acctext);cursor:pointer}
@@ -111,7 +111,7 @@ body.has-designs #drop #dropText{display:none}body.has-designs #drop b{font-size
 .item canvas.th{flex:none;width:76px;height:76px;border-radius:12px;background:repeating-conic-gradient(var(--ck2) 0 25%,var(--ck1) 0 50%) 0 0/12px 12px}
 .item canvas.th.solid{background:#fff}
 .item .im{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.item input.nm{min-height:40px;padding:4px 8px;margin:0;border-color:transparent;font-weight:650;font-size:16px;background:transparent}
+.item input.nm{min-height:44px;padding:4px 8px;margin:0;border-color:transparent;font-weight:650;font-size:16px;background:transparent}
 .item input.nm:focus{border-color:var(--line);background:var(--card)}
 .item .chips{margin:0}
 .item .steps{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -211,7 +211,7 @@ body[data-tab="sheet"] #fab,body[data-tab="export"] #fab{display:none}
 /* Actions en lot */
 #lotbar{position:fixed;left:0;right:0;bottom:calc(var(--nav) + var(--safe));z-index:37;padding:10px 12px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0002;display:flex;flex-direction:column;gap:8px}
 .lotrow{display:flex;align-items:center;gap:8px}.lotrow b{margin-right:auto;font-size:14px;white-space:nowrap}
-.lotrow .chip{min-height:40px;padding:6px 10px;cursor:pointer;flex:none}
+.lotrow .chip{min-height:44px;min-width:44px;padding:6px 12px;cursor:pointer;flex:none}
 .lotacts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.lotacts .btn{flex:none;min-height:44px;padding:6px 12px;font-size:13px;white-space:nowrap}
 .lotpanel #lotv{width:72px;text-align:center}
 body.selecting #fab{display:none}body.selecting #list{padding-bottom:270px}
@@ -225,10 +225,10 @@ body.selecting .item .in>*{pointer-events:none}body.selecting .item .in{cursor:p
 .item .top{display:flex;gap:12px;align-items:flex-start}
 .dims{display:flex;align-items:flex-end;gap:6px}.dims .fld{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
 .lbl{font-size:12px;color:var(--mute);font-weight:600}
-.dims .stepper{width:100%;display:flex}.dims .stepper .sbtn{flex:none;width:36px}.dims .stepper input{flex:1 1 0;min-width:0;width:auto}
+.dims .stepper{width:100%;display:flex}.dims .stepper .sbtn{flex:none;width:44px}.dims .stepper input{flex:1 1 0;min-width:36px;width:auto}
 .lk{flex:none;width:44px;height:46px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--acctext);cursor:pointer}
 .lk .lk-off{display:none}.lk.off{color:var(--mute);background:var(--bg)}.lk.off .lk-on{display:none}.lk.off .lk-off{display:block}
-.lkhint{margin:0;padding:6px 0;min-height:36px;border:0;background:none;text-align:left;font:inherit;font-size:13px;color:var(--warn);cursor:pointer;text-decoration:underline}.lkhint[hidden]{display:none}
+.lkhint{margin:0;padding:6px 0;min-height:44px;border:0;background:none;text-align:left;font:inherit;font-size:13px;color:var(--warn);cursor:pointer;text-decoration:underline}.lkhint[hidden]{display:none}
 .copies{display:flex;flex-direction:column;gap:3px}.crow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .copies .qs{flex:none}.copies .qs input{width:60px;font-size:17px}.copies .btn{min-height:46px;font-size:13px}
 .edims{margin-top:8px}
@@ -246,3 +246,10 @@ body.selecting .item .in>*{pointer-events:none}body.selecting .item .in{cursor:p
 @keyframes pgind{from{margin-left:0}to{margin-left:65%}}
 @media (prefers-reduced-motion:reduce){#prog.indet .pgb i{animation:none;width:100%;opacity:.5}}
 @media (min-width:700px){#prog{left:50%;right:auto;width:420px;transform:translateX(-50%);bottom:24px}}
+
+/* Mini jauge de l'écran Designs : pages et remplissage de la dernière page */
+.gauge{display:block;width:100%;min-height:44px;margin:8px 0;padding:10px 14px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.gauge[hidden]{display:none}
+.gauge .gbar{display:block;height:6px;margin-top:8px;border-radius:99px;background:var(--bg);overflow:hidden}
+.gauge .gbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--acc);transition:width .25s}
+.gauge[data-niveau=bas] .gbar i{background:var(--warn)}

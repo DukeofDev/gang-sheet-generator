@@ -1,4 +1,5 @@
 // Présentation : thèmes, onglets, toasts, feuille de réglages, zoom, contrôle avant export. Aucune logique d'impression ici.
+import {jauge} from './jauge.js';
 import {THEMES, tokens} from './themes.js';
 import {chargerPrefs, enregistrerPrefs, MODES, reglagesDuMode} from './prefs.js';
 import {checklist, contenuZip} from './preparation.js';
@@ -173,6 +174,10 @@ function renderPack(s) {
   document.body.classList.toggle('has-designs', s.designs > 0);
   $('dotPack').hidden = !s.nbProblemes;
 }
+function renderJauge(s) {
+  const j = jauge(s), g = $('gauge'); g.hidden = !j.visible; if (!j.visible) return;
+  $('gaugetxt').textContent = j.texte; $('gaugebar').style.width = j.pct + '%'; g.dataset.niveau = j.niveau;
+}
 function renderMini(s) {
   const w = $('miniwrap'), m = $('mini'), pv = $('pv');
   w.hidden = !s.pages;
@@ -211,7 +216,7 @@ function renderExport(s) {
 let mockTouche = false; // dès que la personne coche ou décoche elle-même, on ne touche plus à la case
 export function refresh() {
   if (!api) return;
-  const s = api.state(); renderPack(s); renderMini(s); renderPages(s); renderExport(s); syncControls();
+  const s = api.state(); renderPack(s); renderMini(s); renderJauge(s); renderPages(s); renderExport(s); syncControls();
 }
 
 /* ---------- Éditeur d'une image ---------- */
@@ -287,6 +292,7 @@ export function initUi(a) {
   initThemes(); initSettings(); initMode(); initZoom(); initEditor();
   for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.go));
   $('miniwrap').addEventListener('click', () => goTab('sheet'));
+  $('gauge').addEventListener('click', () => goTab('sheet'));
   $('fab').addEventListener('click', () => $('file').click());
   for (const id of ['zindiv', 'zsvg', 'outpng', 'outpsd', 'outpdf', 'zmock']) $(id).addEventListener('change', () => { if (id === 'zmock') mockTouche = true; refresh(); });
   $('pack').addEventListener('input', refresh);
