@@ -141,15 +141,13 @@ async function calculerMasques(cell, mirror) {
 }
 function planFor(sh, st, masks) {
   const {W, H} = sheetPx(sh);
-  const designs = entries
-    .filter(validW)
-    .map(e => ({
-      id: e.id,
-      ...slotPx(e),
-      qty: e.qty,
-      rotate: e.rotate,
-      mask: masks ? masks.get(e.id) || null : null
-    }));
+  const designs = entries.filter(validW).map(e => ({
+    id: e.id,
+    ...slotPx(e),
+    qty: e.qty,
+    rotate: e.rotate,
+    mask: masks ? masks.get(e.id) || null : null
+  }));
   const opts = {pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs};
   return masks ? planChoisi({...opts, cell: celluleSerre(W, H)}) : {...planSheet(opts), mode: 'rect'};
 }

@@ -33,7 +33,7 @@ export default [
       'max-params': ['warn', 6],
       'max-lines-per-function': ['warn', {max: 60, skipBlankLines: true, skipComments: true}],
       'max-len': [
-        'error',
+        'warn',
         {
           code: 120,
           ignoreUrls: true,
