@@ -1,5 +1,6 @@
 // Résolution réelle d'un design imprimé : pixels de l'image source ÷ pouces imprimés.
-import {fmt} from './units.js';
+import {t} from './i18n.js';
+import {inch} from './units.js';
 
 export const effectiveDpi = (srcPx, inches) => Math.round(srcPx / inches);
 
@@ -15,8 +16,8 @@ export const dpiLevel = dpi => (dpi >= 300 ? 'ok' : dpi >= 200 ? 'warn' : 'bad')
  */
 export function dpiInfo({srcPx, inches, vector = false}) {
   if (vector)
-    return {dpi: Infinity, level: 'ok', maxIn: Infinity, vector: true, text: 'Vectoriel · aucune limite'};
+    return {dpi: Infinity, level: 'ok', maxIn: Infinity, vector: true, text: t('dpi.vectorNoLimit')};
   const dpi = effectiveDpi(srcPx, inches),
     maxIn = maxInches(srcPx);
-  return {dpi, level: dpiLevel(dpi), maxIn, vector: false, text: dpi + ' DPI · max ' + fmt(maxIn) + ' po'};
+  return {dpi, level: dpiLevel(dpi), maxIn, vector: false, text: t('dpi.max', {dpi, max: inch(maxIn)})};
 }

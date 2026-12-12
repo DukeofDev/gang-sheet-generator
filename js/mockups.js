@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // Images pour l'annonce (navigateur) : couverture du pack, mockups t-shirt et mug. Tout est dessiné ici, rien n'est envoyé nulle part.
 const CANVAS_SIZE = 2000;
 
@@ -9,7 +10,7 @@ const canvas = (w, h) => {
 };
 const jpeg = c =>
   new Promise((ok, ko) =>
-    c.toBlob(b => (b ? ok(b) : ko(new Error('Image impossible à créer'))), 'image/jpeg', 0.9)
+    c.toBlob(b => (b ? ok(b) : ko(new Error(t('mockups.cannotCreateImage')))), 'image/jpeg', 0.9)
   );
 
 /** Luminance moyenne (0 à 255) des pixels visibles d'un design : sert à choisir un t-shirt clair ou foncé. */
@@ -18,14 +19,14 @@ export function luminance(c) {
     g = s.getContext('2d', {willReadFrequently: true});
   g.drawImage(c, 0, 0, 32, 32);
   const d = g.getImageData(0, 0, 32, 32).data;
-  let t = 0,
+  let sum = 0,
     n = 0;
   for (let i = 0; i < d.length; i += 4)
     if (d[i + 3] > 40) {
-      t += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
       n++;
     }
-  return n ? t / n : 0;
+  return n ? sum / n : 0;
 }
 /** Dessine c centré dans la boîte (x, y, w, h), en gardant ses proportions. */
 function drawPlaced(g, c, x, y, w, h) {
@@ -42,17 +43,17 @@ function background(g, top, bottom) {
   g.fillStyle = d;
   g.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 }
-function drawCenteredText(g, t, y, px, weight, color, maxW) {
+function drawCenteredText(g, text, y, px, weight, color, maxW) {
   let size = px;
   g.font = weight + ' ' + size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-  while (g.measureText(t).width > maxW && size > 40) {
+  while (g.measureText(text).width > maxW && size > 40) {
     size -= 4;
     g.font = weight + ' ' + size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   }
   g.fillStyle = color;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(t, CANVAS_SIZE / 2, y);
+  g.fillText(text, CANVAS_SIZE / 2, y);
 }
 
 /** Couverture : grille des designs, nom du pack et nombre de designs. designs : canvas (un par design, au plus 12 affichés). */
@@ -92,7 +93,7 @@ export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
   g.fill();
   drawCenteredText(
     g,
-    plural(n, 'design', 'designs') + ' · PNG transparent 300 DPI',
+    t('mockups.footer', {designs: t('count.designs', {count: n})}),
     1760,
     78,
     700,

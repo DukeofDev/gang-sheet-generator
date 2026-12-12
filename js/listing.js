@@ -1,7 +1,7 @@
 // Brouillon d'annonce (titre, description, tags) à partir de ce que contient vraiment le pack. À relire et adapter avant de publier.
-import {fmt} from './units.js';
+import {t} from './i18n.js';
+import {inch} from './units.js';
 
-const pl = (n, s, p) => n + ' ' + (n > 1 ? p : s);
 const MAX_LISTED_LINES = 15;
 
 /**
@@ -12,12 +12,12 @@ export function listing(s) {
   const pack =
       String(s.pack || '')
         .replace(/\s+/g, ' ')
-        .trim() || 'Pack de designs',
+        .trim() || t('listing.defaultPackName'),
     n = s.designs.length,
     o = s.options,
     sub = s.mode !== 'dtf';
   const usage = sub ? 'Sublimation' : 'DTF gang sheet',
-    suffix = ' – ' + pl(n, 'design', 'designs') + ' PNG transparent 300 DPI – ' + usage;
+    suffix = t('listing.titleSuffix', {designs: t('count.designs', {count: n}), usage});
   const title =
     pack.length + suffix.length > 140
       ? pack.slice(0, 140 - suffix.length - 1).trimEnd() + '…' + suffix
@@ -26,31 +26,22 @@ export function listing(s) {
   const nv = s.designs.filter(d => d.vector).length,
     L = [];
   L.push(
-    'Pack numérique de ' +
-      pl(n, 'design', 'designs') +
-      ' prêts à imprimer (' +
-      (sub ? 'sublimation' : 'DTF') +
-      ').',
+    t('listing.intro', {designs: t('count.designs', {count: n}), usage: sub ? 'sublimation' : 'DTF'}),
     '',
-    'Ce que tu reçois :'
+    t('listing.whatYouGet')
   );
-  if (o.indiv) L.push('• ' + n + ' PNG transparent' + (n > 1 ? 's' : '') + ', 300 DPI');
-  if (o.svg && nv) L.push('• ' + pl(nv, 'SVG vectoriel', 'SVG vectoriels'));
-  if (o.png) L.push('• Gang sheets PNG');
-  if (o.psd) L.push('• Gang sheets PSD (un calque par design)');
-  if (o.pdf) L.push('• Gang sheets PDF à la taille exacte');
+  if (o.indiv) L.push(t('count.individualPngs', {count: n}));
+  if (o.svg && nv) L.push('• ' + t('count.vectorSvgs', {count: nv}));
+  if (o.png) L.push(t('listing.pngSheets'));
+  if (o.psd) L.push(t('listing.psdSheets'));
+  if (o.pdf) L.push(t('listing.pdfSheets'));
   if (o.png || o.psd || o.pdf)
-    L.push('• Format de feuille : ' + s.sheet + ', ' + pl(s.pages, 'page', 'pages'));
-  if (s.mirror) L.push('', 'Les fichiers sont en miroir, prêts pour la sublimation.');
-  L.push('', 'Les designs :');
-  for (const d of s.designs.slice(0, MAX_LISTED_LINES))
-    L.push('• ' + d.name + ' : ' + fmt(d.widthIn) + ' po');
-  if (n > MAX_LISTED_LINES) L.push('… et ' + (n - MAX_LISTED_LINES) + ' autres');
-  L.push(
-    '',
-    'Imprime à 100 %, sans « ajuster à la page ».',
-    "Produit numérique : aucun produit physique n'est expédié."
-  );
+    L.push(t('listing.sheetFormat', {sheet: s.sheet, pages: t('count.pages', {count: s.pages})}));
+  if (s.mirror) L.push('', t('listing.mirrored'));
+  L.push('', t('listing.theDesigns'));
+  for (const d of s.designs.slice(0, MAX_LISTED_LINES)) L.push('• ' + d.name + ' : ' + inch(d.widthIn));
+  if (n > MAX_LISTED_LINES) L.push(t('listing.andOthers', {others: n - MAX_LISTED_LINES}));
+  L.push('', t('listing.printAt100'), t('listing.digitalProduct'));
   const description = L.join('\n');
 
   const words = (pack.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(
@@ -59,17 +50,17 @@ export function listing(s) {
   const raw = [
     sub ? 'sublimation' : 'dtf',
     ...words,
-    'png transparent',
-    'fichier numérique',
-    'téléchargement',
+    t('listing.tagTransparentPng'),
+    t('listing.digitalFile'),
+    t('listing.download'),
     '300 dpi',
-    'design imprimable',
-    sub ? 'design mug' : 'gang sheet',
+    t('listing.printableDesign'),
+    sub ? t('listing.tagMugDesign') : 'gang sheet',
     't-shirt design',
-    'impression',
-    'pack de designs'
+    t('listing.tagPrinting'),
+    t('listing.designPack')
   ];
-  const tags = [...new Set(raw.map(t => t.trim()).filter(t => t && t.length <= 20))].slice(0, 13);
-  const text = 'TITRE\n' + title + '\n\nDESCRIPTION\n' + description + '\n\nTAGS\n' + tags.join(', ') + '\n';
+  const tags = [...new Set(raw.map(tag => tag.trim()).filter(tag => tag && tag.length <= 20))].slice(0, 13);
+  const text = t('listing.textFile', {title, description, tags: tags.join(', ')});
   return {title, description, tags, text};
 }

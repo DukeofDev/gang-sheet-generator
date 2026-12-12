@@ -1,6 +1,6 @@
 // Variantes de tailles : mêmes images, autres largeurs, sans rien réimporter (la source est partagée, jamais copiée).
 import {dpiInfo} from './dpi.js';
-import {fmt} from './units.js';
+import {inch} from './units.js';
 
 export const VARIANT_SIZES = [2, 3, 4];
 const propres = l =>
@@ -31,7 +31,7 @@ export function planVariants(entries, ids, sizes) {
       plan.push({
         fromId: e.id,
         widthIn: w,
-        name: base(e.name) + ' ' + fmt(w) + ' po',
+        name: base(e.name) + ' ' + inch(w),
         qty: e.qty,
         lowDpi: level === 'bad'
       });

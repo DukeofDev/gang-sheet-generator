@@ -1,4 +1,5 @@
 // Projet en un seul fichier (.gangsheet = un ZIP) : projet.json + les images d'origine. Rien ne passe par un serveur.
+import {t} from './i18n.js';
 import {readProject} from './project.js';
 import {upgradeSourceRecord, LEGACY_PROJECT_FILE_NAME, LEGACY_PROJECT_FORMAT} from './legacy.js';
 
@@ -33,30 +34,25 @@ export async function packProjectFile({project, records}) {
 export function unpackProjectFile(files) {
   const filesByName = new Map(files.map(f => [f.name, f.data])),
     raw = filesByName.get(PROJECT_FILE_NAME) || filesByName.get(LEGACY_PROJECT_FILE_NAME);
-  if (!raw) throw new Error("Ce fichier n'est pas un projet Gang Sheet.");
+  if (!raw) throw new Error(t('projectFile.notAProject'));
   let doc;
   try {
     doc = JSON.parse(new TextDecoder().decode(raw));
   } catch {
-    throw new Error('Fichier de projet abîmé (project.json illisible).');
+    throw new Error(t('projectFile.damagedUnreadable'));
   }
   if (!doc || (doc.format !== FORMAT && doc.format !== LEGACY_PROJECT_FORMAT))
-    throw new Error("Ce fichier n'est pas un projet Gang Sheet.");
-  if (!(doc.version <= VERSION))
-    throw new Error(
-      "Ce projet vient d'une version plus récente de l'outil (version " +
-        doc.version +
-        ") : mets l'outil à jour."
-    );
+    throw new Error(t('projectFile.notAProject'));
+  if (!(doc.version <= VERSION)) throw new Error(t('projectFile.newerVersion', {version: doc.version}));
   const project = readProject(doc.project);
-  if (!project || !Array.isArray(doc.sources)) throw new Error('Fichier de projet abîmé.');
-  if (!project.entries.length) throw new Error('Ce projet est vide : aucun design à reprendre.');
+  if (!project || !Array.isArray(doc.sources)) throw new Error(t('projectFile.damaged'));
+  if (!project.entries.length) throw new Error(t('projectFile.empty'));
   const records = doc.sources.map(storedSource => {
     const s = upgradeSourceRecord(storedSource);
     if (!s || typeof s.id !== 'number' || !['raster', 'svg'].includes(s.kind) || typeof s.file !== 'string')
-      throw new Error('Fichier de projet abîmé (une image est mal décrite).');
+      throw new Error(t('projectFile.damagedImage'));
     const data = filesByName.get(s.file);
-    if (!data) throw new Error('Image manquante dans le fichier : ' + String(s.name || s.file) + '.');
+    if (!data) throw new Error(t('projectFile.missingImage', {name: String(s.name || s.file)}));
     const {file, ...rest} = s;
     return {
       ...rest,
@@ -67,6 +63,6 @@ export function unpackProjectFile(files) {
   });
   for (const e of project.entries)
     if (!records.some(r => r.id === e.sourceId))
-      throw new Error('Image manquante dans le fichier : design « ' + e.name + ' ».');
+      throw new Error(t('projectFile.missingDesignImage', {name: e.name}));
   return {project, records};
 }

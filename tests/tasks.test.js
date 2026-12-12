@@ -85,7 +85,7 @@ test('lancerTache : résultat et progression via le Worker, qui est terminé ens
   assert.equal(FakeWorker.lastInstances[0].received.type, 'trace');
   assert.ok(FakeWorker.lastInstances[0].terminated);
 });
-test('lancerTache : annuler termine le Worker et rejette avec AnnulationError', async () => {
+test('lancerTache : annuler termine le Worker et rejette avec CancellationError', async () => {
   FakeWorker.auto = false;
   FakeWorker.lastInstances.length = 0;
   const ctl = new AbortController();

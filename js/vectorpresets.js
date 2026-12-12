@@ -1,10 +1,11 @@
+import {t} from './i18n.js';
 // Réglages de vectorisation : préréglages, simplification des tracés, avertissement de poids.
 
 export const MAX_SHAPES = 2000;
 
 export const PRESETS = {
-  logo: {label: 'Design plat / logo', ncol: 8, simp: 45, minArea: 12, noise: 1},
-  photo: {label: 'Photo', ncol: 16, simp: 70, minArea: 40, noise: 2}
+  logo: {label: t('preset.flatLogo'), ncol: 8, simp: 45, minArea: 12, noise: 1},
+  photo: {label: t('preset.photo'), ncol: 16, simp: 70, minArea: 40, noise: 2}
 };
 
 /** Curseur 0-100 -> réglages du traceur : 0 garde tous les détails, 100 simplifie le plus. */
@@ -17,11 +18,5 @@ const nb = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 /** Texte d'avertissement si le SVG a trop de formes, sinon null. */
 export function svgWarning(shapes) {
   if (!(shapes > MAX_SHAPES)) return null;
-  return (
-    'SVG lourd : ' +
-    nb(shapes) +
-    ' formes (idéal : ' +
-    nb(MAX_SHAPES) +
-    ' au plus). Essaie le préréglage « Photo », moins de couleurs, ou ignore plus de petites formes.'
-  );
+  return t('preset.heavySvg', {shapes: nb(shapes), max: nb(MAX_SHAPES)});
 }

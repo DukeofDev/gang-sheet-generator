@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // Thèmes : fond toujours neutre, un seul accent par thème. Les couleurs vivent ici pour que les tests vérifient les contrastes.
 export const DEFAULT_THEME = 'graphite-menthe';
 
@@ -26,43 +27,43 @@ const NEUTRAL_BASE = {
 export const THEMES = [
   {
     id: 'graphite-menthe',
-    label: 'Graphite menthe',
+    label: t('theme.graphiteMint'),
     light: {acc: '#2fd4a7', accink: '#04271e', accText: '#00694f'},
     dark: {acc: '#3fe0b4', accink: '#04271e', accText: '#3fe0b4'}
   },
   {
     id: 'chaud-famille',
-    label: 'Chaud famille',
+    label: t('theme.warmFamily'),
     light: {acc: '#f4a14a', accink: '#2e1800', accText: '#8f4a00'},
     dark: {acc: '#f7b062', accink: '#2e1800', accText: '#f7b062'}
   },
   {
     id: 'foret-douce',
-    label: 'Forêt douce',
+    label: t('theme.softForest'),
     light: {acc: '#8cd19b', accink: '#0f2a17', accText: '#2a6a3b'},
     dark: {acc: '#9bdba9', accink: '#0f2a17', accText: '#9bdba9'}
   },
   {
     id: 'bord-de-mer',
-    label: 'Bord de mer',
+    label: t('theme.seaside'),
     light: {acc: '#5cc0dc', accink: '#04222c', accText: '#0a6580'},
     dark: {acc: '#6dcbe5', accink: '#04222c', accText: '#6dcbe5'}
   },
   {
     id: 'lavande',
-    label: 'Lavande',
+    label: t('theme.lavender'),
     light: {acc: '#b7a0f2', accink: '#1d1140', accText: '#5a3fb0'},
     dark: {acc: '#c4b1f6', accink: '#1d1140', accText: '#c4b1f6'}
   },
   {
     id: 'framboise',
-    label: 'Framboise',
+    label: t('theme.raspberry'),
     light: {acc: '#f2698f', accink: '#3a0618', accText: '#b3174e'},
     dark: {acc: '#f57fa1', accink: '#3a0618', accText: '#f57fa1'}
   }
 ];
 
-export const themeById = id => THEMES.find(t => t.id === id) || THEMES[0];
+export const themeById = id => THEMES.find(theme => theme.id === id) || THEMES[0];
 
 /** Toutes les couleurs d'un thème pour un schéma 'clair' ou 'sombre'. */
 export const tokens = (id, scheme) => ({

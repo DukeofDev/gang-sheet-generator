@@ -1,6 +1,7 @@
 // Carte « Recettes » de l'écran Pack. La logique est dans recettes.js ; ici, seulement l'affichage.
+import {t} from './i18n.js';
 import {allRecipeChoices, saveRecipe, deleteRecipe, recipeFromSettings} from './recipes.js';
-import {fmt} from './units.js';
+import {inch} from './units.js';
 
 const $ = id => document.getElementById(id);
 const storage = (() => {
@@ -31,7 +32,7 @@ export function initRecipes(api) {
         currentRecipe = r.id;
         api.applyBatch(r);
         api.buzz();
-        api.toast('Recette « ' + r.label + ' » appliquée');
+        api.toast(t('recipe.applied', {label: r.label}));
         $('rechint').textContent = r.description;
         render();
         sizes(r);
@@ -42,14 +43,14 @@ export function initRecipes(api) {
         x.type = 'button';
         x.className = 'chip x';
         x.textContent = '✕';
-        x.setAttribute('aria-label', 'Supprimer la recette ' + r.label);
+        x.setAttribute('aria-label', t('recipe.delete', {label: r.label}));
         x.addEventListener('click', () => {
           deleteRecipe(storage, r.id);
           if (currentRecipe === r.id) {
             currentRecipe = null;
             $('sizesRow').hidden = true;
           }
-          api.toast('Recette « ' + r.label + ' » supprimée');
+          api.toast(t('recipe.deleted', {label: r.label}));
           render();
         });
         w.append(x);
@@ -61,18 +62,18 @@ export function initRecipes(api) {
     const box = $('sizechips');
     box.textContent = '';
     $('sizesRow').hidden = !r.sizes.length;
-    for (const t of r.sizes) {
+    for (const size of r.sizes) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
-      b.textContent = fmt(t) + ' po';
+      b.textContent = inch(size);
       b.addEventListener('click', () => {
-        const n = api.widthForAll(t);
+        const n = api.widthForAll(size);
         api.buzz();
         api.toast(
           n
-            ? fmt(t) + ' po appliqué à ' + plural(n, 'design', 'designs')
-            : "Importe des designs d'abord"
+            ? t('recipe.widthApplied', {size: inch(size), designs: t('count.designs', {count: n})})
+            : t('recipe.importDesignsFirst')
         );
       });
       box.append(b);
@@ -88,7 +89,7 @@ export function initRecipes(api) {
       currentRecipe = r.id;
       $('recname').value = '';
       api.buzz();
-      api.toast('Recette « ' + r.label + ' » enregistrée');
+      api.toast(t('recipe.saved', {label: r.label}));
       render();
       sizes(r);
     } catch (e) {

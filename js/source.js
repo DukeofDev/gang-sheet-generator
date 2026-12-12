@@ -1,4 +1,5 @@
 // Une image importée (navigateur) : détourage, vectorisation, et rendu à la taille exacte demandée.
+import {t} from './i18n.js';
 import {enhance} from './enhance.js';
 import {flood, autoMask, erode, buildCutData, alphaMask} from './mask.js';
 import {svgInfo, traceRgba} from './vector.js';
@@ -86,7 +87,7 @@ export class Source {
     if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
       const text = await file.text(),
         vb = svgInfo(text);
-      if (!vb) throw new Error('Ce SVG est illisible (il doit avoir une taille ou un viewBox).');
+      if (!vb) throw new Error(t('source.svgUnreadable'));
       s.kind = 'svg';
       s.svgRaw = {text, vb, id: nextId()};
     } else {
@@ -135,12 +136,12 @@ export class Source {
     if (r.kind === 'svg') {
       const text = await r.blob.text(),
         vb = svgInfo(text);
-      if (!vb) throw new Error('SVG illisible');
+      if (!vb) throw new Error(t('source.svgUnreadableShort'));
       s.svgRaw = {text, vb, id: nextId()};
     } else {
       await s.ensureWork();
       const n = s.wk.W * s.wk.H;
-      if (r.maskRuns && r.maskRuns.reduce((t, v) => t + v, 0) === n) s.mask = rleDecode(r.maskRuns, n);
+      if (r.maskRuns && r.maskRuns.reduce((sum, v) => sum + v, 0) === n) s.mask = rleDecode(r.maskRuns, n);
       else if (s.rmbg) {
         s.initMask();
         s.manual = 0;
@@ -156,7 +157,7 @@ export class Source {
     try {
       bmp = await createImageBitmap(this.blob);
     } catch {
-      throw new Error('image illisible ou abîmée.');
+      throw new Error(t('source.imageUnreadable'));
     }
     this.wk = makeWork(bmp);
     if (this.opaqueBackground === undefined) this.opaqueBackground = this.wk.clearRatio < 0.002;

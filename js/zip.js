@@ -1,4 +1,5 @@
 // ZIP sans compression (les PNG, PSD et PDF sont déjà compressés). Lisible par tous les systèmes.
+import {t} from './i18n.js';
 import {crc32} from './png.js';
 
 const enc = new TextEncoder();
@@ -21,8 +22,7 @@ export async function buildZip(files, date = new Date()) {
   let offset = 0;
   for (const f of files) {
     const bytes = f.data instanceof Blob ? new Uint8Array(await f.data.arrayBuffer()) : f.data;
-    if (bytes.length > 0xffffffff || offset > 0xffffffff)
-      throw new Error('Pack trop volumineux pour un ZIP simple (4 Go).');
+    if (bytes.length > 0xffffffff || offset > 0xffffffff) throw new Error(t('zip.tooLarge'));
     const name = enc.encode(f.name),
       crc = crc32(bytes);
     const lh = new Uint8Array(30),
@@ -55,7 +55,7 @@ export async function buildZip(files, date = new Date()) {
     centralDirectory.push(ch, name);
     offset += 30 + name.length + bytes.length;
   }
-  const dirSize = centralDirectory.reduce((t, p) => t + p.length, 0),
+  const dirSize = centralDirectory.reduce((sum, p) => sum + p.length, 0),
     end = new Uint8Array(22),
     e = new DataView(end.buffer);
   e.setUint32(0, 0x06054b50, true);

@@ -5,7 +5,7 @@ import {THEMES, tokens} from './themes.js';
 import {loadPrefs, savePrefs, MODES, modeSettings} from './prefs.js';
 import {checklist, zipContents} from './preparation.js';
 import {parseNum, fmt} from './units.js';
-import {t, setLocale, detectLocale, applyTranslations} from './i18n.js';
+import {t, applyTranslations} from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const storage = (() => {
@@ -16,7 +16,6 @@ const storage = (() => {
   }
 })();
 export const prefs = loadPrefs(storage);
-setLocale(detectLocale(prefs.language, navigator.language));
 applyTranslations();
 const persistPrefs = () => savePrefs(storage, prefs);
 const fire = (el, type) => el.dispatchEvent(new Event(type, {bubbles: true}));
@@ -63,17 +62,17 @@ function applyTheme() {
 }
 function initThemes() {
   const list = $('themelist');
-  for (const t of THEMES) {
+  for (const theme of THEMES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'th-opt';
-    b.dataset.theme = t.id;
+    b.dataset.theme = theme.id;
     b.setAttribute('role', 'radio');
     b.innerHTML = '<i></i><span></span>';
-    b.querySelector('i').style.background = t.light.acc;
-    b.querySelector('span').textContent = t.label;
+    b.querySelector('i').style.background = theme.light.acc;
+    b.querySelector('span').textContent = theme.label;
     b.addEventListener('click', () => {
-      prefs.theme = t.id;
+      prefs.theme = theme.id;
       persistPrefs();
       applyTheme();
       buzz();
@@ -130,26 +129,26 @@ export function goTab(name) {
 let toastTimer = 0;
 /** Message court ; avec `action` ({label, run}), un bouton comme « Annuler ». */
 export function toast(msg, action, ms = 5000) {
-  const t = $('toast');
+  const toastEl = $('toast');
   clearTimeout(toastTimer);
-  t.textContent = '';
+  toastEl.textContent = '';
   const s = document.createElement('span');
   s.textContent = msg;
-  t.append(s);
+  toastEl.append(s);
   if (action) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = action.label;
     b.addEventListener('click', () => {
       clearTimeout(toastTimer);
-      t.hidden = true;
+      toastEl.hidden = true;
       action.run();
     });
-    t.append(b);
+    toastEl.append(b);
   }
-  t.hidden = false;
+  toastEl.hidden = false;
   toastTimer = setTimeout(() => {
-    t.hidden = true;
+    toastEl.hidden = true;
   }, ms);
 }
 
@@ -186,7 +185,9 @@ function initSettings() {
     b.dataset.v = o.value;
     b.setAttribute('role', 'radio');
     b.textContent =
-      o.value === 'custom' ? 'Autre taille' : o.textContent.replace(/ \(.*\)$/, '').replace(' po', '');
+      o.value === 'custom'
+        ? t('ui.otherSize')
+        : o.textContent.replace(/ \(.*\)$/, '').replace(' ' + t('unit.in'), '');
     b.addEventListener('click', () => {
       sel.value = o.value;
       fire(sel, 'change');
@@ -198,14 +199,14 @@ function initSettings() {
   // Marge et espace : curseurs reliés aux champs texte (qui restent la source de vérité)
   for (const id of ['margin', 'gap', 'bord']) {
     const r = $(id + '_r'),
-      t = $(id);
+      el = $(id);
     r.addEventListener('input', () => {
-      t.value = String(r.value).replace('.', ',');
-      fire(t, 'input');
+      el.value = String(r.value).replace('.', ',');
+      fire(el, 'input');
       $(id + '_v').textContent = fmt(+r.value) + ' mm';
     });
-    t.addEventListener('input', () => {
-      prefs[id] = t.value;
+    el.addEventListener('input', () => {
+      prefs[id] = el.value;
       persistPrefs();
     });
   }
@@ -265,9 +266,7 @@ export function syncControls() {
   for (const b of document.querySelectorAll('#modeSeg .segb'))
     b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode));
   const m = MODES[prefs.mode];
-  $('modeHint').textContent = m.mirror
-    ? 'Miroir activé · feuille 13 × 19 po proposée'
-    : 'Sans miroir · grande feuille 22 × 24 po proposée';
+  $('modeHint').textContent = m.mirror ? t('ui.mirrorOnLetter') : t('ui.noMirrorLarge');
 }
 /** Défauts mémorisés : feuille, marge, espace, miroir du mode. */
 export function applyDefaults() {
@@ -330,13 +329,10 @@ function initMode() {
       syncControls();
       buzz();
       toast(
-        'Mode ' +
-          MODES[prefs.mode].label +
-          ' : ' +
-          (r.mirror ? 'miroir activé' : 'sans miroir') +
-          ', feuille ' +
-          $('sheetchips').querySelector('[data-v="' + r.sheet + '"]').textContent +
-          ' po'
+        t(r.mirror ? 'ui.modeToastMirror' : 'ui.modeToastNoMirror', {
+          mode: MODES[prefs.mode].label,
+          sheet: $('sheetchips').querySelector('[data-v="' + r.sheet + '"]').textContent
+        })
       );
     });
 }
@@ -455,27 +451,25 @@ function initZoom() {
 /* ---------- Résumé du pack, aperçu miniature, pages, contrôle avant export ---------- */
 function renderPack(s) {
   $('sumBig').textContent = s.designs
-    ? plural(s.designs, 'design', 'designs') +
-      ' · ' +
-      plural(s.copies, 'exemplaire', 'exemplaires')
-    : 'Importe tes designs';
+    ? t('count.designs', {count: s.designs}) + ' · ' + t('count.copiesOnSheet', {count: s.copies})
+    : t('ui.importDesigns');
   const chips = $('sumChips');
   chips.textContent = '';
-  const add = t => {
+  const add = text => {
     const c = document.createElement('span');
     c.className = 'chip';
-    c.textContent = t;
+    c.textContent = text;
     chips.append(c);
   };
   if (s.designs) {
-    add(plural(s.pages, 'page', 'pages'));
+    add(t('count.pages', {count: s.pages}));
     add(s.sheetLabel);
-    if (s.mirror) add('Miroir');
+    if (s.mirror) add(t('ui.mirror'));
   }
   const fill = s.pages ? s.fills.reduce((a, b) => a + b, 0) / s.pages : 0;
   $('sumBar').style.width = Math.min(100, fill) + '%';
   $('sumBar').parentElement.setAttribute('aria-valuenow', String(Math.round(fill)));
-  if (s.pages) add(fmt(Math.round(fill * 10) / 10) + ' % rempli');
+  if (s.pages) add(t('ui.percentFilled', {pct: fmt(Math.round(fill * 10) / 10)}));
   document.body.classList.toggle('has-designs', s.designs > 0);
   $('dotPack').hidden = !s.problemCount;
 }
@@ -501,7 +495,7 @@ function renderMini(s) {
   g.fillStyle = '#fff';
   g.fillRect(0, 0, m.width, m.height);
   g.drawImage(pv, 0, 0, m.width, m.height);
-  $('minihint').textContent = 'Page ' + (s.page + 1) + ' · touche pour agrandir';
+  $('minihint').textContent = t('ui.pageTapToEnlarge', {page: s.page + 1});
 }
 function renderPages(s) {
   const box = $('pagechips');
@@ -511,7 +505,7 @@ function renderPages(s) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip';
-    b.textContent = 'Page ' + (i + 1);
+    b.textContent = t('ui.pageNumber', {page: i + 1});
     b.setAttribute('aria-checked', String(i === s.page));
     b.addEventListener('click', () => api.setPage(i));
     box.append(b);
@@ -582,9 +576,7 @@ function renderExport(s) {
     li.textContent = f.name;
     zl.append(li);
   }
-  $('zipsum').textContent = files.length
-    ? plural(files.length, 'fichier dans le ZIP', 'fichiers dans le ZIP')
-    : 'Coche au moins un type de fichier.';
+  $('zipsum').textContent = files.length ? t('count.filesInZip', {count: files.length}) : t('ui.tickOneType');
   $('zip').dataset.empty = files.length ? '' : '1';
 }
 const formatMoney = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' $';
@@ -603,23 +595,18 @@ function renderCost(s) {
         });
   if (!r) {
     $('coutres').textContent =
-      $('prix').value.trim() && price === null
-        ? 'Prix invalide : écris un nombre, comme 12,50.'
-        : "Entre le prix d'une feuille pour voir le coût de ton pack.";
+      $('prix').value.trim() && price === null ? t('ui.invalidPrice') : t('ui.enterSheetPrice');
     return;
   }
-  $('coutres').textContent =
-    formatMoney(r.total) +
-    ' pour ' +
-    plural(s.pages, 'feuille', 'feuilles') +
-    ' · ' +
-    formatMoney(r.averagePerCopy) +
-    ' par copie en moyenne · ' +
-    r.wastePct +
-    ' % de la surface sans design.';
+  $('coutres').textContent = t('ui.costSummary', {
+    total: formatMoney(r.total),
+    sheets: t('count.sheets', {count: s.pages}),
+    average: formatMoney(r.averagePerCopy),
+    waste: r.wastePct
+  });
   for (const d of r.designs) {
     const li = document.createElement('li');
-    li.textContent = d.name + ' : ' + formatMoney(d.perCopy) + ' par copie';
+    li.textContent = t('ui.costPerCopy', {name: d.name, cost: formatMoney(d.perCopy)});
     ul.append(li);
   }
 }

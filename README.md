@@ -33,6 +33,7 @@ L'interface est pensée pour le téléphone, au pouce, avec quatre onglets en ba
 - **Calculs lourds hors de l'écran** : le détourage automatique et la vectorisation tournent dans un Web Worker, l'export rend la main au navigateur régulièrement. Une barre de progression avec **Annuler** s'affiche ; annuler ne laisse aucun fichier à moitié créé. Sans Worker (vieux navigateur), le calcul se fait comme avant, sans pouvoir l'interrompre en cours de route.
 - **Thèmes** : Graphite menthe par défaut, et cinq autres (Chaud famille, Forêt douce, Bord de mer, Lavande, Framboise). Le fond reste neutre et les contrastes sont d'au moins 4,5:1. Le choix, le mode, la feuille, les marges et l'espace sont gardés sur l'appareil.
 - **Projet enregistré automatiquement** : à la réouverture, l'outil propose de reprendre. « Nouveau projet » repart de zéro après confirmation.
+- **Français ou anglais** : la langue suit celle du navigateur (français par défaut si elle n'est pas reconnue). Tu peux la choisir à la main dans le menu du thème (Auto · Français · English) ; la page se recharge et ton projet est gardé. Les textes sont dans `js/i18n/fr.js` et `js/i18n/en.js` ; un test vérifie que les deux contiennent les mêmes clés.
 - **Installable** sur téléphone et ordinateur, et utilisable sans réseau une fois ouvert une première fois.
 
 ## Comment l'utiliser
@@ -75,7 +76,7 @@ Le site est statique : aucun outil de compilation. GitHub Pages publie la branch
 
 1. Modifie les fichiers et lance `node --test`.
 2. Change le numéro de version, **aux deux endroits** : `js/version.js` et la constante `VERSION` de `sw.js` (un test vérifie qu'ils sont identiques).
-3. Si tu as ajouté un fichier, ajoute-le à la liste `FICHIERS` de `sw.js` (un test vérifie que tous les modules y sont).
+3. Si tu as ajouté un fichier, ajoute-le à la liste `CACHED_FILES` de `sw.js` (un test vérifie que tous les modules y sont).
 4. `git commit` puis `git push` : la nouvelle version est en ligne en une ou deux minutes.
 
 Le cache hors-ligne va toujours chercher le réseau en premier. Quand tu es en ligne, tu as donc la dernière version publiée, jamais une ancienne copie.
@@ -83,7 +84,7 @@ Le cache hors-ligne va toujours chercher le réseau en premier. Quand tu es en l
 ## Structure
 
 ```
-index.html            page unique (interface en français)
+index.html            page unique (interface en français, traduite en anglais par js/i18n)
 css/style.css         styles
 js/                   modules ES : la logique pure est séparée de l'interface (app.js, ui.js, lot-ui.js, recettes-ui.js) ; worker.js + taches.js + ouvrier.js pour les calculs hors écran ; contour.js, decoupe.js, emboitage.js, svgpdf.js, fichier-projet.js, bibliotheque.js, memoire.js pour les fonctions plus récentes
 js/vendor/            ImageTracer 1.2.6 (domaine public, Unlicense), minifié

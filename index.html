@@ -346,6 +346,33 @@
 
 <script src="js/vendor/imagetracer.min.js"></script>
 <script type="module" src="js/app.js"></script>
+<template id="designCardTemplate">
+  <span class="pickbox" aria-hidden="true">✓</span>
+  <div class="sw" aria-hidden="true"><span class="a" data-i18n="html.remove">Retirer</span><span class="b" data-i18n="html.duplicate">Dupliquer</span></div>
+  <div class="in">
+    <div class="top">
+      <canvas class="th" width="76" height="76"></canvas>
+      <div class="im">
+        <input type="text" class="nm" aria-label="Nom du design" data-i18n-label="card.designName">
+        <div class="chips"><span class="chip fmt"></span><span class="dpi"></span><span class="chip st"></span></div>
+      </div>
+    </div>
+    <div class="dims">
+      <div class="fld"><span class="lbl" data-i18n="html.widthIn">Largeur (po)</span>
+        <div class="stepper"><button type="button" class="sbtn wm" aria-label="Moins large" data-i18n-label="html.narrowerAria">−</button><input type="text" inputmode="decimal" class="w" aria-label="Largeur en pouces" data-i18n-label="html.widthInInchesAria"><button type="button" class="sbtn wp" aria-label="Plus large" data-i18n-label="html.widerAria">+</button></div></div>
+      <button type="button" class="lk" aria-pressed="true" aria-label="Proportions liées : touche pour les délier" data-i18n-label="card.proportionsLinked">
+        <svg class="lk-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><svg class="lk-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg>
+      </button>
+      <div class="fld"><span class="lbl" data-i18n="html.heightIn">Hauteur (po)</span>
+        <div class="stepper"><button type="button" class="sbtn hm" aria-label="Moins haut" data-i18n-label="html.shorterAria">−</button><input type="text" inputmode="decimal" class="h" aria-label="Hauteur en pouces" data-i18n-label="html.heightInInchesAria"><button type="button" class="sbtn hp" aria-label="Plus haut" data-i18n-label="html.tallerAria">+</button></div></div>
+    </div>
+    <button type="button" class="lkhint" hidden></button>
+    <div class="copies"><span class="lbl" data-i18n="html.copiesOnTheSheet">Copies sur la feuille</span>
+      <div class="crow"><div class="stepper qs"><button type="button" class="sbtn qm" aria-label="Moins de copies" data-i18n-label="html.fewerCopiesAria">−</button><input type="text" inputmode="numeric" class="q" aria-label="Nombre de copies" data-i18n-label="html.numberOfCopiesAria"><button type="button" class="sbtn qp" aria-label="Plus de copies" data-i18n-label="html.moreCopiesAria">+</button></div>
+        <button class="btn mx" type="button" title="Autant de copies que la feuille peut en contenir" data-i18n-title="card.fillSheetTitle" data-i18n="card.fillSheet">Remplir la feuille</button></div></div>
+    <div class="acts"><button class="btn ed" type="button" data-i18n="card.edit">Modifier</button><button class="btn dup" type="button" data-i18n="html.duplicate">Dupliquer</button><button class="btn del" type="button" data-i18n="html.remove">Retirer</button></div>
+  </div>
+</template>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {}));

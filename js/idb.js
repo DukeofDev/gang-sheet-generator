@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // Stockage local du projet (IndexedDB). Les données restent sur l'appareil, rien n'est envoyé.
 
 const STORES = ['project', 'sources']; // le projet en cours : vidé par « Nouveau projet »
@@ -7,7 +8,7 @@ const UNCLEARED_STORES = ['library', 'libmeta']; // versions, copies, modèles :
 export function openStore(name = 'gang-sheet-generator') {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
-      reject(new Error('stockage local indisponible'));
+      reject(new Error(t('storage.unavailable')));
       return;
     }
     const req = indexedDB.open(name, 2);
@@ -15,7 +16,7 @@ export function openStore(name = 'gang-sheet-generator') {
       for (const s of [...STORES, ...UNCLEARED_STORES])
         if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
     };
-    req.onerror = () => reject(req.error || new Error('stockage local refusé'));
+    req.onerror = () => reject(req.error || new Error(t('storage.denied')));
     req.onsuccess = () => {
       const db = req.result;
       const run = (stores, mode, fn) =>
@@ -23,8 +24,8 @@ export function openStore(name = 'gang-sheet-generator') {
           const tx = db.transaction(stores, mode),
             out = fn(tx);
           tx.oncomplete = () => ok(out && 'result' in out ? out.result : undefined);
-          tx.onerror = () => ko(tx.error || new Error('écriture refusée'));
-          tx.onabort = () => ko(tx.error || new Error('écriture annulée (espace insuffisant ?)'));
+          tx.onerror = () => ko(tx.error || new Error(t('storage.writeDenied')));
+          tx.onabort = () => ko(tx.error || new Error(t('storage.writeCancelled')));
         });
       resolve({
         put: (store, key, value) =>

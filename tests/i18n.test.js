@@ -97,3 +97,34 @@ test('index.html: the French text written in the page matches the French catalog
     assert.equal(decode(written[1]), fr[m[2]], m[2]);
   }
 });
+
+import {formatList, dateLocale} from '../js/i18n.js';
+test('i18n: formatList and dateLocale follow the active language (French in tests)', () => {
+  assert.equal(formatList(['PSD', 'PNG', 'PDF']), 'PSD, PNG et PDF');
+  assert.equal(formatList(['PNG']), 'PNG');
+  assert.equal(dateLocale(), 'fr-CA');
+});
+
+import {readdirSync} from 'node:fs';
+const sources = readdirSync(new URL('../js/', import.meta.url))
+  .filter(name => name.endsWith('.js') && !name.startsWith('i18n'))
+  .map(name => readFileSync(new URL('../js/' + name, import.meta.url), 'utf8'))
+  .join('\n');
+
+test('code: every key passed to t() exists in both catalogs', () => {
+  const used = new Set([...sources.matchAll(/\bt\(\s*(?:[^'"()]*\?\s*)?'([\w]+\.[\w]+)'/g)].map(m => m[1]));
+  for (const m of sources.matchAll(/\?\s*'([a-z][\w]*\.[\w]+)'\s*:\s*'([a-z][\w]*\.[\w]+)'/g))
+    used.add(m[1]).add(m[2]);
+  assert.ok(used.size > 150);
+  for (const key of used) {
+    assert.ok(key in fr, 'missing in fr: ' + key);
+    assert.ok(key in en, 'missing in en: ' + key);
+  }
+});
+
+test('catalogs: no key is left unused', () => {
+  const unused = Object.keys(fr).filter(
+    key => !sources.includes("'" + key + "'") && !html.includes('"' + key + '"')
+  );
+  assert.deepEqual(unused, []);
+});

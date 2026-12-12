@@ -1,6 +1,7 @@
 """Run the browser smoke tests (Playwright + Chromium) against the local site.
 
 Usage:  python3 e2e/run.py [name ...]      (no name = every script in e2e/smoke)
+        E2E_VERBOSE=1 python3 e2e/run.py name   also prints what each script reports
 
 Each script runs in a scratch folder (e2e/.work) that holds copies of the fixtures,
 so screenshots and downloads never end up in the repository. A script fails when it
@@ -75,6 +76,8 @@ def main(names):
             output = run.stdout + run.stderr
             status = 'FAIL' if failed(output, run.returncode) else 'ok  '
             print(status, Path(script).stem)
+            if os.environ.get('E2E_VERBOSE'):
+                print(output)
             if status == 'FAIL':
                 bad.append(script)
                 print(output[-1500:])

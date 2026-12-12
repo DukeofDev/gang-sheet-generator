@@ -1,10 +1,11 @@
 // Lance un calcul lourd dans un Web Worker (annulable) ; sans Worker, ou si le Worker ne démarre pas, il tourne sur le fil principal.
+import {t} from './i18n.js';
 import {executeTask} from './tasks.js';
 
 export class CancellationError extends Error {
   constructor() {
-    super('Annulé');
-    this.name = 'AnnulationError';
+    super(t('task.cancelled'));
+    this.name = 'CancellationError';
   }
 }
 

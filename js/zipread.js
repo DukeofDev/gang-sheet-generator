@@ -1,4 +1,5 @@
 // Lecture d'un ZIP d'images (sans serveur). Gère les ZIP sans compression et deflate (Windows, macOS, Android).
+import {t} from './i18n.js';
 import {crc32} from './png.js';
 
 const dec = new TextDecoder();
@@ -31,16 +32,15 @@ export async function readZip(bytes, inflate = inflateWithBrowser) {
       eocdIndex = i;
       break;
     }
-  if (eocdIndex < 0) throw new Error("Ce fichier n'est pas un ZIP lisible.");
+  if (eocdIndex < 0) throw new Error(t('zipread.notReadable'));
   const n = v.getUint16(eocdIndex + 10, true);
   let p = v.getUint32(eocdIndex + 16, true);
-  if (n === 0xffff || p === 0xffffffff)
-    throw new Error('Ce ZIP est trop gros ou de format ZIP64 : sépare-le en plusieurs ZIP.');
+  if (n === 0xffff || p === 0xffffffff) throw new Error(t('zipread.tooBigOrZip64'));
   const out = [];
   let total = 0;
   for (let k = 0; k < n; k++) {
     if (p + 46 > bytes.length || v.getUint32(p, true) !== 0x02014b50)
-      throw new Error('ZIP abîmé (répertoire central).');
+      throw new Error(t('zipread.damagedDirectory'));
     const method = v.getUint16(p + 10, true),
       crc = v.getUint32(p + 16, true),
       compressedSize = v.getUint32(p + 20, true),
@@ -53,17 +53,16 @@ export async function readZip(bytes, inflate = inflateWithBrowser) {
     p += 46 + ln + le + lc;
     if (name.endsWith('/')) continue;
     total += size;
-    if (total > MAX_BYTES) throw new Error('Ce ZIP contient trop de données (300 Mo au plus).');
+    if (total > MAX_BYTES) throw new Error(t('zipread.tooMuchData'));
     if (local + 30 > bytes.length || v.getUint32(local, true) !== 0x04034b50)
-      throw new Error('ZIP abîmé (« ' + name + ' »).');
+      throw new Error(t('zipread.damagedEntry', {name}));
     const dataStart = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
     const raw = bytes.subarray(dataStart, dataStart + compressedSize);
     let data;
     if (method === 0) data = raw.slice();
     else if (method === 8) data = await inflate(raw);
-    else throw new Error('« ' + name + ' » : compression ZIP non prise en charge.');
-    if (data.length !== size || crc32(data) !== crc)
-      throw new Error('« ' + name + ' » est corrompu dans le ZIP (CRC).');
+    else throw new Error(t('zipread.unsupportedCompression', {name}));
+    if (data.length !== size || crc32(data) !== crc) throw new Error(t('zipread.corrupt', {name}));
     out.push({name, data});
   }
   return out;

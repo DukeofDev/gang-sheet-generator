@@ -1,4 +1,5 @@
 // Calculs lourds qui peuvent tourner dans un Web Worker ou, à défaut, sur le fil principal. Aucune dépendance au navigateur.
+import {t} from './i18n.js';
 import {autoMask} from './mask.js';
 import {traceRgba} from './vector.js';
 import {enhance} from './enhance.js';
@@ -12,7 +13,7 @@ export async function executeTask(type, charge, progress, tools) {
   if (type === 'mask') return autoMask(charge.img, charge.tol);
   if (type === 'trace') {
     const tracer = tools.tracer;
-    if (!tracer) throw new Error("La bibliothèque de vectorisation n'a pas pu se charger.");
+    if (!tracer) throw new Error(t('vector.libraryFailed'));
     return traceRgba(tracer, charge.img, charge.opts, progress);
   }
   if (type === 'ameliorer')
@@ -20,5 +21,5 @@ export async function executeTask(type, charge, progress, tools) {
       denoiseLevel: charge.denoiseLevel,
       sharpness: charge.sharpness
     });
-  throw new Error('Tâche inconnue : ' + type);
+  throw new Error(t('task.unknown', {type}));
 }

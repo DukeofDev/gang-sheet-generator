@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // SVG → opérateurs PDF vectoriels, pour un sous-ensemble sûr du SVG : formes, chemins, aplats, contours, opacité simple.
 // Dès qu'une chose n'est pas gérée (dégradé, texte, filtre, masque…), on le dit et l'appelant garde l'image : jamais un rendu faux.
 
@@ -88,14 +89,14 @@ const NAMED_COLORS = {
 function color(v) {
   v = String(v).trim().toLowerCase();
   if (v === 'none' || v === 'transparent') return null;
-  if (v.includes('url(')) refuse('dégradé ou motif (fill/stroke url)');
+  if (v.includes('url(')) refuse(t('svgPdf.gradientOrPattern'));
   let m = /^#([0-9a-f]{3})$/.exec(v);
   if (m) return [...m[1]].map(c => parseInt(c + c, 16) / 255);
   if ((m = /^#([0-9a-f]{6})$/.exec(v))) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255);
   if ((m = /^rgb\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/.exec(v)))
     return [m[1], m[2], m[3]].map(c => Math.min(255, +c) / 255);
   if (NAMED_COLORS[v]) return NAMED_COLORS[v];
-  return refuse('couleur non gérée « ' + v + ' »');
+  return refuse(t('svgPdf.unsupportedColor', {v}));
 }
 const parseLength = v => {
   const s = String(v).trim();
@@ -105,22 +106,22 @@ const parseLength = v => {
 };
 const rgb = c => c.map(nb).join(' ');
 
-function parseTransform(t) {
+function parseTransform(text) {
   let m = ID;
   const re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g;
   let r,
     vu = 0;
-  while ((r = re.exec(t))) {
+  while ((r = re.exec(text))) {
     const a = r[2]
       .split(/[\s,]+/)
       .filter(Boolean)
       .map(Number);
     vu++;
-    if (a.some(x => !Number.isFinite(x))) refuse('transformation illisible');
+    if (a.some(x => !Number.isFinite(x))) refuse(t('svgPdf.badTransform'));
     let n;
     switch (r[1]) {
       case 'matrix':
-        n = a.length === 6 ? a : refuse('transformation illisible');
+        n = a.length === 6 ? a : refuse(t('svgPdf.badTransform'));
         break;
       case 'translate':
         n = [1, 0, 0, 1, a[0] || 0, a[1] || 0];
@@ -144,7 +145,7 @@ function parseTransform(t) {
     }
     m = mul(m, n);
   }
-  if (!vu && String(t).trim()) refuse('transformation illisible');
+  if (!vu && String(text).trim()) refuse(t('svgPdf.badTransform'));
   return m;
 }
 
@@ -188,9 +189,9 @@ function arc(x0, y0, rx, ry, phi, largeArc, sweep, x, y, out) {
   for (let i = 0; i < n; i++) {
     const a1 = t1 + i * d,
       a2 = a1 + d,
-      pt = (t, u, v) => [
-        cx + rx * Math.cos(t) * c - ry * Math.sin(t) * s + u,
-        cy + rx * Math.cos(t) * s + ry * Math.sin(t) * c + v
+      pt = (angle, u, v) => [
+        cx + rx * Math.cos(angle) * c - ry * Math.sin(angle) * s + u,
+        cy + rx * Math.cos(angle) * s + ry * Math.sin(angle) * c + v
       ];
     const e1 = [-rx * Math.sin(a1), ry * Math.cos(a1)],
       e2 = [-rx * Math.sin(a2), ry * Math.cos(a2)];
@@ -220,13 +221,13 @@ function convertPath(d) {
   const num = () => {
     white();
     const m = /^[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/.exec(s.slice(i));
-    if (!m) refuse('chemin illisible');
+    if (!m) refuse(t('svgPdf.badPath'));
     i += m[0].length;
     return parseFloat(m[0]);
   };
   const readArcFlag = () => {
     white();
-    if (s[i] !== '0' && s[i] !== '1') refuse('chemin illisible');
+    if (s[i] !== '0' && s[i] !== '1') refuse(t('svgPdf.badPath'));
     return +s[i++];
   };
   const suite = () => {
@@ -245,10 +246,10 @@ function convertPath(d) {
     white();
     if (i >= s.length) break;
     if (/[a-zA-Z]/.test(s[i])) cmd = s[i++];
-    else if (!cmd) refuse('chemin illisible');
+    else if (!cmd) refuse(t('svgPdf.badPath'));
     const rel = cmd === cmd.toLowerCase();
     let C = cmd.toUpperCase();
-    if (!'MLHVCSQTAZ'.includes(C)) refuse('chemin : commande « ' + cmd + ' »');
+    if (!'MLHVCSQTAZ'.includes(C)) refuse(t('svgPdf.pathCommand', {cmd}));
     if (C === 'Z') {
       out.push(['Z']);
       cx = sx;
@@ -257,7 +258,7 @@ function convertPath(d) {
       cmd = 'Z';
       continue;
     }
-    if (isFirst && C !== 'M') refuse('chemin illisible');
+    if (isFirst && C !== 'M') refuse(t('svgPdf.badPath'));
     isFirst = false;
     do {
       const ox = rel ? cx : 0,
@@ -383,7 +384,7 @@ const points = p => {
     .split(/[\s,]+/)
     .filter(Boolean)
     .map(Number);
-  if (a.length < 4 || a.length % 2 || a.some(x => !Number.isFinite(x))) refuse('points illisibles');
+  if (a.length < 4 || a.length % 2 || a.some(x => !Number.isFinite(x))) refuse(t('svgPdf.badPoints'));
   const o = [];
   for (let i = 0; i < a.length; i += 2) o.push([i ? 'L' : 'M', a[i], a[i + 1]]);
   return o;
@@ -437,7 +438,7 @@ const countShapes = el => {
 export function convertSvgToPdf(text) {
   try {
     const rootNode = parseSvgText(String(text));
-    if (!rootNode) refuse('SVG illisible');
+    if (!rootNode) refuse(t('source.svgUnreadableShort'));
     const ops = [],
       alphas = new Map();
     const draw = (el, ctm, parent, opAnc) => {
@@ -445,24 +446,26 @@ export function convertSvgToPdf(text) {
       if (IGNORED_TAGS.has(tag) || tag.includes(':')) return;
       if (tag === 'defs') {
         if (countShapes(el) || el.children.some(e => !IGNORED_TAGS.has(e.tag) && !e.tag.includes(':')))
-          refuse('<defs> avec du contenu (dégradé, motif ou clip)');
+          refuse(t('svgPdf.defsContent'));
         return;
       }
-      if (tag !== 'svg' && tag !== 'g' && !SHAPE_TAGS.has(tag)) refuse('balise <' + tag + '>');
-      if (tag === 'svg' && el !== rootNode) refuse('<svg> imbriqué');
+      if (tag !== 'svg' && tag !== 'g' && !SHAPE_TAGS.has(tag)) refuse(t('svgPdf.tag', {tag}));
+      if (tag === 'svg' && el !== rootNode) refuse(t('svgPdf.nestedSvg'));
       for (const k of ['filter', 'mask', 'clip-path'])
         if (el.attrs[k] !== undefined && el.attrs[k] !== 'none')
-          refuse(k === 'filter' ? 'filtre' : k === 'mask' ? 'masque (mask)' : 'découpe (clip-path)');
+          refuse(
+            k === 'filter' ? t('svgPdf.filter') : k === 'mask' ? t('svgPdf.mask') : t('svgPdf.clipPath')
+          );
       const p = resolveStyle(el, parent); // lit aussi le style (display, opacity, filtres)
       for (const k of ['filter', 'mask', 'clip-path'])
         if (el.attrs[k] !== undefined && el.attrs[k] !== 'none')
-          refuse(k === 'filter' ? 'filtre' : k === 'mask' ? 'masque (mask)' : 'découpe (clip-path)');
+          refuse(k === 'filter' ? 'filtre' : k === 'mask' ? 'masque (mask)' : t('svgPdf.clipPath'));
       if (String(el.attrs.display || '').trim() === 'none') return;
       const op = el.attrs.opacity !== undefined ? Math.min(1, Math.max(0, parseFloat(el.attrs.opacity))) : 1;
-      if (!(op >= 0)) refuse('opacité illisible');
+      if (!(op >= 0)) refuse(t('svgPdf.badOpacity'));
       const m = el.attrs.transform ? mul(ctm, parseTransform(el.attrs.transform)) : ctm;
       if (!SHAPE_TAGS.has(tag)) {
-        if (op < 1 && countShapes(el) > 1) refuse('opacité de groupe (plusieurs formes superposées)');
+        if (op < 1 && countShapes(el) > 1) refuse(t('svgPdf.groupOpacity'));
         for (const e of el.children) draw(e, m, p, opAnc * op);
         return;
       }
@@ -573,6 +576,6 @@ export function convertSvgToPdf(text) {
     return {ok: true, ops: ops.join('\n'), alphas: [...alphas.values()]};
   } catch (e) {
     if (e instanceof UnsupportedSvgError) return {ok: false, reason: e.message};
-    return {ok: false, reason: 'SVG non converti (' + ((e && e.message) || e) + ')'};
+    return {ok: false, reason: t('svgPdf.notConverted', {e: (e && e.message) || e})};
   }
 }

@@ -1,8 +1,7 @@
 // Écran Export : contrôle avant export (lignes vertes/rouges) et liste du contenu du ZIP.
+import {t} from './i18n.js';
 import {pngFileName, svgFileName, sheetFileName, mockupFileName, listingFileName} from './file-names.js';
 import {MODES} from './prefs.js';
-
-const pl = (n, single, pluralForm) => n + ' ' + (n > 1 ? pluralForm : single);
 
 /**
  * @param {{designs:number, exemplaires:number, pages:number, aDetourer:number, dpiBas:number, tropGrands:number,
@@ -19,45 +18,39 @@ export function checklist(s) {
       screen: 'designs',
       text:
         s.designs > 0 && s.copies > 0
-          ? pl(s.designs, 'design', 'designs') +
+          ? t('count.designs', {count: s.designs}) +
             ' · ' +
-            pl(s.copies, 'exemplaire', 'exemplaires') +
+            t('count.copiesOnSheet', {count: s.copies}) +
             ' · ' +
-            pl(s.pages, 'page', 'pages')
-          : 'Ajoute des designs et une quantité'
+            t('count.pages', {count: s.pages})
+          : t('preparation.addDesignsAndQuantity')
     },
     {
       id: 'detourage',
       ok: s.needsCutout === 0,
       screen: 'designs',
       text: s.needsCutout
-        ? pl(s.needsCutout, 'image à détourer', 'images à détourer')
-        : 'Tous les fonds sont prêts'
+        ? t('count.imagesToCutOut', {count: s.needsCutout})
+        : t('preparation.allBackgroundsReady')
     },
     {
       id: 'dpi',
       ok: s.lowDpi === 0,
       screen: 'designs',
-      text: s.lowDpi
-        ? pl(s.lowDpi, 'design sous 200 DPI', 'designs sous 200 DPI')
-        : 'Résolution suffisante (200 DPI et plus)'
+      text: s.lowDpi ? t('count.designsUnder200', {count: s.lowDpi}) : t('preparation.resolutionOk')
     },
     {
       id: 'preflight',
       ok: !(s.preflight > 0),
       screen: 'pack',
       text:
-        s.preflight > 0
-          ? pl(s.preflight, "design à vérifier avant d'imprimer", "designs à vérifier avant d'imprimer")
-          : "Aucun problème d'impression repéré"
+        s.preflight > 0 ? t('count.designsToCheck', {count: s.preflight}) : t('preparation.noPrintProblem')
     },
     {
       id: 'taille',
       ok: s.tooLarge === 0,
       screen: 'sheet',
-      text: s.tooLarge
-        ? pl(s.tooLarge, 'design plus grand que la feuille', 'designs plus grands que la feuille')
-        : 'Tout rentre dans la feuille'
+      text: s.tooLarge ? t('count.designsTooLarge', {count: s.tooLarge}) : t('preparation.everythingFits')
     },
     {
       id: 'miroir',
@@ -65,19 +58,19 @@ export function checklist(s) {
       screen: 'sheet',
       text: mirrorMatches
         ? mode.mirror
-          ? 'Miroir activé (' + mode.label + ')'
-          : 'Pas de miroir (' + mode.label + ')'
+          ? t('preparation.mirrorOn', {label: mode.label})
+          : t('preparation.noMirror', {label: mode.label})
         : mode.mirror
-          ? 'Active le miroir : requis en ' + mode.label
-          : 'Le miroir est activé : inutile en ' + mode.label
+          ? t('preparation.enableMirror', {label: mode.label})
+          : t('preparation.mirrorUseless', {label: mode.label})
     },
     {
       id: 'nom',
       ok: !!String(s.packName || '').trim(),
       screen: 'export',
       text: String(s.packName || '').trim()
-        ? 'Nom du pack : ' + String(s.packName).trim()
-        : 'Donne un nom à ton pack'
+        ? t('preparation.packName', {name: String(s.packName).trim()})
+        : t('preparation.nameYourPack')
     }
   ];
 }

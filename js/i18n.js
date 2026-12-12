@@ -20,8 +20,8 @@ const fill = (text, params) =>
     : text;
 
 /** @param catalogs {fr: {...}, en: {...}} — an entry is a string, or {one, other} chosen with params.count. */
-export function createTranslator(catalogs, initialLocale = FALLBACK_LOCALE) {
-  let locale = SUPPORTED_LOCALES.includes(initialLocale) ? initialLocale : FALLBACK_LOCALE;
+export function createTranslator(catalogs, startLocale = FALLBACK_LOCALE) {
+  let locale = SUPPORTED_LOCALES.includes(startLocale) ? startLocale : FALLBACK_LOCALE;
   const lookup = (code, key) => (catalogs[code] ? catalogs[code][key] : undefined);
   return {
     getLocale: () => locale,
@@ -41,10 +41,27 @@ export function createTranslator(catalogs, initialLocale = FALLBACK_LOCALE) {
   };
 }
 
-const translator = createTranslator({fr, en});
+/** The saved language choice lives in the preferences; read it here so t() works in module-level constants. */
+function initialLocale() {
+  if (typeof window === 'undefined') return FALLBACK_LOCALE;
+  let saved;
+  try {
+    saved = JSON.parse(window.localStorage.getItem('gsg.prefs') || '{}').language;
+  } catch {
+    saved = undefined;
+  }
+  return detectLocale(saved, window.navigator.language);
+}
+
+const translator = createTranslator({fr, en}, initialLocale());
 export const t = translator.t;
 export const getLocale = translator.getLocale;
 export const setLocale = translator.setLocale;
+/** BCP 47 tag for dates and numbers shown to the person. */
+export const dateLocale = () => (getLocale() === 'fr' ? 'fr-CA' : 'en-CA');
+/** "A, B and C" / "A, B, and C" in the active language. */
+export const formatList = items =>
+  new Intl.ListFormat(getLocale(), {style: 'long', type: 'conjunction'}).format(items);
 
 /** Fills every [data-i18n] (text), [data-i18n-title], [data-i18n-label] (aria-label), [data-i18n-placeholder]. */
 export function applyTranslations(root = document) {

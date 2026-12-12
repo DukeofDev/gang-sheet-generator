@@ -1,6 +1,7 @@
 // Liste « À corriger » : problèmes d'un design, triés du plus grave au plus léger.
+import {t} from './i18n.js';
 import {effectiveDpi, maxInches, dpiLevel} from './dpi.js';
-import {fmt} from './units.js';
+import {fmt, inch} from './units.js';
 
 const SEVERITY_ORDER = {bad: 0, warn: 1, info: 2};
 
@@ -16,18 +17,17 @@ export function listProblems(i) {
     p.push({
       code: 'duplicate',
       severity: 'bad',
-      text: 'Identique à « ' + i.exactDuplicateOf + ' »',
+      text: t('problems.identicalTo', {name: i.exactDuplicateOf}),
       action: 'remove'
     });
   else if (i.nearDuplicateOf)
     p.push({
       code: 'near-duplicate',
       severity: 'warn',
-      text: 'Très proche de « ' + i.nearDuplicateOf + ' »',
+      text: t('problems.veryCloseTo', {name: i.nearDuplicateOf}),
       action: 'remove'
     });
-  if (i.empty)
-    p.push({code: 'empty', severity: 'bad', text: 'Il ne reste rien après le détourage', action: 'remove'});
+  if (i.empty) p.push({code: 'empty', severity: 'bad', text: t('problems.nothingLeft'), action: 'remove'});
   if (i.kind !== 'svg' && Number.isFinite(i.srcPx) && i.widthIn > 0) {
     const dpi = effectiveDpi(i.srcPx, i.widthIn),
       level = dpiLevel(dpi);
@@ -35,20 +35,14 @@ export function listProblems(i) {
       p.push({
         code: 'dpi-low',
         severity: 'bad',
-        text:
-          dpi +
-          ' DPI : trop flou à ' +
-          fmt(i.widthIn) +
-          ' po (max ' +
-          fmt(maxInches(i.srcPx)) +
-          ' po à 300 DPI)',
+        text: t('problems.dpiTooBlurry', {dpi, width: fmt(i.widthIn), max: fmt(maxInches(i.srcPx))}),
         action: 'shrink'
       });
     else if (level === 'warn')
       p.push({
         code: 'dpi-medium',
         severity: 'warn',
-        text: dpi + ' DPI : correct, mais sous 300 (max ' + fmt(maxInches(i.srcPx)) + ' po)',
+        text: t('problems.dpiMedium', {dpi, max: inch(maxInches(i.srcPx))}),
         action: 'shrink'
       });
   }
@@ -60,7 +54,7 @@ export function listProblems(i) {
       p.push({
         code: 'too-large',
         severity: 'bad',
-        text: 'Plus grand que la feuille (' + fmt(L) + ' × ' + fmt(H) + ' po)',
+        text: t('problems.largerThanSheet', {width: fmt(L), height: fmt(H)}),
         action: 'fitToSheet'
       });
   }
@@ -72,38 +66,38 @@ export function listProblems(i) {
       p.push({
         code: 'semi-transparent',
         severity: 'warn',
-        text: pct(f.semiRatio) + " de pixels semi-transparents : ils s'impriment délavés",
+        text: t('problems.semiTransparent', {pct: pct(f.semiRatio)}),
         action: 'threshold'
       });
     if (f.isolated >= 3 && !ok.removeDust)
       p.push({
         code: 'isolated-pixels',
         severity: 'warn',
-        text: f.isolated + ' pixels isolés (poussière) autour du sujet',
+        text: t('problems.isolatedPixels', {count: f.isolated}),
         action: 'removeDust'
       });
     if (f.blancRatio >= 0.9)
       p.push({
         code: 'white-on-white',
         severity: 'warn',
-        text: 'Design presque tout blanc : invisible sur un fond blanc'
+        text: t('problems.almostWhite')
       });
     if (f.finRatio > 0.03)
       p.push({
         code: 'thin-lines',
         severity: 'warn',
-        text: 'Lignes trop fines (' + pct(f.finRatio) + " du design) : elles risquent de ne pas s'imprimer"
+        text: t('problems.thinLines', {pct: pct(f.finRatio)})
       });
   }
   if (i.background === 'opaque')
     p.push({
       code: 'opaque-background',
       severity: 'warn',
-      text: 'Fond plein : à détourer pour imprimer',
+      text: t('problems.solidBackground'),
       action: 'cutout'
     });
   else if (i.background === 'retire')
-    p.push({code: 'background-removed', severity: 'info', text: 'Fond détecté et retiré automatiquement'});
+    p.push({code: 'background-removed', severity: 'info', text: t('problems.backgroundDetected')});
   return p.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 

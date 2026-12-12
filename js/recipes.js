@@ -1,5 +1,6 @@
 // Recettes : des réglages complets en un tap (feuille, miroir, marges, tailles proposées, exports).
 // Les recettes personnelles restent sur l'appareil (localStorage), jamais envoyées nulle part.
+import {t} from './i18n.js';
 import {PRESETS} from './sheets.js';
 import {MODES} from './prefs.js';
 import {upgradeRecipe} from './legacy.js';
@@ -10,8 +11,8 @@ const OUTPUT_KEYS = ['indiv', 'svg', 'png', 'psd', 'pdf'];
 export const RECIPES = [
   {
     id: 'etsy-sublimation',
-    label: 'Pack Etsy sublimation',
-    description: 'Feuille 13 × 19 po en miroir, designs à 2, 3 et 4 po, ZIP complet.',
+    label: t('recipe.etsySublimation'),
+    description: t('recipe.descriptionMirror13x19'),
     mode: 'sublimation',
     sheet: '13x19',
     mirror: true,
@@ -22,8 +23,8 @@ export const RECIPES = [
   },
   {
     id: 'dtf',
-    label: 'Gang sheet DTF',
-    description: "Grande feuille 22 × 24 po sans miroir, prête pour l'imprimeur.",
+    label: t('recipe.dtfGangSheet'),
+    description: t('recipe.descriptionDtf22x24'),
     mode: 'dtf',
     sheet: '22x24',
     mirror: false,
@@ -34,8 +35,8 @@ export const RECIPES = [
   },
   {
     id: 'stickers',
-    label: 'Stickers',
-    description: 'Feuille 8,5 × 11 po, espace large pour découper, petites tailles.',
+    label: t('recipe.stickers'),
+    description: t('recipe.descriptionSmallLetter'),
     mode: 'dtf',
     sheet: '8.5x11',
     mirror: false,
@@ -46,8 +47,8 @@ export const RECIPES = [
   },
   {
     id: 'mug',
-    label: 'Mug / tumbler',
-    description: 'Feuille 8,5 × 11 po en miroir, un grand design de 8 po.',
+    label: t('recipe.mug'),
+    description: t('recipe.descriptionLetterOneBig'),
     mode: 'sublimation',
     sheet: '8.5x11',
     mirror: true,
@@ -58,8 +59,8 @@ export const RECIPES = [
   },
   {
     id: 'tshirt',
-    label: 'T-shirt',
-    description: 'Feuille 11 × 17 po sans miroir, designs de 10 à 12 po.',
+    label: t('recipe.tshirt'),
+    description: t('recipe.description11x17'),
     mode: 'dtf',
     sheet: '11x17',
     mirror: false,
@@ -79,8 +80,8 @@ const sizes = l =>
     ...new Set((Array.isArray(l) ? l : []).map(Number).filter(n => Number.isFinite(n) && n > 0 && n <= 22))
   ].sort((a, b) => a - b);
 const outputs = s => Object.fromEntries(OUTPUT_KEYS.map(k => [k, !!(s && s[k])]));
-const slug = t =>
-  t
+const slug = text =>
+  text
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -99,29 +100,29 @@ function sanitizeRecipe(r) {
     return null;
   if (!PRESETS.some(p => p.id === r.sheet) || !(r.mode in MODES) || !mmOk(r.margin) || !mmOk(r.gap))
     return null;
-  const t = sizes(r.sizes),
+  const sizeList = sizes(r.sizes),
     s = outputs(r.outputs);
-  if (!t.length || !Object.values(s).some(Boolean)) return null;
+  if (!sizeList.length || !Object.values(s).some(Boolean)) return null;
   return {
     id: r.id,
     label: r.label.trim(),
-    description: typeof r.description === 'string' ? r.description : 'Recette personnelle.',
+    description: typeof r.description === 'string' ? r.description : t('recipe.customDescription'),
     custom: true,
     mode: r.mode,
     sheet: r.sheet,
     mirror: !!r.mirror,
     margin: String(r.margin),
     gap: String(r.gap),
-    sizes: t,
+    sizes: sizeList,
     outputs: s
   };
 }
 
-export function recipeFromSettings({name, mode, sheet, mirror, margin, gap, sizes: t, outputs: s}) {
+export function recipeFromSettings({name, mode, sheet, mirror, margin, gap, sizes: sizeList, outputs: s}) {
   const label = String(name || '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!label) throw new Error('Donne un nom à la recette.');
+  if (!label) throw new Error(t('recipe.nameRequired'));
   const r = sanitizeRecipe({
     id: 'perso-' + slug(label),
     label,
@@ -130,15 +131,13 @@ export function recipeFromSettings({name, mode, sheet, mirror, margin, gap, size
     mirror,
     margin,
     gap,
-    sizes: t,
+    sizes: sizeList,
     outputs: s,
-    description:
-      'Recette personnelle : feuille ' +
-      (PRESETS.find(p => p.id === sheet) || {label: sheet}).label +
-      (mirror ? ', miroir' : ', sans miroir') +
-      '.'
+    description: t(mirror ? 'recipe.customDescriptionMirror' : 'recipe.customDescriptionNoMirror', {
+      sheet: (PRESETS.find(p => p.id === sheet) || {label: sheet}).label
+    })
   });
-  if (!r) throw new Error('Réglages invalides pour la recette.');
+  if (!r) throw new Error(t('recipe.invalidSettings'));
   return r;
 }
 
@@ -155,13 +154,13 @@ function writeRecipes(storage, list) {
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(list));
   } catch {
-    throw new Error("Impossible d'enregistrer la recette sur cet appareil.");
+    throw new Error(t('recipe.cannotSave'));
   }
   return list;
 }
 export function saveRecipe(storage, recipe) {
   const r = sanitizeRecipe(recipe);
-  if (!r) throw new Error("Recette invalide : impossible de l'enregistrer.");
+  if (!r) throw new Error(t('recipe.invalid'));
   return writeRecipes(storage, [...loadRecipes(storage).filter(x => x.id !== r.id), r]);
 }
 export function deleteRecipe(storage, id) {

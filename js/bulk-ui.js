@@ -1,4 +1,5 @@
 // Barre d'actions en lot de l'écran Designs. La logique est dans lot.js ; ici, l'affichage et la sélection.
+import {t} from './i18n.js';
 import {
   snapshot,
   restore,
@@ -11,7 +12,7 @@ import {
   MAX_WIDTH,
   MAX_QTY
 } from './bulk.js';
-import {fmt, parseNum} from './units.js';
+import {fmt, inch, parseNum} from './units.js';
 import {planVariants, VARIANT_SIZES} from './variants.js';
 
 const $ = id => document.getElementById(id);
@@ -30,11 +31,13 @@ export function initLot(api) {
     for (const li of document.querySelectorAll('#list .item'))
       li.classList.toggle('picked', ids.has(+li.dataset.id));
     const n = ids.size;
-    $('lotcount').textContent = plural(n, 'choisi', 'choisis');
+    $('lotcount').textContent = t('count.selected', {count: n});
     for (const b of ['lotw', 'lotq', 'lotrot', 'lotdet', 'lotdel']) $(b).disabled = !n;
     $('lotvar').disabled = !all.length;
     $('lotundo').disabled = !undoStack.size;
-    $('lotundo').textContent = undoStack.size ? 'Annuler : ' + undoStack.last() : 'Annuler';
+    $('lotundo').textContent = undoStack.size
+      ? t('bulk.undoLast', {last: undoStack.last()})
+      : t('common.undo');
     $('selrow').hidden = !all.length && !active;
   };
   const mode = v => {
@@ -42,7 +45,7 @@ export function initLot(api) {
     document.body.classList.toggle('selecting', v);
     $('lotbar').hidden = !v;
     $('selmode').setAttribute('aria-pressed', String(v));
-    $('selmode').textContent = v ? 'Terminer la sélection' : 'Sélectionner';
+    $('selmode').textContent = v ? t('bulk.endSelection') : t('bulk.select');
     if (!v) {
       ids.clear();
       closePanel();
@@ -54,7 +57,7 @@ export function initLot(api) {
     api.buzz();
     render();
     api.toast(name, {
-      label: 'Annuler',
+      label: t('common.undo'),
       run: async () => {
         await undoStack.undo();
         render();
@@ -83,11 +86,7 @@ export function initLot(api) {
     ids.clear();
     for (const i of s) ids.add(i);
     render();
-    api.toast(
-      s.size
-        ? plural(s.size, 'design à corriger sélectionné', 'designs à corriger sélectionnés')
-        : 'Aucun problème à corriger'
-    );
+    api.toast(s.size ? t('count.designsToFixSelected', {count: s.size}) : t('bulk.noProblems'));
   });
   $('list').addEventListener('click', ev => {
     if (!active) return;
@@ -107,7 +106,7 @@ export function initLot(api) {
     snapPanel = null;
     const l = selectedList(),
       firstSelected = l[0];
-    $('lotpl').textContent = type === 'w' ? 'Largeur (po)' : 'Quantité';
+    $('lotpl').textContent = type === 'w' ? t('bulk.widthIn') : t('bulk.quantity');
     $('lotv').value = type === 'w' ? fmt(firstSelected.widthIn) : String(firstSelected.qty);
     $('lotpanel').hidden = false;
   };
@@ -116,7 +115,7 @@ export function initLot(api) {
     const all = api.entries();
     if (!snapPanel) {
       const s = snapshot(all),
-        name = panel === 'w' ? 'Même largeur' : 'Même quantité';
+        name = panel === 'w' ? t('bulk.sameWidth') : t('bulk.sameQuantity');
       snapPanel = s;
       undoStack.push(name, () => {
         restore(all, s);
@@ -163,7 +162,7 @@ export function initLot(api) {
       v = applyRotation(all, ids);
     api.refreshAll();
     api.later();
-    completed(v ? 'Rotation 90° activée' : 'Rotation 90° coupée', () => {
+    completed(v ? t('bulk.rotationOn') : t('bulk.rotationOff'), () => {
       restore(all, s);
       api.refreshAll();
       api.later();
@@ -175,19 +174,19 @@ export function initLot(api) {
     closePanel();
     const undoRemoval = api.removeEntries(l);
     ids.clear();
-    completed(plural(l.length, 'design retiré', 'designs retirés'), undoRemoval);
+    completed(t('count.designsRemoved', {count: l.length}), undoRemoval);
   });
   $('lotdet').addEventListener('click', async () => {
     const src = sourcesNeedingCutout(api.entries(), ids);
     closePanel();
     if (!src.length) {
-      api.toast('Rien à détourer : les fonds sont déjà prêts');
+      api.toast(t('bulk.nothingToCut'));
       return;
     }
     $('lotdet').disabled = true;
     try {
       const finished = await api.progress(
-        'Détourage',
+        t('editor.cutout'),
         async ({signal, update}) => {
           let i = 0;
           for (const s of src) {
@@ -206,13 +205,13 @@ export function initLot(api) {
         $('lotdet').disabled = false;
         return;
       } // annulé : les images déjà faites restent détourées
-      completed(plural(src.length, 'image détourée', 'images détourées'), async () => {
+      completed(t('count.imagesCutOut', {count: src.length}), async () => {
         for (const s of src) await api.restoreBackground(s);
         api.refreshAll();
         api.later();
       });
     } catch (e) {
-      api.toast('Détourage impossible : ' + ((e && e.message) || e));
+      api.toast(t('editor.cutoutFailed', {e: (e && e.message) || e}));
     }
     $('lotdet').disabled = false;
     api.refreshAll();
@@ -221,17 +220,17 @@ export function initLot(api) {
   });
   // Variantes : mêmes images, autres tailles. Sans sélection, on part de tous les designs.
   const variantChoices = new Set(VARIANT_SIZES);
-  for (const t of VARIANT_SIZES) {
+  for (const size of VARIANT_SIZES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip';
-    b.textContent = fmt(t) + ' po';
+    b.textContent = inch(size);
     b.setAttribute('aria-pressed', 'true');
     b.addEventListener('click', () => {
-      if (variantChoices.has(t)) variantChoices.delete(t);
-      else variantChoices.add(t);
-      b.setAttribute('aria-pressed', String(variantChoices.has(t)));
-      b.classList.toggle('on', variantChoices.has(t));
+      if (variantChoices.has(size)) variantChoices.delete(size);
+      else variantChoices.add(size);
+      b.setAttribute('aria-pressed', String(variantChoices.has(size)));
+      b.classList.toggle('on', variantChoices.has(size));
     });
     b.classList.add('on');
     $('varchips').append(b);
@@ -246,15 +245,15 @@ export function initLot(api) {
       base = ids.size ? ids : new Set(all.map(e => e.id)),
       plan = planVariants(all, base, [...variantChoices]);
     if (!plan.length) {
-      api.toast(variantChoices.size ? 'Ces tailles existent déjà' : 'Choisis au moins une taille');
+      api.toast(variantChoices.size ? t('bulk.sizesExist') : t('bulk.pickOneSize'));
       return;
     }
     const undoRemoval = api.createVariants(plan),
       bottom = plan.filter(p => p.lowDpi).length;
     $('varpanel').hidden = true;
     completed(
-      plural(plan.length, 'variante créée', 'variantes créées') +
-        (bottom ? ' · ' + bottom + ' sous 200 DPI' : ''),
+      t('count.variantsCreated', {count: plan.length}) +
+        (bottom ? ' · ' + t('bulk.variantsUnder200', {count: bottom}) : ''),
       undoRemoval
     );
   });
@@ -262,7 +261,7 @@ export function initLot(api) {
     const n = await undoStack.undo();
     if (n) {
       api.buzz();
-      api.toast('Annulé : ' + n);
+      api.toast(t('bulk.cancelled', {n}));
     }
     render();
   });

@@ -1,6 +1,7 @@
 /* global ImageTracer */
 // Interface : plusieurs designs sur une ou plusieurs feuilles, export PSD / PNG.
-import {DPI, mmToPx, fmt, parseNum} from './units.js';
+import {t, dateLocale, formatList, applyTranslations} from './i18n.js';
+import {DPI, mmToPx, fmt, inch, dims, parseNum} from './units.js';
 import {pack} from './packing.js';
 import {planSheet} from './multipack.js';
 import {dpiInfo} from './dpi.js';
@@ -92,7 +93,7 @@ function sheet() {
   return {ok: true, w: p.w, h: p.h, id: p.id};
 }
 const sheetPx = sh => toPx(sh.w, sh.h);
-const sheetText = sh => fmt(sh.w) + ' × ' + fmt(sh.h) + ' po';
+const sheetText = sh => dims(sh.w, sh.h);
 const entryPx = e => {
   const w = Math.max(1, Math.round(e.widthIn * DPI));
   return {w, h: Math.max(1, Math.round(heightIn(e) * DPI))};
@@ -113,13 +114,12 @@ const validW = e => {
   return e.widthIn >= 0.25 && h >= 8 && w * h <= MAX_DESIGN_PX;
 };
 const getEntry = id => entries.find(e => e.id === id);
-const say = t => {
-  $('msg').textContent = t;
+const say = text => {
+  $('msg').textContent = text;
 };
-const vsay = t => {
-  $('vmsg').textContent = t;
+const vsay = text => {
+  $('vmsg').textContent = text;
 };
-const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 
 /* ---------- Plan de feuille ---------- */
 function settings() {
@@ -170,10 +170,10 @@ function capacity(e, st) {
 /** PNG, JPG, WebP ou SVG : le format d'origine de l'image importée. */
 function formatOf(src) {
   if (src.kind === 'svg') return 'SVG';
-  const t = (src.blob && src.blob.type) || '',
+  const mime = (src.blob && src.blob.type) || '',
     n = (src.blob && src.blob.name) || '';
-  if (/jpe?g/i.test(t) || /\.jpe?g$/i.test(n)) return 'JPG';
-  if (/webp/i.test(t) || /\.webp$/i.test(n)) return 'WebP';
+  if (/jpe?g/i.test(mime) || /\.jpe?g$/i.test(n)) return 'JPG';
+  if (/webp/i.test(mime) || /\.webp$/i.test(n)) return 'WebP';
   return 'PNG';
 }
 /** Largeur demandée par le programme (recettes, lot, « Max ») : on garde toujours les proportions actuelles. */
@@ -231,22 +231,8 @@ function itemEl(e) {
   const li = document.createElement('li');
   li.className = 'item';
   li.dataset.id = e.id;
-  const LINK_ICONS =
-    '<svg class="lk-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
-    '<svg class="lk-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg>';
-  li.innerHTML =
-    '<span class="pickbox" aria-hidden="true">✓</span><div class="sw" aria-hidden="true"><span class="a">Retirer</span><span class="b">Dupliquer</span></div><div class="in">' +
-    '<div class="top"><canvas class="th" width="76" height="76"></canvas><div class="im"><input type="text" class="nm" aria-label="Nom du design">' +
-    '<div class="chips"><span class="chip fmt"></span><span class="dpi"></span><span class="chip st"></span></div></div></div>' +
-    '<div class="dims"><div class="fld"><span class="lbl">Largeur (po)</span><div class="stepper"><button type="button" class="sbtn wm" aria-label="Moins large">−</button><input type="text" inputmode="decimal" class="w" aria-label="Largeur en pouces"><button type="button" class="sbtn wp" aria-label="Plus large">+</button></div></div>' +
-    '<button type="button" class="lk" aria-pressed="true" aria-label="Proportions liées : touche pour les délier">' +
-    LINK_ICONS +
-    '</button>' +
-    '<div class="fld"><span class="lbl">Hauteur (po)</span><div class="stepper"><button type="button" class="sbtn hm" aria-label="Moins haut">−</button><input type="text" inputmode="decimal" class="h" aria-label="Hauteur en pouces"><button type="button" class="sbtn hp" aria-label="Plus haut">+</button></div></div></div>' +
-    '<button type="button" class="lkhint" hidden></button>' +
-    '<div class="copies"><span class="lbl">Copies sur la feuille</span><div class="crow"><div class="stepper qs"><button type="button" class="sbtn qm" aria-label="Moins de copies">−</button><input type="text" inputmode="numeric" class="q" aria-label="Nombre de copies"><button type="button" class="sbtn qp" aria-label="Plus de copies">+</button></div>' +
-    '<button class="btn mx" type="button" title="Autant de copies que la feuille peut en contenir">Remplir la feuille</button></div></div>' +
-    '<div class="acts"><button class="btn ed" type="button">Modifier</button><button class="btn dup" type="button">Dupliquer</button><button class="btn del" type="button">Retirer</button></div></div>';
+  li.append(document.getElementById('designCardTemplate').content.cloneNode(true));
+  applyTranslations(li);
   const q = s => li.querySelector(s),
     inner = q('.in');
   q('.nm').value = e.name;
@@ -322,12 +308,12 @@ function itemEl(e) {
   return li;
 }
 function duplicate(e) {
-  const c = {...e, id: nextEntry++, name: e.name + ' (copie)'};
+  const c = {...e, id: nextEntry++, name: t('library.copyOf', {name: e.name})};
   entries.splice(entries.indexOf(e) + 1, 0, c);
   renderList();
   later();
   buzz();
-  toast('« ' + e.name + ' » dupliqué');
+  toast(t('app.designDuplicated', {name: e.name}));
 }
 function refreshItem(e) {
   const li = e.el;
@@ -340,22 +326,19 @@ function refreshItem(e) {
     hint = li.querySelector('.lkhint');
   lk.setAttribute('aria-pressed', String(linked));
   lk.classList.toggle('off', !linked);
-  lk.setAttribute(
-    'aria-label',
-    linked ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier'
-  );
+  lk.setAttribute('aria-label', linked ? t('card.proportionsLinked') : t('card.proportionsUnlinked'));
   hint.hidden = !isStretched(e);
-  hint.textContent = isStretched(e) ? "Image étirée · toucher pour rétablir les proportions d'origine" : '';
+  hint.textContent = isStretched(e) ? t('card.stretched') : '';
   li.querySelector('.chip.fmt').textContent = formatOf(s);
   const b = li.querySelector('.dpi');
   b.className = 'dpi ' + info.level;
-  b.textContent = info.vector ? 'Vectoriel' : ok ? info.dpi + ' DPI' : 'Taille invalide';
-  b.title = info.vector ? 'Redimensionné sans perte' : 'Max ' + fmt(info.maxIn) + ' po à 300 DPI';
+  b.textContent = info.vector ? t('card.vector') : ok ? info.dpi + ' DPI' : t('card.invalidSize');
+  b.title = info.vector ? t('card.resizedLossless') : t('card.maxAt300', {max: fmt(info.maxIn)});
   const st = li.querySelector('.chip.st'),
     isOpaque = s.backgroundState() === 'opaque';
   st.className = 'chip st ' + (isOpaque ? 'warn' : 'ok');
-  st.textContent = isOpaque ? 'À détourer' : 'Prêt';
-  st.title = s.backgroundState() === 'retire' ? 'Fond retiré automatiquement' : '';
+  st.textContent = isOpaque ? t('card.needsCutout') : t('card.ready');
+  st.title = s.backgroundState() === 'retire' ? t('card.backgroundRemovedAuto') : '';
   li.querySelector('canvas.th').classList.toggle(
     'solid',
     s.kind === 'raster' && !s.rmbg && !!s.opaqueBackground
@@ -365,8 +348,8 @@ function refreshItem(e) {
 async function paintThumb(e) {
   try {
     const c = await e.source.thumb(76),
-      t = e.el.querySelector('canvas.th'),
-      g = t.getContext('2d');
+      thumb = e.el.querySelector('canvas.th'),
+      g = thumb.getContext('2d');
     g.clearRect(0, 0, 76, 76);
     g.drawImage(c, (76 - c.width) / 2, (76 - c.height) / 2, c.width, c.height);
   } catch {
@@ -401,11 +384,11 @@ function removeEntry(e) {
   }
   renderList();
   later();
-  const t = setTimeout(finish, 5200);
-  toast('« ' + e.name + ' » retiré', {
-    label: 'Annuler',
+  const hideTimer = setTimeout(finish, 5200);
+  toast(t('app.designRemoved', {name: e.name}), {
+    label: t('common.undo'),
     run: () => {
-      clearTimeout(t);
+      clearTimeout(hideTimer);
       if (!sources.has(e.source.id)) return;
       entries.splice(Math.min(idx, entries.length), 0, e);
       renderList();
@@ -552,10 +535,8 @@ function applySettings(st) {
   syncControls();
 }
 function showSaved(r) {
-  $('saved').textContent = r.paused ? '' : r.ok ? 'Enregistré' : 'Non enregistré';
-  $('saved').title = r.ok
-    ? 'Projet enregistré sur cet appareil'
-    : 'Sauvegarde automatique impossible : ' + r.error;
+  $('saved').textContent = r.paused ? '' : r.ok ? t('save.saved') : t('save.notSaved');
+  $('saved').title = r.ok ? t('save.projectSavedOnDevice') : t('save.autosaveFailed', {error: r.error});
   if (r.ok && !r.paused && navigator.storage && navigator.storage.persist)
     navigator.storage.persist().catch(() => {});
 }
@@ -576,18 +557,16 @@ async function initSaver() {
       saver.paused = true;
       const n = saved.project.entries.length,
         d = new Date(saved.project.savedAt);
-      $('resumeinfo').textContent =
-        plural(n, 'design', 'designs') +
-        ' · enregistré le ' +
-        d.toLocaleDateString('fr-CA') +
-        ' à ' +
-        d.toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'}) +
-        '. Tout est resté sur cet appareil.';
+      $('resumeinfo').textContent = t('app.resumeInfo', {
+        designs: t('count.designs', {count: n}),
+        date: d.toLocaleDateString(dateLocale()),
+        time: d.toLocaleTimeString(dateLocale(), {hour: '2-digit', minute: '2-digit'})
+      });
       $('resume').hidden = false;
     }
   } catch (err) {
-    $('saved').textContent = 'Non enregistré';
-    $('saved').title = 'Sauvegarde automatique indisponible : ' + ((err && err.message) || err);
+    $('saved').textContent = t('save.notSaved');
+    $('saved').title = t('save.autosaveUnavailable', {err: (err && err.message) || err});
   }
 }
 async function resumeProject() {
@@ -599,7 +578,7 @@ async function resumeProject() {
 }
 /** Charge {project, sources} (sauvegarde automatique, version, copie, modèle ou fichier) à la place du projet en cours. */
 async function loadSavedProject(saved, previousIds = []) {
-  say('Chargement du projet…');
+  say(t('save.loadingProject'));
   const byId = new Map();
   for (const id of previousIds) if (saver) saver.removeSource(id);
   for (const rec of saved.sources) {
@@ -611,7 +590,7 @@ async function loadSavedProject(saved, previousIds = []) {
       sources.set(src.id, src);
       byId.set(src.id, src);
     } catch (err) {
-      say("Un design n'a pas pu être relu : " + ((err && err.message) || err));
+      say(t('save.designUnreadable', {err: (err && err.message) || err}));
     }
   }
   for (const e of saved.project.entries) {
@@ -659,7 +638,7 @@ function clearState() {
   return ids;
 }
 async function newProject() {
-  await saveVersion('Avant « Nouveau projet »');
+  await saveVersion(t('project.beforeNew'));
   clearState();
   applyDefaults();
   renderList();
@@ -667,7 +646,7 @@ async function newProject() {
     await saver.clear();
     saver.paused = false;
   }
-  say('Nouveau projet.');
+  say(t('project.newProject'));
   $('saved').textContent = '';
   later(0);
 }
@@ -692,8 +671,8 @@ function armed(btn, label, run) {
     }, 4000);
   });
 }
-armed($('newproj'), 'Confirmer : tout effacer ?', newProject);
-armed($('resumeno'), 'Confirmer : effacer le projet ?', newProject);
+armed($('newproj'), t('project.confirmEraseAll'), newProject);
+armed($('resumeno'), t('project.confirmEraseProject'), newProject);
 $('resumeyes').addEventListener('click', resumeProject);
 
 /* ---------- Projets : versions, copies, modèles, fichier ---------- */
@@ -725,16 +704,16 @@ async function refreshProjectList() {
   if (!l.length) {
     const li = document.createElement('li');
     li.className = 'pjvide';
-    li.textContent = "Rien d'enregistré pour l'instant.";
+    li.textContent = t('project.nothingSaved');
     ul.append(li);
     return;
   }
   for (const m of l) {
     const li = document.createElement('li'),
       d = new Date(m.date);
-    const t = document.createElement('span');
-    t.className = 'pjtype ' + m.type;
-    t.textContent = TYPES[m.type];
+    const typeBadge = document.createElement('span');
+    typeBadge.className = 'pjtype ' + m.type;
+    typeBadge.textContent = TYPES[m.type];
     const name = document.createElement('b');
     name.textContent = m.name;
     const inf = document.createElement('small');
@@ -743,30 +722,30 @@ async function refreshProjectList() {
       ' ' +
       d.toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'}) +
       ' · ' +
-      plural(m.designCount, 'design', 'designs') +
+      t('count.designs', {count: m.designCount}) +
       ' · ' +
       mo2(m.bytes);
     const openButton = document.createElement('button');
     openButton.type = 'button';
     openButton.className = 'btn small';
-    openButton.textContent = m.type === 'template' ? 'Utiliser' : 'Ouvrir';
+    openButton.textContent = m.type === 'template' ? t('library.use') : t('library.open');
     const sup = document.createElement('button');
     sup.type = 'button';
     sup.className = 'btn quiet small';
-    sup.textContent = 'Supprimer';
-    sup.setAttribute('aria-label', 'Supprimer ' + m.name);
+    sup.textContent = t('common.delete');
+    sup.setAttribute('aria-label', t('project.deleteItem', {name: m.name}));
     openButton.addEventListener('click', () => openSavedProject(m));
-    armed(sup, 'Confirmer ?', async () => {
+    armed(sup, t('project.confirm'), async () => {
       await bib.remove(m.id);
       refreshProjectList();
     });
-    li.append(t, name, inf, openButton, sup);
+    li.append(typeBadge, name, inf, openButton, sup);
     ul.append(li);
   }
 }
 /** Remplace le projet en cours (après en avoir gardé une version). */
 async function replaceProject(saved, message) {
-  await saveVersion("Avant ouverture d'un autre projet");
+  await saveVersion(t('project.beforeOpening'));
   const previousState = clearState();
   if (saver) saver.paused = true;
   applyDefaults();
@@ -782,21 +761,18 @@ async function openSavedProject(m) {
     e = null;
   }
   if (!e) {
-    toast('Impossible de rouvrir « ' + m.name + ' » : enregistrement abîmé.');
+    toast(t('project.cannotReopen', {name: m.name}));
     return;
   }
-  await replaceProject(
-    {project: e.project, sources: e.records},
-    '« ' + m.name + " » ouvert · l'ancien projet est dans les versions"
-  );
+  await replaceProject({project: e.project, sources: e.records}, t('project.opened', {name: m.name}));
 }
 async function saveProjectState(type, name, message) {
   if (!bib) {
-    toast('Enregistrement impossible : stockage local indisponible sur ce navigateur');
+    toast(t('project.saveFailedNoStorage'));
     return;
   }
   if (!entries.length) {
-    toast("Ajoute d'abord des designs");
+    toast(t('project.addDesignsFirst'));
     return;
   }
   try {
@@ -806,12 +782,13 @@ async function saveProjectState(type, name, message) {
     toast(message);
     $('projcard').open = true;
   } catch (err) {
-    toast('Pas enregistré : ' + ((err && err.message) || 'espace insuffisant ?'));
+    toast(t('save.failed', {reason: (err && err.message) || t('project.notEnoughSpace')}));
   }
 }
-const packDisplayName = () => $('pack').value.trim() || (entries[0] ? entries[0].name : 'Projet');
+const packDisplayName = () =>
+  $('pack').value.trim() || (entries[0] ? entries[0].name : t('project.defaultName'));
 $('pjver').addEventListener('click', () =>
-  saveProjectState('version', versionName(new Date()), 'Version enregistrée')
+  saveProjectState('version', versionName(new Date()), t('project.versionSaved'))
 );
 $('pjdup').addEventListener('click', async () => {
   const l = bib ? await bib.list() : [];
@@ -821,12 +798,12 @@ $('pjdup').addEventListener('click', async () => {
       packDisplayName(),
       l.map(x => x.name)
     ),
-    'Copie enregistrée dans la liste'
+    t('project.copySaved')
   );
 });
 $('pjmod').addEventListener('click', async () => {
   const l = bib ? await bib.list() : [],
-    base = 'Modèle · ' + packDisplayName();
+    base = t('project.templateName', {packDisplayName: packDisplayName()});
   saveProjectState(
     'template',
     l.some(x => x.name === base)
@@ -835,20 +812,20 @@ $('pjmod').addEventListener('click', async () => {
           l.map(x => x.name)
         )
       : base,
-    'Modèle enregistré : « Utiliser » le rouvre en copie'
+    t('project.templateSaved')
   );
 });
 $('pjexp').addEventListener('click', async () => {
   if (!entries.length) {
-    toast("Ajoute d'abord des designs");
+    toast(t('project.addDesignsFirst'));
     return;
   }
   try {
     const blob = await buildZip(await packProjectFile(projectState()));
     await saveFile(blob, slug(packDisplayName(), 'projet') + '.gangsheet');
-    toast('Fichier de projet exporté (' + mo2(blob.size) + ')');
+    toast(t('project.fileExported', {size: mo2(blob.size)}));
   } catch (err) {
-    toast('Export impossible : ' + ((err && err.message) || err));
+    toast(t('project.exportFailed', {reason: (err && err.message) || err}));
   }
 });
 $('pjfile').addEventListener('change', async ev => {
@@ -859,10 +836,10 @@ $('pjfile').addEventListener('change', async ev => {
     const {project, records} = unpackProjectFile(await readZip(new Uint8Array(await f.arrayBuffer())));
     await replaceProject(
       {project, sources: records},
-      'Projet « ' + f.name.replace(/\.[a-z]+$/i, '') + ' » importé'
+      t('project.imported', {name: f.name.replace(/\.[a-z]+$/i, '')})
     );
   } catch (err) {
-    toast('Import impossible : ' + ((err && err.message) || err));
+    toast(t('project.importFailed', {reason: (err && err.message) || err}));
   }
 });
 
@@ -874,8 +851,8 @@ const MIME = {
   webp: 'image/webp',
   svg: 'image/svg+xml'
 };
-const importMsg = t => {
-  $('importmsg').textContent = t;
+const importMsg = message => {
+  $('importmsg').textContent = message;
 };
 const isImageFile = f =>
   /^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type) || /\.(png|jpe?g|webp|svg)$/i.test(f.name || '');
@@ -893,22 +870,19 @@ async function expandZips(list) {
         const contents = await readZip(new Uint8Array(await f.arrayBuffer()));
         const imgs = contents.filter(c => isZipImage(c.name));
         skipped += contents.length - imgs.length;
-        if (!imgs.length) errors.push('« ' + f.name + ' » ne contient aucune image.');
+        if (!imgs.length) errors.push(t('import.noImage', {name: f.name}));
         for (const c of imgs.slice(0, 300)) {
           const ext = c.name.split('.').pop().toLowerCase();
           files.push(new File([c.data], c.name.split('/').pop(), {type: MIME[ext] || ''}));
         }
-        if (imgs.length > 300)
-          errors.push('« ' + f.name + ' » : seulement les 300 premières images ont été prises.');
+        if (imgs.length > 300) errors.push(t('import.onlyFirst300', {name: f.name}));
       } catch (err) {
-        errors.push('« ' + f.name + ' » : ' + ((err && err.message) || 'ZIP illisible.'));
+        errors.push('« ' + f.name + ' » : ' + ((err && err.message) || t('import.zipUnreadable')));
       }
     } else if (isImageFile(f)) files.push(f);
     else {
       skipped++;
-      errors.push(
-        '« ' + (f.name || 'fichier') + " » : formats acceptés : PNG, JPG, WebP, SVG ou un ZIP d'images."
-      );
+      errors.push(t('import.unsupportedFormat', {name: f.name || 'fichier'}));
     }
   }
   return {files, skipped, errors};
@@ -919,13 +893,13 @@ async function addFiles(inputFiles) {
   if (!list.length) return;
   if (pendingResume) await resumeProject();
   say('');
-  importMsg('Lecture des fichiers…');
+  importMsg(t('import.reading'));
   const {files, errors} = await expandZips(list);
   let added = 0;
   const before = entries.length;
   for (const [k, file] of files.entries()) {
     try {
-      importMsg('Image ' + (k + 1) + ' sur ' + files.length + ' : ' + file.name);
+      importMsg(t('import.progress', {index: k + 1, total: files.length, name: file.name}));
       const src = await Source.fromFile(file);
       src.onChange = () => sourceChanged(src);
       await src.signature();
@@ -945,7 +919,7 @@ async function addFiles(inputFiles) {
       added++;
       if (files.length > 1) src.release();
     } catch (err) {
-      errors.push('« ' + file.name + ' » : ' + ((err && err.message) || 'impossible de lire cette image.'));
+      errors.push('« ' + file.name + ' » : ' + ((err && err.message) || t('import.cannotRead')));
     }
   }
   if (added) {
@@ -956,9 +930,10 @@ async function addFiles(inputFiles) {
   const fixCount = summarizeProblems(entries.map(entryProblems)).designs;
   importMsg(
     (added
-      ? plural(added, 'design ajouté', 'designs ajoutés') +
-        (fixCount ? ' · ' + fixCount + ' à corriger (voir plus bas)' : ' · rien à corriger')
-      : 'Aucun design ajouté') +
+      ? t('count.designsAdded', {count: added}) +
+        ' · ' +
+        (fixCount ? t('import.toFix', {count: fixCount}) : t('import.nothingToFix'))
+      : t('import.noneAdded')) +
       (errors.length ? ' · ' + errors.join(' ') : '').replace(/\.*$/, '') +
       '.'
   );
@@ -969,10 +944,10 @@ async function addFiles(inputFiles) {
 const pastedImageName = (blob, i) =>
   new File(
     [blob],
-    'Image collée' +
-      (i ? ' ' + (i + 1) : '') +
-      '.' +
-      (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg'),
+    t('import.pastedImage', {
+      index: i ? ' ' + (i + 1) : '',
+      ext: (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg')
+    }),
     {type: blob.type}
   );
 document.addEventListener('paste', ev => {
@@ -986,22 +961,22 @@ document.addEventListener('paste', ev => {
 });
 $('paste').addEventListener('click', async () => {
   if (!navigator.clipboard || !navigator.clipboard.read) {
-    importMsg('Ton navigateur ne permet pas de coller ici. Importe le fichier avec la zone ci-dessus.');
+    importMsg(t('import.pasteBlocked'));
     return;
   }
   try {
     const out = [];
     for (const item of await navigator.clipboard.read()) {
-      const t = item.types.find(x => /^image\/(png|jpeg|webp|svg\+xml)$/.test(x));
-      if (t) out.push(pastedImageName(await item.getType(t), out.length));
+      const imageType = item.types.find(x => /^image\/(png|jpeg|webp|svg\+xml)$/.test(x));
+      if (imageType) out.push(pastedImageName(await item.getType(imageType), out.length));
     }
     if (!out.length) {
-      importMsg("Le presse-papiers ne contient pas d'image.");
+      importMsg(t('import.clipboardNoImage'));
       return;
     }
     await addFiles(out);
   } catch {
-    importMsg("Collage refusé ou impossible. Autorise l'accès au presse-papiers, ou importe le fichier.");
+    importMsg(t('import.pasteDenied'));
   }
 });
 
@@ -1045,13 +1020,13 @@ function entryProblems(e) {
   return list.filter(p => !skipped.has(p.code + ':' + e.id));
 }
 const ACTIONS = {
-  remove: 'Retirer',
-  cutout: 'Détourer',
-  shrink: 'Réduire',
-  fitToSheet: 'Ajuster',
-  keep: 'Garder',
-  threshold: 'Netteté des bords',
-  removeDust: 'Nettoyer'
+  remove: t('editor.remove'),
+  cutout: t('editor.cutOut'),
+  shrink: t('editor.shrink'),
+  fitToSheet: t('editor.fitToSheet'),
+  keep: t('editor.keep'),
+  threshold: t('editor.edgeSharpness'),
+  removeDust: t('editor.cleanDust')
 };
 /** Préflight : l'analyse des pixels se fait une image à la fois, sans bloquer l'écran, puis « À corriger » se met à jour. */
 const dpiReel = e => e.source.srcPx / Math.max(0.05, inchesPourDpi(e));
@@ -1094,8 +1069,8 @@ async function withProgress(text, fn, {total = 0} = {}) {
     p = $('prog');
   let completed = 0,
     label = text;
-  const update = (t, f, n) => {
-    if (t !== undefined) label = t;
+  const update = (message, f, n) => {
+    if (message !== undefined) label = message;
     if (f !== undefined) completed = f;
     if (n !== undefined) total = n;
     $('progtxt').textContent = progressLabel(label, completed, total);
@@ -1111,7 +1086,7 @@ async function withProgress(text, fn, {total = 0} = {}) {
     return await fn({signal: ctl.signal, update});
   } catch (e) {
     if (e instanceof CancellationError || ctl.signal.aborted) {
-      toast("Annulé : rien n'a été modifié");
+      toast(t('editor.cancelledNothingChanged'));
       return null;
     }
     throw e;
@@ -1129,9 +1104,9 @@ const traceRunner = (signal, progress) => (img, opts, onStage) =>
     {img, opts},
     {
       signal,
-      progress: t => {
-        onStage(t);
-        progress && progress(t);
+      progress: text => {
+        onStage(text);
+        progress && progress(text);
       },
       tools: {tracer: availableTracer()}
     }
@@ -1155,7 +1130,7 @@ async function corriger(e, action) {
     return;
   }
   if (action === 'cutout') {
-    if ((await withProgress('Détourage', ({signal}) => detourerAuto(s, signal))) === null) return;
+    if ((await withProgress(t('editor.cutout'), ({signal}) => detourerAuto(s, signal))) === null) return;
     for (const x of entries)
       if (x.source === s) {
         refreshItem(x);
@@ -1176,22 +1151,19 @@ async function corriger(e, action) {
         paintThumb(x);
       }
     buzz();
-    toast(
-      action === 'threshold' ? 'Bords nets : pixels semi-transparents rendus nets' : 'Poussière retirée',
-      {
-        label: 'Annuler',
-        run: () => {
-          if (action === 'threshold') s.fixAlphaThreshold = false;
-          else s.fixDust = false;
-          s.version++;
-          s._up = null;
-          s._th = null;
-          markS(s);
-          later(0);
-          refreshFix();
-        }
+    toast(action === 'threshold' ? t('editor.sharpEdges') : t('editor.dustRemoved'), {
+      label: t('common.undo'),
+      run: () => {
+        if (action === 'threshold') s.fixAlphaThreshold = false;
+        else s.fixDust = false;
+        s.version++;
+        s._up = null;
+        s._th = null;
+        markS(s);
+        later(0);
+        refreshFix();
       }
-    );
+    });
     later(0);
   }
   if (action === 'shrink') {
@@ -1225,7 +1197,7 @@ function refreshFixWithoutPreflight() {
   const r = summarizeProblems(problemRows.map(x => x.p));
   $('fix').hidden = !problemRows.length;
   $('fix').classList.toggle('calm', !r.designs);
-  $('fixTitle').textContent = r.designs ? 'À corriger (' + r.designs + ')' : "Infos sur l'import";
+  $('fixTitle').textContent = r.designs ? t('fix.toFix', {designs: r.designs}) : t('fix.importInfo');
   problemRows.sort(
     (a, b) =>
       ['bad', 'warn', 'info'].indexOf(a.p[0].severity) - ['bad', 'warn', 'info'].indexOf(b.p[0].severity)
@@ -1233,10 +1205,10 @@ function refreshFixWithoutPreflight() {
   for (const {e, p} of problemRows) {
     const li = document.createElement('li');
     li.className = 'fixi';
-    const t = document.createElement('div');
-    t.className = 'fixt';
-    t.textContent = e.name;
-    li.append(t);
+    const box = document.createElement('div');
+    box.className = 'fixt';
+    box.textContent = e.name;
+    li.append(box);
     for (const pb of p) {
       const row = document.createElement('div');
       row.className = 'fixr ' + pb.severity;
@@ -1255,7 +1227,7 @@ function refreshFixWithoutPreflight() {
         const g = document.createElement('button');
         g.type = 'button';
         g.className = 'btn';
-        g.textContent = 'Garder';
+        g.textContent = t('editor.keep');
         g.addEventListener('click', () => {
           skipped.add(pb.code + ':' + e.id);
           refreshFix();
@@ -1284,10 +1256,10 @@ let ring = null,
   raf = 0;
 
 const HINTS = {
-  remove: "Touche l'image : la zone de la même couleur est retirée. Le damier montre ce qui est transparent.",
-  keep: "Touche l'image : la zone de la même couleur est restaurée.",
-  erase: 'Passe le doigt (ou la souris) pour effacer à la main.',
-  paint: 'Passe le doigt (ou la souris) pour restaurer ce que tu as effacé.'
+  remove: t('editor.hintRemove'),
+  keep: t('editor.hintRestore'),
+  erase: t('editor.hintErase'),
+  paint: t('editor.hintPaint')
 };
 function syncTool() {
   const b = brushTool();
@@ -1348,38 +1320,36 @@ function syncSize() {
   $('wsl').value = e.widthIn;
   const hIn = Math.round(heightIn(e) * 100) / 100,
     linked = e.linked !== false;
-  $('wval').textContent = fmt(e.widthIn) + ' × ' + fmt(hIn) + ' po';
+  $('wval').textContent = dims(e.widthIn, hIn);
   if (document.activeElement !== $('edwv')) $('edwv').value = fmt(e.widthIn);
   if (document.activeElement !== $('edhv')) $('edhv').value = fmt(hIn);
   $('edlink').setAttribute('aria-pressed', String(linked));
   $('edlink').classList.toggle('off', !linked);
   $('edlink').setAttribute(
     'aria-label',
-    linked ? 'Proportions liées : touche pour les délier' : 'Proportions déliées : touche pour les lier'
+    linked ? t('card.proportionsLinked') : t('card.proportionsUnlinked')
   );
   $('edreset').hidden = !isStretched(e);
-  $('edreset').textContent = isStretched(e)
-    ? "Image étirée · toucher pour rétablir les proportions d'origine"
-    : '';
+  $('edreset').textContent = isStretched(e) ? t('card.stretched') : '';
   $('edqv').value = e.qty;
   $('edrot').checked = e.rotate;
   const eq = inchesPourDpi(e),
     info = dpiInfo({srcPx: s.srcPx, inches: eq, vector: svg});
   $('dpiexp').textContent = svg
-    ? 'Vectoriel, aucune perte : le design est redessiné net à la taille demandée.'
+    ? t('editor.vectorNoLoss')
     : fmt(s.srcPx) +
       ' px ÷ ' +
-      fmt(eq) +
-      ' po = ' +
+      inch(eq) +
+      ' = ' +
       info.dpi +
       ' DPI' +
       (info.level === 'bad'
-        ? ' : trop flou pour imprimer (max ' + fmt(info.maxIn) + ' po à 300 DPI).'
+        ? t('editor.tooBlurry', {max: fmt(info.maxIn)})
         : info.level === 'warn'
-          ? ' : correct, mais sous 300 DPI.'
-          : ' : net.');
+          ? t('editor.below300')
+          : t('editor.sharp'));
   $('maxdpi').hidden = svg;
-  $('edlabel').textContent = fmt(e.widthIn) + ' × ' + fmt(px.h / DPI) + ' po · ×' + e.qty;
+  $('edlabel').textContent = dims(e.widthIn, px.h / DPI) + ' · ×' + e.qty;
 }
 /** Panneau Format : informations sur la source et téléchargements de cette image seule. */
 function fillFormat(e) {
@@ -1395,11 +1365,11 @@ function fillFormat(e) {
     li.append(a, b);
     ul.append(li);
   };
-  add('Format', formatOf(s));
-  if (s.srcPx === Infinity) add('Pixels', 'Vectoriel (aucun)');
+  add(t('info.format'), formatOf(s));
+  if (s.srcPx === Infinity) add(t('info.pixels'), t('editor.vectorNone'));
   else
     add(
-      'Pixels utiles',
+      t('editor.usefulPixels'),
       fmt(s.canvas ? s.canvas.width : s.srcPx) +
         ' × ' +
         fmt(s.canvas ? s.canvas.height : Math.round(s.srcPx / s.ratio)) +
@@ -1407,22 +1377,22 @@ function fillFormat(e) {
     );
   const r = s.ratio;
   add(
-    'Proportions',
+    t('info.proportions'),
     r >= 0.98 && r <= 1.02
-      ? 'Carré'
+      ? t('editor.square')
       : r > 1
-        ? fmt(Math.round(r * 100) / 100) + ' : 1 (large)'
-        : '1 : ' + fmt(Math.round(100 / r) / 100) + ' (haut)'
+        ? t('editor.ratioWide', {ratio: fmt(Math.round(r * 100) / 100)})
+        : t('editor.ratioTall', {ratio: fmt(Math.round(100 / r) / 100)})
   );
   add(
-    'Fond',
+    t('info.background'),
     s.kind === 'svg'
-      ? 'Transparent'
+      ? t('info.transparent')
       : s.rmbg
-        ? 'Retiré (original intact)'
+        ? t('editor.removedOriginalIntact')
         : s.opaqueBackground
-          ? 'Plein, à détourer'
-          : 'Transparent'
+          ? t('editor.solidNeedsCutout')
+          : t('info.transparent')
   );
   $('dlsvg').hidden = !(s.kind === 'svg' || s.traced);
 }
@@ -1579,7 +1549,7 @@ async function recomputeMask(s) {
     if (!ok || s.maskReq !== n) return;
   } catch (e) {
     if (e instanceof CancellationError) return;
-    vsay('Détourage impossible : ' + ((e && e.message) || e));
+    vsay(t('editor.cutoutFailed', {e: (e && e.message) || e}));
     return;
   }
   s.maskChanged();
@@ -1734,35 +1704,35 @@ for (const [id, key] of [
     s.vectorOptions = {ncol: p.ncol, simp: p.simp, minArea: p.minArea, noise: p.noise};
     vopt(s);
     markS(s);
-    vsay('Préréglage « ' + p.label + ' » appliqué.');
+    vsay(t('vector.presetApplied', {label: p.label}));
   });
 $('vec').addEventListener('click', async () => {
   const s = cur();
   if (!s) return;
   if (typeof ImageTracer === 'undefined') {
-    vsay("La bibliothèque de vectorisation n'a pas pu se charger.");
+    vsay(t('vector.libraryFailed'));
     return;
   }
   s.vectorOptions = readVectorOptions();
   $('vec').disabled = true;
-  vsay('Vectorisation en cours…');
+  vsay(t('vector.tracing'));
   await new Promise(r => setTimeout(r, 40));
   try {
-    const r = await withProgress('Vectorisation', ({signal, update}) =>
+    const r = await withProgress(t('vector.title'), ({signal, update}) =>
       s.vectorize(
         ImageTracer,
         vsay,
-        traceRunner(signal, t => update(t))
+        traceRunner(signal, text => update(text))
       )
     );
     if (r === null) {
-      vsay('Vectorisation annulée.');
+      vsay(t('vector.cancelled'));
       $('vec').disabled = false;
       return;
     }
     if (cur() === s) {
       vectorUi(s);
-      vsay('SVG prêt : ' + r.shapes + ' formes, ' + Math.max(1, Math.round(r.text.length / 1024)) + ' Ko.');
+      vsay(t('vector.ready', {shapes: r.shapes, kb: Math.max(1, Math.round(r.text.length / 1024))}));
     }
     for (const e of entries)
       if (e.source === s) {
@@ -1772,7 +1742,7 @@ $('vec').addEventListener('click', async () => {
     markS(s);
     later(0);
   } catch (err) {
-    vsay('Échec : ' + ((err && err.message) || err));
+    vsay(t('vector.failed', {err: (err && err.message) || err}));
   }
   $('vec').disabled = false;
 });
@@ -1791,7 +1761,7 @@ async function saveFile(blob, filename) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-const why = e => 'Échec : ' + ((e && e.message) || e);
+const why = e => t('vector.failed', {e: (e && e.message) || e});
 $('dlsvg').addEventListener('click', async () => {
   const s = cur();
   if (!s) return;
@@ -1799,7 +1769,7 @@ $('dlsvg').addEventListener('click', async () => {
   if (!text) return;
   try {
     await saveFile(new Blob([text], {type: 'image/svg+xml'}), slug(s.name) + '.svg');
-    vsay('SVG enregistré.');
+    vsay(t('vector.svgSaved'));
     buzz();
   } catch (e) {
     vsay(why(e));
@@ -1820,12 +1790,12 @@ $('dlpng').addEventListener('click', async () => {
         new Blob([bytes], {type: 'image/png'}),
         slug(s.name) + '_' + fmt(e.widthIn) + 'po_300dpi.png'
       );
-      vsay('PNG enregistré (' + w + ' × ' + h + ' px).');
+      vsay(t('vector.pngSaved', {w, h}));
     } else {
       if (!s.wk) return;
       const r = await s.cutoutPng();
       await saveFile(r.blob, slug(s.name) + '_detoure.png');
-      vsay('PNG enregistré (' + r.w + ' × ' + r.h + ' px).');
+      vsay(t('vector.pngSaved', {w: r.w, h: r.h}));
     }
     buzz();
   } catch (err) {
@@ -1913,7 +1883,7 @@ $('maxdpi').addEventListener('click', () => {
   if (!e) return;
   const m = (maxInches(e.source.srcPx) * e.widthIn) / inchesPourDpi(e);
   if (m < 0.25) {
-    toast('Cette image est trop petite pour imprimer à 300 DPI.');
+    toast(t('editor.imageTooSmall'));
     return;
   }
   setWidth(e, m);
@@ -1931,7 +1901,7 @@ function packName() {
 function uiState() {
   const sh = sheet(),
     planIsValid = !!plan && sh.ok,
-    placed = planIsValid ? plan.pages.reduce((t, p) => t + p.items.length, 0) : 0;
+    placed = planIsValid ? plan.pages.reduce((sum, p) => sum + p.items.length, 0) : 0;
   const needsCutout = entries.filter(e => e.source.backgroundState() === 'opaque').length;
   const lowDpi = entries.filter(
     e =>
@@ -1987,17 +1957,12 @@ const wanted = () =>
 function goLabel() {
   const w = wanted(),
     n = plan ? plan.pages.length : 0,
-    more = n > 1 ? ' (' + n + ' pages)' : '';
+    more = n > 1 ? ' (' + t('count.pages', {count: n}) + ')' : '';
   const names = {psd: 'PSD', png: 'PNG', pdf: 'PDF'};
-  $('go').textContent =
-    'Télécharger ' +
-    (w.length
-      ? w
-          .map(k => names[k])
-          .join(', ')
-          .replace(/, ([^,]*)$/, ' et $1')
-      : 'les fichiers') +
-    more;
+  $('go').textContent = t('export.download', {
+    what: w.length ? formatList(w.map(k => names[k])) : t('export.theFiles'),
+    more
+  });
   $('go').disabled = !view || !w.length;
   $('zip').disabled = !view;
   updateMemoryWarning();
@@ -2023,13 +1988,10 @@ function updateMemoryWarning() {
   if (n === 'ok') return;
   el.hidden = false;
   el.classList.toggle('trop', n === 'trop');
-  el.textContent =
-    (n === 'trop' ? 'Export très lourd' : 'Export lourd') +
-    ' (environ ' +
-    Math.round(mo) +
-    ' Mo de mémoire) : ' +
-    ($('outpsd').checked ? 'décoche le PSD, ' : '') +
-    'réduis la taille des designs ou exporte une page à la fois pour éviter un plantage.';
+  el.textContent = t(n === 'trop' ? 'memwarn.veryHeavy' : 'memwarn.heavy', {
+    mb: Math.round(mo),
+    psdTip: $('outpsd').checked ? t('memwarn.untickPsd') : ''
+  });
 }
 
 const tick = () => document.dispatchEvent(new Event('gsg:update'));
@@ -2068,19 +2030,19 @@ async function updateInner() {
   }
   if (!entries.length) {
     blank();
-    $('count').textContent = 'Ajoute une image pour commencer';
+    $('count').textContent = t('sheet.addImageToStart');
     goLabel();
     return;
   }
   if (!st) {
     blank();
-    $('count').textContent = 'Marge et espace : entre 0 et 50 mm';
+    $('count').textContent = t('sheet.marginRange');
     goLabel();
     return;
   }
   let masks = null;
   if (prefs.placement === 'contour') {
-    say('Calcul du placement serré…');
+    say(t('sheet.computingTight'));
     try {
       masks = await computeMasks(nestingCellSize(W, H), $('mirror').checked);
     } catch {
@@ -2092,49 +2054,33 @@ async function updateInner() {
   plan = planFor(sh, st, masks);
   const bad = entries.filter(e => !validW(e));
   const notes = [];
-  if (bad.length)
-    notes.push(
-      "Taille invalide (largeur d'au moins 0,25 po, et au plus ~16 millions de pixels soit 13 × 13 po) : " +
-        bad.map(e => e.name).join(', ') +
-        '.'
-    );
+  if (bad.length) notes.push(t('sheet.invalidSizes', {names: bad.map(e => e.name).join(', ')}));
   const big = plan.unplaced.map(u => entries.find(e => e.id === u.id)).filter(Boolean);
-  if (big.length)
-    notes.push(
-      'Trop grand pour cette feuille (ou rotation désactivée) : ' +
-        big.map(e => e.name).join(', ') +
-        '. Ces designs ne sont pas placés.'
-    );
+  if (big.length) notes.push(t('sheet.tooBig', {names: big.map(e => e.name).join(', ')}));
   const low = entries.filter(
     e =>
       validW(e) &&
       e.qty > 0 &&
       dpiInfo({srcPx: e.source.srcPx, inches: e.widthIn, vector: e.source.srcPx === Infinity}).level === 'bad'
   );
-  if (low.length)
-    notes.push(
-      'Résolution trop basse (sous 200 DPI) : ' +
-        low.map(e => e.name).join(', ') +
-        '. Réduis leur taille ou vectorise-les.'
-    );
+  if (low.length) notes.push(t('sheet.lowResolution', {names: low.map(e => e.name).join(', ')}));
   $('warn').textContent = notes.join(' ');
-  const total = plan.pages.reduce((t, x) => t + x.items.length, 0);
+  const total = plan.pages.reduce((sum, x) => sum + x.items.length, 0);
   if (!plan.pages.length) {
     blank();
-    $('count').textContent = notes.length
-      ? 'Rien à placer sur cette feuille'
-      : 'Quantité à 0 : rien à placer';
+    $('count').textContent = notes.length ? t('sheet.nothingToPlace') : t('sheet.quantityZero');
     goLabel();
     return;
   }
   page = Math.min(page, plan.pages.length - 1);
   $('count').textContent =
-    plural(total, 'design', 'designs') +
-    ' sur ' +
-    plural(plan.pages.length, 'page', 'pages') +
+    t('sheet.designsOnPages', {
+      designs: t('count.designs', {count: total}),
+      pages: t('count.pages', {count: plan.pages.length})
+    }) +
     ' · ' +
     sheetText(sh) +
-    (plan.mode === 'contour' ? ' · placement serré' : '');
+    (plan.mode === 'contour' ? t('sheet.tightSuffix') : '');
   await drawPage(my, scale);
 }
 
@@ -2155,7 +2101,7 @@ async function drawPage(my, scale) {
       pre.set(id, await previewSprites(e.source, w, h, mirror, scale, outlineSettings()));
     }
   } catch {
-    if (my === upTok) $('count').textContent = 'Impossible de dessiner une des images.';
+    if (my === upTok) $('count').textContent = t('sheet.cannotDraw');
     return;
   }
   if (my !== upTok) return;
@@ -2180,8 +2126,8 @@ async function drawPage(my, scale) {
   for (const p of pg.items) {
     const e = getEntry(p.id);
     if (!e || p.w / scale < 58) continue;
-    const t = formatOf(e.source) + ' · ' + fmt(e.widthIn) + ' po',
-      tw = g.measureText(t).width + 10,
+    const label = formatOf(e.source) + ' · ' + inch(e.widthIn),
+      tw = g.measureText(label).width + 10,
       x = p.x / scale + 3,
       y = p.y / scale + 3;
     g.fillStyle = 'rgba(20,22,26,.78)';
@@ -2189,13 +2135,16 @@ async function drawPage(my, scale) {
     g.roundRect ? g.roundRect(x, y, tw, 15, 7) : g.rect(x, y, tw, 15);
     g.fill();
     g.fillStyle = '#fff';
-    g.fillText(t, x + 5, y + 8);
+    g.fillText(label, x + 5, y + 8);
   }
   g.restore();
   const n = plan.pages.length;
   $('pager').hidden = false;
-  $('pageinfo').textContent =
-    'Page ' + (page + 1) + ' / ' + n + ' · ' + fmt(Math.round(pg.fill * 10) / 10) + ' % rempli';
+  $('pageinfo').textContent = t('sheet.pageOf', {
+    page: page + 1,
+    pages: n,
+    fill: fmt(Math.round(pg.fill * 10) / 10)
+  });
   $('prev').disabled = page === 0;
   $('next').disabled = page >= n - 1;
   view = {sh, plan, mirror, outline: outlineSettings()};
@@ -2251,7 +2200,7 @@ $('fillgo').addEventListener('click', () => {
   const st = settings(),
     sh = sheet();
   if (!st || !sh.ok) {
-    toast("Vérifie d'abord la taille de la feuille et les marges");
+    toast(t('fill.checkSheetFirst'));
     return;
   }
   const {W, H} = sheetPx(sh),
@@ -2261,26 +2210,22 @@ $('fillgo').addEventListener('click', () => {
   if (!r) {
     fillProposal = null;
     $('filltxt').textContent = designs.some(d => d.qty > 0)
-      ? "Rien à ajouter : il n'y a pas de place pour une copie de plus dans la dernière page."
-      : "Ajoute d'abord un design à la feuille.";
+      ? t('fill.nothingToAdd')
+      : t('fill.addDesignFirst');
     $('fillok').hidden = true;
-    $('fillno').textContent = 'Fermer';
+    $('fillno').textContent = t('common.close');
   } else {
     fillProposal = r;
-    const total = r.additions.reduce((t, a) => t + a.count, 0);
-    $('filltxt').textContent =
-      plural(total, 'copie', 'copies') +
-      ' dans les trous de la dernière page : ' +
-      r.additions.map(a => (getEntry(a.id) || {name: '?'}).name + ' ×' + a.count).join(', ') +
-      '. Remplissage de la dernière page : ' +
-      pts(r.before) +
-      ' % → ' +
-      pts(r.after) +
-      ' % (+' +
-      pts(r.gain) +
-      ' points).';
+    const total = r.additions.reduce((sum, a) => sum + a.count, 0);
+    $('filltxt').textContent = t('fill.summary', {
+      copies: t('count.copies', {count: total}),
+      list: r.additions.map(a => (getEntry(a.id) || {name: '?'}).name + ' ×' + a.count).join(', '),
+      before: pts(r.before),
+      after: pts(r.after),
+      gain: pts(r.gain)
+    });
     $('fillok').hidden = false;
-    $('fillno').textContent = 'Ne rien changer';
+    $('fillno').textContent = t('fill.changeNothing');
   }
   $('fillcard').hidden = false;
   $('fillcard').scrollIntoView({block: 'nearest', behavior: 'smooth'});
@@ -2302,8 +2247,8 @@ $('fillok').addEventListener('click', () => {
   updateAllCards();
   later(0);
   buzz();
-  toast(plural(total, 'copie ajoutée', 'copies ajoutées'), {
-    label: 'Annuler',
+  toast(t('count.copiesAdded', {count: total}), {
+    label: t('common.undo'),
     run: () => {
       restore(entries, snap);
       updateAllCards();
@@ -2363,10 +2308,10 @@ function vectorOf(e, outline) {
 }
 const vectorReport = () => {
   const r = [...svgFallbacks].map(([n, reason]) => n + ' (' + reason + ')');
-  const t =
-    (vectorCount ? ' Vectoriel dans le PDF : ' + plural(vectorCount, 'copie', 'copies') + '.' : '') +
-    (r.length ? ' Gardés en image dans le PDF : ' + r.join(' ; ') + '.' : '');
-  return t;
+  return (
+    (vectorCount ? t('export.vectorInPdf', {copies: t('count.copies', {count: vectorCount})}) : '') +
+    (r.length ? t('export.keptAsImages', {list: r.join(' ; ')}) : '')
+  );
 };
 /** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
 async function sheetFile(v, sprites, planes, n, kind, baseName, yieldNow) {
@@ -2462,22 +2407,23 @@ $('go').addEventListener('click', async () => {
   $('zip').disabled = true;
   try {
     const r = await withProgress(
-      'Préparation des images…',
+      t('export.preparingImages'),
       async ({signal, update}) => {
         const yieldNow = yieldWithCancel(signal);
-        say('Préparation des images…');
+        say(t('export.preparingImages'));
         await pause(40);
         const sprites = await renderSprites(v, yieldNow),
           planes = new Map();
         let i = 0;
         for (let n = 0; n < v.plan.pages.length; n++)
           for (const kind of kinds) {
-            const t =
-              'Création du ' +
-              kind.toUpperCase() +
-              (v.plan.pages.length > 1 ? ' (page ' + (n + 1) + ' / ' + v.plan.pages.length + ')' : '');
-            update(t, i, total);
-            say(t + '…');
+            const label = t(v.plan.pages.length > 1 ? 'export.creatingPage' : 'export.creating', {
+              kind: kind.toUpperCase(),
+              page: n + 1,
+              pages: v.plan.pages.length
+            });
+            update(label, i, total);
+            say(label + '…');
             await pause(40);
             const f = await sheetFile(v, sprites, planes, n, kind, pk, yieldNow);
             await saveFile(f.blob, f.name);
@@ -2493,12 +2439,12 @@ $('go').addEventListener('click', async () => {
     say(
       r === null
         ? done.length
-          ? done.length + " fichier(s) enregistré(s) avant l'annulation."
-          : 'Export annulé : aucun fichier créé.'
-        : 'Prêt : ' + done.join(', ') + '.' + vectorReport()
+          ? t('export.savedBeforeCancel', {count: done.length})
+          : t('export.cancelledNoFile')
+        : t('export.ready', {files: done.join(', '), vectorReport: vectorReport()})
     );
   } catch (e) {
-    say((done.length ? done.length + ' fichier(s) enregistré(s). ' : '') + why(e));
+    say((done.length ? t('export.filesSaved', {count: done.length}) + ' ' : '') + why(e));
   }
   goLabel();
 });
@@ -2530,7 +2476,7 @@ $('zip').addEventListener('click', async () => {
       options: o
     }).length
   ) {
-    say('Coche au moins un type de fichier pour le ZIP.');
+    say(t('export.tickOneType'));
     return;
   }
   $('go').disabled = true;
@@ -2539,22 +2485,22 @@ $('zip').addEventListener('click', async () => {
   const total = (o.indiv ? valid.length : 0) + v.plan.pages.length * kinds.length + (o.mock ? 1 : 0) + 1;
   try {
     const zip = await withProgress(
-      'Préparation des images…',
+      t('export.preparingImages'),
       async ({signal, update}) => {
         const yieldNow = yieldWithCancel(signal);
         let i = 0;
-        const nextStep = t => {
-          update(t, i, total);
-          say(t + '…');
+        const nextStep = text => {
+          update(text, i, total);
+          say(text + '…');
           i++;
         };
-        say('Préparation des images…');
+        say(t('export.preparingImages'));
         await pause(40);
         if (o.indiv)
           for (let k = 0; k < valid.length; k++) {
             const e = valid[k],
               {w, h} = entryPx(e);
-            nextStep('Design ' + (k + 1) + ' / ' + valid.length);
+            nextStep(t('export.designOf', {index: k + 1, total: valid.length}));
             await pause(20);
             const rgba = await entryRgba(e.source, w, h, v.mirror);
             await yieldNow();
@@ -2578,14 +2524,16 @@ $('zip').addEventListener('click', async () => {
             planes = new Map();
           for (let n = 0; n < v.plan.pages.length; n++)
             for (const kind of kinds) {
-              nextStep('Feuille ' + (n + 1) + ' / ' + v.plan.pages.length + ' : ' + kind.toUpperCase());
+              nextStep(
+                t('export.sheetKind', {page: n + 1, pages: v.plan.pages.length, kind: kind.toUpperCase()})
+              );
               await pause(20);
               const f = await sheetFile(v, sprites, planes, n, kind, pk, yieldNow);
               files.push({name: f.name, data: f.blob});
             }
         }
         if (o.mock) {
-          nextStep('Mockups et annonce');
+          nextStep(t('export.mockupsListing'));
           await pause(20);
           const mini = [];
           for (const e of valid) {
@@ -2631,18 +2579,18 @@ $('zip').addEventListener('click', async () => {
           });
           files.push({name: listingFileName(pk), data: new TextEncoder().encode(l.text)});
         }
-        nextStep('Assemblage du ZIP');
+        nextStep(t('export.assemblingZip'));
         await pause(20);
         return buildZip(files);
       },
       {total}
     );
-    if (zip === null) say('Export annulé : aucun fichier créé.');
+    if (zip === null) say(t('export.cancelledNoFile'));
     else {
       await saveFile(zip, slug(pk, 'pack') + '_pack.zip');
-      say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.' + vectorReport());
+      say(t('export.packReady', {count: files.length, size: mo(zip), vectorReport: vectorReport()}));
       buzz(30);
-      toast('Pack exporté : ' + files.length + ' fichiers');
+      toast(t('export.packExported', {count: files.length}));
     }
   } catch (e) {
     say(why(e));
@@ -2674,7 +2622,10 @@ $('mirror').addEventListener('change', () => later(0));
 $('sheet').innerHTML =
   PRESETS.map(
     p => '<option value="' + p.id + '">' + p.label + (p.note ? ' (' + p.note + ')' : '') + '</option>'
-  ).join('') + '<option value="custom">Taille personnalisée…</option>';
+  ).join('') +
+  '<option value="custom">' +
+  t('sheet.customSize') +
+  '</option>';
 $('sheet').addEventListener('change', () => {
   $('customRow').hidden = $('sheet').value !== 'custom';
   page = 0;

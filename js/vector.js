@@ -1,5 +1,6 @@
 // Vectorisation : lecture / mise à la taille des SVG, palette, nettoyage du bruit, tracé.
 // Aucune dépendance au navigateur (le traceur ImageTracer est passé en paramètre).
+import {t} from './i18n.js';
 import {quantize, despeckle} from './despeckle.js';
 import {simplifyParams} from './vectorpresets.js';
 
@@ -182,11 +183,11 @@ export async function traceRgba(
       d[i] = d[i + 1] = d[i + 2] = d[i + 3] = 0;
     }
   }
-  if (!pts.length) throw new Error('Il ne reste rien à vectoriser : le sujet est vide.');
+  if (!pts.length) throw new Error(t('vector.nothingToTrace'));
   let data = d,
     pts2 = pts;
   if (noise) {
-    onStage('Nettoyage du bruit…');
+    onStage(t('vector.cleaningNoise'));
     await tick();
     data = denoise(d, W, H, noise, noise > 1 ? 42 : 26, noise > 1 ? 2 : 1);
     pts2 = [];
@@ -196,7 +197,7 @@ export async function traceRgba(
   const colors = medianCut(pts2, ncol),
     pal = [{r: 0, g: 0, b: 0, a: 0}].concat(colors.map(p => ({r: p[0], g: p[1], b: p[2], a: 255})));
   if (minArea > 1) {
-    onStage('Suppression des petites formes…');
+    onStage(t('vector.removingSmallShapes'));
     await tick();
     const lab = quantize(data, W, H, colors);
     despeckle(lab, W, H, minArea);
@@ -214,7 +215,7 @@ export async function traceRgba(
     simp !== undefined
       ? (q => [q.ltres, q.pathomit])(simplifyParams(simp))
       : PRECISION[prec] || PRECISION.norm;
-  onStage('Vectorisation en cours…');
+  onStage(t('vector.tracing'));
   await tick();
   const raw = tracer.imagedataToSVG(
     {width: W, height: H, data},
@@ -248,6 +249,6 @@ export async function traceRgba(
     inner +
     '</svg>';
   const shapes = (text.match(/<path\b/g) || []).length;
-  if (!shapes) throw new Error('Aucune forme trouvée.');
+  if (!shapes) throw new Error(t('vector.noShapes'));
   return {text, W, H, shapes};
 }

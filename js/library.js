@@ -1,25 +1,30 @@
 // Versions, copies et modèles de projet, gardés sur l'appareil (IndexedDB). Rien n'est envoyé nulle part.
+import {t, dateLocale} from './i18n.js';
 import {readProject} from './project.js';
 import {upgradeLibraryMeta} from './legacy.js';
 
 export const MAX_VERSIONS = 10;
-export const TYPES = {version: 'Version', copy: 'Copie', template: 'Modèle'};
+export const TYPES = {
+  version: t('library.typeVersion'),
+  copy: t('library.typeCopy'),
+  template: t('library.typeTemplate')
+};
 
 export const versionName = (d = new Date()) =>
-  'Version du ' +
-  d.toLocaleDateString('fr-CA', {day: 'numeric', month: 'short'}) +
-  ' à ' +
-  d.toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'});
+  t('library.versionOn', {
+    date: d.toLocaleDateString(dateLocale(), {day: 'numeric', month: 'short'}),
+    time: d.toLocaleTimeString(dateLocale(), {hour: '2-digit', minute: '2-digit'})
+  });
 /** « X (copie) », puis « X (copie 2) »… : jamais un nom déjà pris. */
 export function copyName(name, existingNames) {
   const base =
       String(name || '')
         .trim()
-        .replace(/ \(copie( \d+)?\)$/, '') || 'Projet',
+        .replace(/ \((copie|copy)( \d+)?\)$/, '') || t('project.defaultName'),
     taken = new Set(existingNames);
   let n = 1,
-    c = base + ' (copie)';
-  while (taken.has(c)) c = base + ' (copie ' + ++n + ')';
+    c = t('library.copyOf', {name: base});
+  while (taken.has(c)) c = t('library.copyOfN', {name: base, n: ++n});
   return c;
 }
 /** Identifiants des versions à supprimer : seules les MAX_VERSIONS plus récentes restent. Copies et modèles ne sont jamais touchés. */
@@ -50,7 +55,7 @@ export class Library {
       name,
       date: now,
       designCount: project.entries.length,
-      bytes: records.reduce((t, r) => t + (r.blob ? r.blob.size : 0), 0)
+      bytes: records.reduce((sum, r) => sum + (r.blob ? r.blob.size : 0), 0)
     };
     await this.store.put('library', id, {id, project, records});
     await this.store.put('libmeta', id, meta);

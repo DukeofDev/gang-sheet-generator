@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // Estimation de la mémoire d'un export, pour prévenir avant qu'un téléphone ne ferme l'onglet.
 const MO = 1048576;
 
@@ -10,7 +11,7 @@ export function estimateExportMb({sprites, psd, pageW}) {
   } // pixels + plans séparés du PSD
   o += pageW * 4 * 4; // quelques lignes de page : l'export se compose ligne par ligne
   const mo = o / MO;
-  if (!Number.isFinite(mo)) throw new Error('estimation impossible : taille manquante');
+  if (!Number.isFinite(mo)) throw new Error(t('memory.missingSize'));
   return mo;
 }
 /** 'ok' | 'attention' | 'trop' selon la mémoire de l'appareil (Go, navigator.deviceMemory ; inconnue = ordinateur). */
