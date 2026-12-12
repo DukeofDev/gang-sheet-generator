@@ -8,25 +8,32 @@ Outil pour préparer des **gang sheets** (DTF et sublimation) : tu importes tes 
 
 ## Ce que l'outil fait
 
-- **Importer** des PNG, JPG, WebP et SVG, plusieurs à la fois.
-- **Plusieurs designs par feuille** : miniature, nom, largeur en pouces, quantité, dupliquer, retirer. Rotation de 90° automatique, désactivable par design. Marges et espace entre les designs respectés.
-- **Pages automatiques** : si ça déborde, des pages s'ajoutent. Navigation entre les pages et pourcentage de remplissage.
-- **DPI réel par design** : vert à 300 DPI et plus, orange de 200 à 299, rouge sous 200, avec la taille maximale conseillée.
-- **Miroir horizontal** (sublimation), pour l'aperçu et tous les exports. Les fichiers prennent le suffixe `_miroir`.
-- **Détourage** : retirer ou restaurer une zone d'un toucher, tolérance, contraction des bords, fond automatique, gomme et pinceau (doigt ou souris), bords adoucis de 0 à 2 px, annuler et rétablir.
-- **Vectorisation SVG**, avec préréglages « Design plat / logo » et « Photo », simplification réglable, formes minuscules ignorées, et un avertissement quand le SVG est trop lourd (plus de 2 000 formes).
+L'interface est pensée pour le téléphone, au pouce, avec quatre onglets en bas : **Pack · Designs · Feuille · Export**. Tout se recalcule tout de suite : il n'y a pas de bouton « Générer ».
+
+- **Importer en lot** (bouton +) : plusieurs images à la fois, glisser-déposer, **coller** une image, ou un **ZIP**. L'outil retire le vide autour des images, détecte et retire automatiquement un fond plein, nettoie les noms de fichiers, et repère les **doublons** exacts ou presque.
+- **Formats mélangés** : PNG, JPG, WebP et SVG ensemble. Chaque design garde son format et ses proportions, avec un badge de format et, pour les images, son **DPI réel** (vert à 300 et plus, orange de 200 à 299, rouge sous 200). Un SVG affiche « Vectoriel » et n'a pas de DPI.
+- **Largeur × hauteur** en pouces avec un **cadenas** : proportions liées, ou déliées pour étirer l'image (de ×0,2 à ×5). « Rétablir les proportions d'origine » en un tap. **Copies sur la feuille** et « Remplir la feuille ».
+- **Recettes en un tap** : Pack Etsy sublimation, Gang sheet DTF, Stickers, Mug / tumbler, T-shirt. Chacune règle la feuille, le miroir, les marges, l'espace et les exports, et propose des tailles. Tu peux enregistrer tes propres recettes.
+- **Actions en lot** : sélectionner plusieurs designs (tout, les problèmes, aucun), même largeur, même quantité, rotation, détourage automatique, retirer, **Annuler** global.
+- **Variantes de tailles** : 2, 3 et 4 po d'un coup depuis la même image, sans rien réimporter.
+- **« À corriger »** (écran Pack) : liste triée par gravité (DPI trop bas, fond à détourer, design vide ou trop grand, doublons) avec une action en un tap.
+- **Pages automatiques**, rotation de 90° automatique, marges et espace respectés, % de remplissage, aperçu avec zoom au pincement, tuile touchée = éditeur.
+- **Éditeur plein écran** : **Taille**, **Détourage** (tolérance, fond auto, pinceau effacer/restaurer, bord adouci, annuler/rétablir, maintenir pour voir l'avant/après) et **Format** (infos de la source, vectorisation SVG, téléchargement de l'image seule). Les originaux ne sont jamais modifiés.
+- **Mode Sublimation ou DTF** : le miroir est activé en sublimation, et une grande feuille est proposée en DTF.
 - **Formats de feuille** : 8,5×11, 8,5×14, 11×17, 13×19 (sublimation), 22×24 (DTF) ou dimensions personnalisées (1 à 60 po).
-- **Exports** : PSD (un calque par design), PNG transparent, PDF à la taille exacte, et un **pack ZIP** complet (PNG individuels détourés, gang sheet par page en PNG, PSD et PDF) avec des noms réguliers comme `nom-du-pack_01_3po_300dpi.png` et `nom-du-pack_gangsheet-8.5x11_page1.png`.
+- **Export guidé** : une liste verte/rouge de contrôle (designs, fonds, DPI, miroir, nom) puis le **contenu exact du ZIP** avant l'export. Options : PNG individuels, SVG gardés, gang sheets PNG, PSD (un calque par design), PDF à la taille exacte. Noms réguliers comme `nom-du-pack_01_3po_300dpi.png`.
+- **Thèmes** : Graphite menthe par défaut, et cinq autres (Chaud famille, Forêt douce, Bord de mer, Lavande, Framboise). Le fond reste neutre et les contrastes sont d'au moins 4,5:1. Le choix, le mode, la feuille, les marges et l'espace sont gardés sur l'appareil.
 - **Projet enregistré automatiquement** : à la réouverture, l'outil propose de reprendre. « Nouveau projet » repart de zéro après confirmation.
 - **Installable** sur téléphone et ordinateur, et utilisable sans réseau une fois ouvert une première fois.
 
 ## Comment l'utiliser
 
-1. Ouvre le lien ci-dessus, puis touche la zone « Glisse tes images ici… » et choisis tes images.
-2. Pour chaque design, règle la **largeur en pouces** et la **quantité**. Surveille le badge DPI.
-3. Au besoin, ouvre le **Sujet** pour détourer ou vectoriser.
-4. Choisis la **feuille**, les marges et le miroir.
-5. Donne un **nom de pack** et exporte (PSD, PNG, PDF, ou tout dans le ZIP).
+1. Ouvre le lien ci-dessus. Dans l'onglet **Pack**, choisis une **recette** (ou le mode Sublimation / DTF).
+2. Touche le **+** et importe tes images (plusieurs, ZIP, ou coller).
+3. Onglet **Designs** : règle la **largeur** (ou la hauteur) et les **copies** de chaque carte, en surveillant le badge DPI. Touche **Modifier** pour détourer ou vectoriser. Pour plusieurs à la fois, utilise **Sélectionner**.
+4. Onglet **Feuille** : regarde le rangement, touche une tuile pour modifier son design, et **Réglages** pour la feuille, les marges et le miroir.
+5. Onglet **Pack** : corrige ce qui est dans « À corriger ».
+6. Onglet **Export** : donne un nom au pack, vérifie la liste, puis « Exporter le pack (ZIP) ».
 
 Imprime à 100 %, sans « ajuster à la page ».
 
@@ -43,7 +50,7 @@ Il n'y a rien à installer, seulement Node.js 20 ou plus :
 node --test
 ```
 
-(ou `npm test`). Les tests couvrent la logique pure : conversions, rangement, DPI, miroir, détourage, historique, pinceau, vectorisation, encodeurs PNG/PSD/PDF/ZIP, sauvegarde du projet, et la cohérence du cache hors-ligne.
+(ou `npm test`). Les tests couvrent la logique pure : conversions, rangement, DPI, miroir, détourage, historique, pinceau, vectorisation, encodeurs PNG/PSD/PDF/ZIP, import ZIP, doublons, « À corriger », recettes, actions en lot, variantes, largeur × hauteur, thèmes (contrastes), sauvegarde du projet, et la cohérence du cache hors-ligne.
 
 Pour essayer l'outil en local (le service worker demande `http://`, pas `file://`) :
 
@@ -69,7 +76,7 @@ Le cache hors-ligne va toujours chercher le réseau en premier. Quand tu es en l
 ```
 index.html            page unique (interface en français)
 css/style.css         styles
-js/                   modules ES : la logique pure est séparée de l'interface (app.js)
+js/                   modules ES : la logique pure est séparée de l'interface (app.js, ui.js, lot-ui.js, recettes-ui.js)
 js/vendor/            ImageTracer 1.2.6 (domaine public, Unlicense), minifié
 tests/                tests node --test
 sw.js                 service worker (cache hors-ligne prudent)
