@@ -16,12 +16,14 @@ L'interface est pensée pour le téléphone, au pouce, avec quatre onglets en ba
 - **Recettes en un tap** : Pack Etsy sublimation, Gang sheet DTF, Stickers, Mug / tumbler, T-shirt. Chacune règle la feuille, le miroir, les marges, l'espace et les exports, et propose des tailles. Tu peux enregistrer tes propres recettes.
 - **Actions en lot** : sélectionner plusieurs designs (tout, les problèmes, aucun), même largeur, même quantité, rotation, détourage automatique, retirer, **Annuler** global.
 - **Variantes de tailles** : 2, 3 et 4 po d'un coup depuis la même image, sans rien réimporter.
-- **« À corriger »** (écran Pack) : liste triée par gravité (DPI trop bas, fond à détourer, design vide ou trop grand, doublons) avec une action en un tap.
+- **« À corriger »** (écran Pack) : liste triée par gravité (DPI trop bas, fond à détourer, design vide ou trop grand, doublons) avec une action en un tap. Contrôle d'impression complet : pixels **semi-transparents** (bouton « Netteté des bords »), **poussière** isolée (nettoyage), design **blanc sur blanc**, **lignes trop fines** pour s'imprimer. Les corrections sont appliquées à une copie : l'image d'origine n'est jamais modifiée, et chacune peut être annulée.
 - **Pages automatiques**, rotation de 90° automatique, marges et espace respectés, % de remplissage, aperçu avec zoom au pincement, tuile touchée = éditeur.
 - **Éditeur plein écran** : **Taille**, **Détourage** (tolérance, fond auto, pinceau effacer/restaurer, bord adouci, annuler/rétablir, maintenir pour voir l'avant/après) et **Format** (infos de la source, vectorisation SVG, téléchargement de l'image seule). Les originaux ne sont jamais modifiés.
+- **Remplir l'espace libre** (écran Feuille) : l'outil propose des copies de tes designs dans les trous de la dernière page, avec le remplissage avant / après (en %). Rien n'est ajouté sans ton accord, et tu peux annuler. Une mini jauge dans l'écran Designs montre le nombre de pages et le remplissage de la dernière.
 - **Mode Sublimation ou DTF** : le miroir est activé en sublimation, et une grande feuille est proposée en DTF.
 - **Formats de feuille** : 8,5×11, 8,5×14, 11×17, 13×19 (sublimation), 22×24 (DTF) ou dimensions personnalisées (1 à 60 po).
-- **Export guidé** : une liste verte/rouge de contrôle (designs, fonds, DPI, miroir, nom) puis le **contenu exact du ZIP** avant l'export. Options : PNG individuels, SVG gardés, gang sheets PNG, PSD (un calque par design), PDF à la taille exacte. Noms réguliers comme `nom-du-pack_01_3po_300dpi.png`.
+- **Export guidé** : une liste verte/rouge de contrôle (designs, fonds, DPI, miroir, nom) puis le **contenu exact du ZIP** avant l'export. Options : PNG individuels, SVG gardés, gang sheets PNG, PSD (un calque par design), PDF à la taille exacte. Noms réguliers comme `nom-du-pack_01_3po_300dpi.png`. Option **Mockups + annonce** : une couverture (grille des designs, nom du pack, nombre de designs), un mockup t-shirt, un mockup mug et un `listing.txt` (titre, description, tags en français) à relire avant de publier.
+- **Calculs lourds hors de l'écran** : le détourage automatique et la vectorisation tournent dans un Web Worker, l'export rend la main au navigateur régulièrement. Une barre de progression avec **Annuler** s'affiche ; annuler ne laisse aucun fichier à moitié créé. Sans Worker (vieux navigateur), le calcul se fait comme avant, sans pouvoir l'interrompre en cours de route.
 - **Thèmes** : Graphite menthe par défaut, et cinq autres (Chaud famille, Forêt douce, Bord de mer, Lavande, Framboise). Le fond reste neutre et les contrastes sont d'au moins 4,5:1. Le choix, le mode, la feuille, les marges et l'espace sont gardés sur l'appareil.
 - **Projet enregistré automatiquement** : à la réouverture, l'outil propose de reprendre. « Nouveau projet » repart de zéro après confirmation.
 - **Installable** sur téléphone et ordinateur, et utilisable sans réseau une fois ouvert une première fois.
@@ -50,7 +52,7 @@ Il n'y a rien à installer, seulement Node.js 20 ou plus :
 node --test
 ```
 
-(ou `npm test`). Les tests couvrent la logique pure : conversions, rangement, DPI, miroir, détourage, historique, pinceau, vectorisation, encodeurs PNG/PSD/PDF/ZIP, import ZIP, doublons, « À corriger », recettes, actions en lot, variantes, largeur × hauteur, thèmes (contrastes), sauvegarde du projet, et la cohérence du cache hors-ligne.
+(ou `npm test`). Les tests couvrent la logique pure : conversions, rangement, DPI, miroir, détourage, historique, pinceau, vectorisation, encodeurs PNG/PSD/PDF/ZIP, import ZIP, doublons, « À corriger », recettes, actions en lot, variantes, largeur × hauteur, préflight d'impression, annonce et noms des mockups, tâches du Worker, remplissage de l'espace libre, jauge, performance (60 designs placés en quelques ms), thèmes (contrastes), sauvegarde du projet, et la cohérence du cache hors-ligne.
 
 Pour essayer l'outil en local (le service worker demande `http://`, pas `file://`) :
 
@@ -76,7 +78,7 @@ Le cache hors-ligne va toujours chercher le réseau en premier. Quand tu es en l
 ```
 index.html            page unique (interface en français)
 css/style.css         styles
-js/                   modules ES : la logique pure est séparée de l'interface (app.js, ui.js, lot-ui.js, recettes-ui.js)
+js/                   modules ES : la logique pure est séparée de l'interface (app.js, ui.js, lot-ui.js, recettes-ui.js) ; worker.js + taches.js + ouvrier.js pour les calculs hors écran
 js/vendor/            ImageTracer 1.2.6 (domaine public, Unlicense), minifié
 tests/                tests node --test
 sw.js                 service worker (cache hors-ligne prudent)
@@ -89,6 +91,8 @@ icons/                icônes
 - Un seul design peut aller jusqu'à environ 16 millions de pixels (à peu près 13 × 13 po à 300 DPI). Au-delà, l'outil le dit.
 - Une feuille personnalisée est limitée à 1 à 60 po par côté et 1 500 po² de surface.
 - Les très grandes feuilles (22 × 24 po) en PSD peuvent demander beaucoup de mémoire (testé sur ordinateur seulement) : si ton téléphone peine, utilise le PNG ou le PDF.
+- Les mockups sont des dessins simples (t-shirt et mug génériques), pas des photos. Le texte de l'annonce est un brouillon.
+- Le calcul se fait dans un Worker, mais l'import d'un gros lot (une soixantaine d'images) occupe encore l'écran par moments (décodage des images).
 - Les SVG de photos peuvent devenir très lourds : utilise le préréglage « Photo » et surveille l'avertissement.
 
 ## Droits
