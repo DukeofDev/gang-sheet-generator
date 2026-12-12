@@ -29,8 +29,14 @@
   </section>
   <section class="card">
     <h2>1. Tes designs</h2>
-    <label id="drop"><input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"><span id="dropText">Glisse tes images ici (PNG, JPG, WebP ou SVG) ou touche pour choisir</span></label>
+    <label id="drop"><input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg,.zip,application/zip"><span id="dropText">Glisse tes images ou un ZIP ici (PNG, JPG, WebP, SVG) ou touche pour choisir</span></label>
+    <div class="btns"><button class="btn" id="paste" type="button">Coller une image</button></div>
+    <p id="importmsg" class="hint" role="status"></p>
     <ul id="list" aria-label="Liste des designs"></ul>
+  </section>
+  <section class="card" id="fix" hidden>
+    <h2 id="fixTitle">À corriger</h2>
+    <ul id="fixlist" aria-label="Designs à corriger"></ul>
   </section>
   <section class="card" id="subj" hidden>
     <h2 id="subjTitle">Sujet</h2>

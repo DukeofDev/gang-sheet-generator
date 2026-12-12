@@ -14,6 +14,11 @@ import {Source} from './source.js';
 import {openStore} from './idb.js';
 import {Autosaver} from './project.js';
 import {PRESETS as VPRESETS, svgWarning} from './vectorpresets.js';
+import {readZip, estImageZip} from './zipread.js';
+import {nomPropre, nomUnique} from './nettoyage.js';
+import {groupes} from './dedupe.js';
+import {problemes, resumeCorriger} from './acorriger.js';
+import {maxInches} from './dpi.js';
 import {previewSprites, entrySprites, entryRgba, planesOf} from './render.js';
 
 const MAX_DESIGN_PX = 16e6;      // limite des canvas des navigateurs mobiles
@@ -147,7 +152,7 @@ async function resumeProject() {
   pendingResume = null; $('resume').hidden = true; say('Reprise du projet…');
   const byId = new Map();
   for (const rec of saved.sources) {
-    try { const src = await Source.fromRecord(rec); src.onChange = () => sourceChanged(src); src.release(); sources.set(src.id, src); byId.set(src.id, src); }
+    try { const src = await Source.fromRecord(rec); src.onChange = () => sourceChanged(src); await src.signature(); src.release(); sources.set(src.id, src); byId.set(src.id, src); }
     catch (err) { say('Un design n\'a pas pu être relu : ' + (err && err.message || err)); }
   }
   for (const e of saved.project.entries) {
@@ -162,7 +167,7 @@ async function resumeProject() {
 }
 async function newProject() {
   for (const src of sources.values()) src.release();
-  sources.clear(); entries.length = 0; sel = null; page = 0; plan = null; view = null; pendingResume = null;
+  sources.clear(); ignores.clear(); entries.length = 0; sel = null; page = 0; plan = null; view = null; pendingResume = null;
   $('resume').hidden = true; $('subj').hidden = true; $('pack').value = '';
   renderList();
   if (saver) { await saver.clear(); saver.paused = false; }
@@ -180,29 +185,146 @@ armed($('resumeno'), 'Confirmer : effacer le projet ?', newProject);
 $('resumeyes').addEventListener('click', resumeProject);
 
 /* ---------- Ajout d'images ---------- */
+const MIME = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml'};
+const importMsg = t => { $('importmsg').textContent = t; };
+const estImage = f => /^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type) || /\.(png|jpe?g|webp|svg)$/i.test(f.name || '');
+const estZip = f => /\.zip$/i.test(f.name || '') || f.type === 'application/zip' || f.type === 'application/x-zip-compressed';
+
+/** Déplie les ZIP en fichiers images ; renvoie {fichiers, ignores, erreurs}. */
+async function deplier(list) {
+  const fichiers = [], erreurs = []; let ignores = 0;
+  for (const f of list) {
+    if (estZip(f)) {
+      try {
+        const contenu = await readZip(new Uint8Array(await f.arrayBuffer()));
+        const imgs = contenu.filter(c => estImageZip(c.name));
+        ignores += contenu.length - imgs.length;
+        if (!imgs.length) erreurs.push('« ' + f.name + ' » ne contient aucune image.');
+        for (const c of imgs.slice(0, 300)) {
+          const ext = c.name.split('.').pop().toLowerCase();
+          fichiers.push(new File([c.data], c.name.split('/').pop(), {type: MIME[ext] || ''}));
+        }
+        if (imgs.length > 300) erreurs.push('« ' + f.name + ' » : seulement les 300 premières images ont été prises.');
+      } catch (err) { erreurs.push('« ' + f.name + ' » : ' + (err && err.message || 'ZIP illisible.')); }
+    } else if (estImage(f)) fichiers.push(f);
+    else { ignores++; erreurs.push('« ' + (f.name || 'fichier') + ' » : formats acceptés : PNG, JPG, WebP, SVG ou un ZIP d\'images.'); }
+  }
+  return {fichiers, ignores, erreurs};
+}
+
 async function addFiles(files) {
   const list = [...files]; if (!list.length) return;
   if (pendingResume) await resumeProject();
-  say('');
-  let added = 0;
-  for (const file of list) {
-    const name = file.name || '';
-    if (!(/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) || /\.(png|jpe?g|webp|svg)$/i.test(name))) { say('« ' + name + ' » : formats acceptés : PNG, JPG, WebP et SVG.'); continue; }
+  say(''); importMsg('Lecture des fichiers…');
+  const {fichiers, erreurs} = await deplier(list);
+  let added = 0; const avant = entries.length;
+  for (const [k, file] of fichiers.entries()) {
     try {
-      say('Lecture de ' + name + '…');
+      importMsg('Image ' + (k + 1) + ' sur ' + fichiers.length + ' : ' + file.name);
       const src = await Source.fromFile(file); src.onChange = () => sourceChanged(src);
+      await src.signature();
       sources.set(src.id, src); markS(src);
-      const r = src.ratio;
-      const e = {id: nextEntry++, source: src, name: src.name, widthIn: r >= 1 ? 2 : 2 * r, qty: 1, rotate: true};
+      const r = src.ratio, nom = nomUnique(nomPropre(file.name), entries.map(x => x.name));
+      const e = {id: nextEntry++, source: src, name: nom, widthIn: r >= 1 ? 2 : 2 * r, qty: 1, rotate: true};
       if (!entries.length) { const st = settings(); if (st) e.qty = Math.max(1, capacity(e, st)); }
       entries.push(e); added++;
-      if (list.length > 1) src.release();
-    } catch (err) { say('« ' + name + ' » : ' + (err && err.message || 'impossible de lire cette image.')); }
+      if (fichiers.length > 1) src.release();
+    } catch (err) { erreurs.push('« ' + file.name + ' » : ' + (err && err.message || 'impossible de lire cette image.')); }
   }
-  if (!added) return;
-  renderList();
-  await select(entries[entries.length - added].id);
-  say(''); later();
+  if (added) {
+    renderList();
+    await select(entries[entries.length - added].id);
+  }
+  refreshFix();
+  const nbFix = resumeCorriger(entries.map(entryProblems)).designs;
+  importMsg((added ? plural(added, 'design ajouté', 'designs ajoutés') + (nbFix ? ' · ' + nbFix + ' à corriger (voir plus bas)' : ' · rien à corriger') : 'Aucun design ajouté') + (erreurs.length ? ' · ' + erreurs.join(' ') : '').replace(/\.*$/, '') + '.');
+  if (added && entries.length > avant) later();
+}
+
+/** Coller : événement « paste » (ordinateur) ou bouton « Coller une image » (téléphone). */
+const imageCollee = (blob, i) => new File([blob], 'Image collée' + (i ? ' ' + (i + 1) : '') + '.' + ((blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg')), {type: blob.type});
+document.addEventListener('paste', ev => {
+  if (ev.target && ev.target.closest && ev.target.closest('input[type=text],textarea')) return;
+  const fichiers = [...(ev.clipboardData ? ev.clipboardData.files : [])].filter(f => estImage(f) || estZip(f));
+  if (!fichiers.length) return;
+  ev.preventDefault(); addFiles(fichiers.map((f, i) => f.name && f.name !== 'image.png' ? f : imageCollee(f, i)));
+});
+$('paste').addEventListener('click', async () => {
+  if (!navigator.clipboard || !navigator.clipboard.read) { importMsg('Ton navigateur ne permet pas de coller ici. Importe le fichier avec la zone ci-dessus.'); return; }
+  try {
+    const out = [];
+    for (const item of await navigator.clipboard.read()) {
+      const t = item.types.find(x => /^image\/(png|jpeg|webp|svg\+xml)$/.test(x));
+      if (t) out.push(imageCollee(await item.getType(t), out.length));
+    }
+    if (!out.length) { importMsg('Le presse-papiers ne contient pas d\'image.'); return; }
+    await addFiles(out);
+  } catch { importMsg('Collage refusé ou impossible. Autorise l\'accès au presse-papiers, ou importe le fichier.'); }
+});
+
+/* ---------- À corriger ---------- */
+const ignores = new Set();          // « code:id » : problèmes que tu as choisi de garder
+const dupInfo = new Map();          // id de source -> {exactDe, quasiDe}
+function computeDupes() {
+  dupInfo.clear();
+  const items = [], vus = new Set(), nom = new Map();
+  for (const e of entries) {
+    if (vus.has(e.source.id) || !e.source._sig) continue;
+    vus.add(e.source.id); nom.set(e.source.id, e.name); items.push({id: e.source.id, exact: e.source._sig.exact, dh: e.source._sig.dh});
+  }
+  const g = groupes(items);
+  for (const grp of g.exacts) for (const k of grp.slice(1)) dupInfo.set(k, {exactDe: nom.get(grp[0])});
+  for (const grp of g.quasi) for (const k of grp.slice(1)) if (!dupInfo.has(k)) dupInfo.set(k, {quasiDe: nom.get(grp[0])});
+}
+function entryProblems(e) {
+  const sh = sheet(), s = e.source, d = dupInfo.get(s.id) || {};
+  const list = problemes({kind: s.kind, srcPx: s.srcPx, widthIn: e.widthIn, hauteurIn: e.widthIn / s.ratio, vide: s.vide, fond: s.fondEtat(),
+    exactDe: d.exactDe || null, quasiDe: d.quasiDe || null, feuille: sh.ok ? {w: sh.w, h: sh.h} : undefined});
+  return list.filter(p => !ignores.has(p.code + ':' + e.id));
+}
+const ACTIONS = {retirer: 'Retirer', detourer: 'Détourer', reduire: 'Réduire', ajuster: 'Ajuster', garder: 'Garder'};
+function setWidth(e, v) { e.widthIn = v; if (e.el) { e.el.querySelector('.w').value = fmt(v); refreshItem(e); } }
+/** Détourage automatique d'un design sans l'ouvrir dans l'éditeur. */
+async function detourerAuto(src) {
+  await src.ensureWork();
+  src.rmbg = true; src.initMask(); src.maskVer++; src.dropSvg();
+  await src.prepare(); markS(src);
+  if (cur() !== src) src.release();
+}
+async function corriger(e, action) {
+  const s = e.source;
+  if (action === 'retirer') { removeEntry(e); return; }
+  if (action === 'detourer') { await detourerAuto(s); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } if (cur() === s) showSubject(); }
+  if (action === 'reduire') { const m = maxInches(s.srcPx); if (m >= 0.25) setWidth(e, m); }
+  if (action === 'ajuster') {
+    const sh = sheet(), st = settings(); if (!sh.ok || !st) return;
+    const {W, H} = sheetPx(sh), aw = W - 2 * st.margin, ah = H - 2 * st.margin, w = e.widthIn * DPI, h = w / s.ratio;
+    const k = Math.max(Math.min(aw / w, ah / h), Math.min(ah / w, aw / h));
+    setWidth(e, Math.max(0.25, Math.floor(e.widthIn * Math.min(1, k) * 100) / 100));
+  }
+  later(); refreshFix();
+}
+function refreshFix() {
+  computeDupes();
+  const ul = $('fixlist'); ul.textContent = '';
+  const lignes = entries.map(e => ({e, p: entryProblems(e)})).filter(x => x.p.length);
+  const r = resumeCorriger(lignes.map(x => x.p));
+  $('fix').hidden = !lignes.length;
+  $('fixTitle').textContent = r.designs ? 'À corriger (' + r.designs + ')' : 'Infos sur l\'import';
+  lignes.sort((a, b) => ['bad', 'warn', 'info'].indexOf(a.p[0].gravite) - ['bad', 'warn', 'info'].indexOf(b.p[0].gravite));
+  for (const {e, p} of lignes) {
+    const li = document.createElement('li'); li.className = 'fixi';
+    const t = document.createElement('div'); t.className = 'fixt'; t.textContent = e.name; li.append(t);
+    for (const pb of p) {
+      const row = document.createElement('div'); row.className = 'fixr ' + pb.gravite;
+      const txt = document.createElement('span'); txt.textContent = pb.texte; row.append(txt);
+      if (pb.action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = ACTIONS[pb.action]; b.addEventListener('click', () => corriger(e, pb.action)); row.append(b); }
+      if (pb.gravite !== 'info' && pb.action !== 'garder') { const g = document.createElement('button'); g.type = 'button'; g.className = 'btn'; g.textContent = 'Garder'; g.addEventListener('click', () => { ignores.add(pb.code + ':' + e.id); refreshFix(); }); row.append(g); }
+      li.append(row);
+    }
+    li.addEventListener('click', ev => { if (!ev.target.closest('button')) { select(e.id); e.el && e.el.scrollIntoView({behavior: 'smooth', block: 'center'}); } });
+    ul.append(li);
+  }
 }
 
 /* ---------- Sujet : détourage et vectorisation du design sélectionné ---------- */
@@ -389,6 +511,7 @@ async function update() {
   const blank = () => { pv.height = Math.round(H / scale); g.clearRect(0, 0, pv.width, pv.height); $('pager').hidden = true; };
   const st = settings();
   $('newproj').hidden = !entries.length;
+  refreshFix();
   if (!sh.ok) { blank(); $('count').textContent = sh.why; goLabel(); return; }
   if (!entries.length) { blank(); $('count').textContent = 'Ajoute une image pour commencer'; goLabel(); return; }
   if (!st) { blank(); $('count').textContent = 'Marge et espace : entre 0 et 50 mm'; goLabel(); return; }

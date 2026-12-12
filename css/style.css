@@ -68,3 +68,13 @@ canvas#pv.bg-white{background:#fff}canvas#pv.bg-black{background:#000}
 canvas#ed.brush{touch-action:none;cursor:none}
 #vwarn{font-size:13px;color:var(--warn);margin:6px 0 0}#vwarn:empty{display:none}
 #resume{border-color:var(--acc)}
+#importmsg:empty{display:none}
+#paste{margin-top:0}
+#fixlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.fixi{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.fixt{font-weight:600;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fixr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;padding:4px 0}
+.fixr span{flex:1 1 180px}
+.fixr.bad span{color:#b3261e}.fixr.warn span{color:var(--warn)}.fixr.info span{color:var(--mute)}
+.fixr .btn{min-height:40px;padding:6px 12px}
+@media (prefers-color-scheme:dark){.fixr.bad span{color:#ff8a80}}

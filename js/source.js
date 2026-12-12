@@ -8,6 +8,7 @@ import {rleDecode} from './maskrle.js';
 import {PRESETS} from './vectorpresets.js';
 import {withDpi} from './png.js';
 import {DPI} from './units.js';
+import {fnv1a, grayOf, dhash} from './dedupe.js';
 
 const MAXWORK = 3000;
 
@@ -29,6 +30,7 @@ export class Source {
     this.rmbg = false; this.tol = 25; this.shrink = 0; this.contig = true; this.trim = true; this.feather = 1;
     this.traced = null; this.usesvg = false;
     this.vopts = {ncol: PRESETS.logo.ncol, simp: PRESETS.logo.simp, minArea: PRESETS.logo.minArea, noise: PRESETS.logo.noise};
+    this.fondOpaque = undefined; this.vide = false; this._sig = null;
     this.svgRaw = null; this.vec = null; this.canvas = null; this.ratio = 1; this.srcPx = 0; this.version = 0;
     this.onChange = () => {};
     this._up = null;
@@ -75,7 +77,9 @@ export class Source {
 
   async ensureWork() {
     if (this.kind !== 'raster' || this.wk) return;
-    this.wk = makeWork(await createImageBitmap(this.blob));
+    let bmp; try { bmp = await createImageBitmap(this.blob); } catch { throw new Error('image illisible ou abîmée.'); }
+    this.wk = makeWork(bmp);
+    if (this.fondOpaque === undefined) this.fondOpaque = this.wk.clearRatio < 0.002;
     this.fullC = null; this.eroCache = null; this.cutCache = {};
   }
   /** Libère la mémoire du détourage quand le design n'est plus sélectionné. */
@@ -145,6 +149,7 @@ export class Source {
     const v = this.vec;
     this.ratio = v ? v.vb[2] / v.vb[3] : this.canvas.width / this.canvas.height;
     this.srcPx = v ? Infinity : this.canvas.width;
+    this.vide = this.kind !== 'svg' && (this.rmbg && this.mask ? !this.mask.includes(1) : !!this.wk && this.wk.clearRatio > 0.999);
     this.version++; this._up = null; this._th = null;
   }
 
@@ -163,6 +168,22 @@ export class Source {
     const c = await this.upright(w, h);
     this._th = {v: this.version, c};
     return c;
+  }
+
+  /** État du fond pour « À corriger » : 'transparent', 'opaque' (à détourer) ou 'retire' (détourage actif). */
+  fondEtat() { return this.kind === 'svg' ? 'transparent' : this.rmbg ? 'retire' : this.fondOpaque ? 'opaque' : 'transparent'; }
+
+  /** Empreintes pour repérer les doublons : exacte (octets du fichier) et visuelle (64 bits). Calculées une seule fois. */
+  async signature() {
+    if (this._sig) return this._sig;
+    const exact = fnv1a(new Uint8Array(await this.blob.arrayBuffer()));
+    let dh = null;
+    try {
+      const c = await this.thumb(64), d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      dh = dhash(grayOf(d.data, c.width, c.height), c.width, c.height);
+    } catch { /* image sans empreinte visuelle : seul le doublon exact sera repéré */ }
+    this._sig = {exact, dh};
+    return this._sig;
   }
 
   async vectorize(tracer, onStage) {
