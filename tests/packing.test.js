@@ -69,7 +69,7 @@ test('pack : cas aléatoires, jamais de chevauchement', () => {
 test('layout : marge de page respectée, bloc centré', () => {
   const margin = mmToPx(6.35),
     gap = mmToPx(3); // 75 et 36 px
-  const L = layout(2550, 3300, 600, 600, margin, gap, false);
+  const L = layout({pageW: 2550, pageH: 3300, w: 600, h: 600, margin, gap, rotate: false});
   assert.equal(L.H, 3300);
   assert.equal(L.items.length, 15);
   for (const p of L.items)
@@ -86,5 +86,8 @@ test('layout : marge de page respectée, bloc centré', () => {
 });
 
 test('layout : marge trop grande -> aucun design', () => {
-  assert.deepEqual(layout(2550, 3300, 600, 600, 1300, 36, true).items, []);
+  assert.deepEqual(
+    layout({pageW: 2550, pageH: 3300, w: 600, h: 600, margin: 1300, gap: 36, rotate: true}).items,
+    []
+  );
 });

@@ -34,7 +34,26 @@ const mm = v => {
   return Number.isFinite(n) && n >= 0 && n <= 50;
 };
 
-/** Lit les préférences ; toute valeur invalide retombe sur son défaut. */
+const asNumber = v => parseFloat(String(v).replace(',', '.'));
+
+/** For each stored preference: returns the cleaned value, or undefined when it is invalid (the default is kept). */
+const PREF_SANITIZERS = {
+  theme: v => (THEMES.some(t => t.id === v) ? v : undefined),
+  scheme: v => (['auto', 'light', 'dark'].includes(v) ? v : undefined),
+  language: v => (['auto', 'fr', 'en'].includes(v) ? v : undefined),
+  mode: v => (typeof v === 'string' && Object.hasOwn(MODES, v) ? v : undefined),
+  sheet: v => (v === 'custom' || PRESETS.some(x => x.id === v) ? v : undefined),
+  margin: v => (mm(v) ? String(v) : undefined),
+  gap: v => (mm(v) ? String(v) : undefined),
+  price: v => (typeof v === 'string' && v.length <= 12 && /^[\d.,\s$]*$/.test(v) ? v : undefined),
+  outline: v => (mm(v) && asNumber(v) <= 5 ? String(v) : undefined),
+  outlineColor: v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined),
+  cutLines: v => (v === true ? true : undefined),
+  placement: v => (v === 'contour' ? 'contour' : undefined),
+  pdfVec: v => (v === false ? false : undefined)
+};
+
+/** Reads the preferences; any invalid value falls back to its default. */
 export function loadPrefs(storage) {
   let raw = {};
   try {
@@ -42,27 +61,15 @@ export function loadPrefs(storage) {
   } catch {
     raw = {};
   }
-  const p = {...DEFAULTS};
-  if (THEMES.some(t => t.id === raw.theme)) p.theme = raw.theme;
-  if (['auto', 'light', 'dark'].includes(raw.scheme)) p.scheme = raw.scheme;
-  if (['auto', 'fr', 'en'].includes(raw.language)) p.language = raw.language;
-  if (raw.mode in MODES) p.mode = raw.mode;
-  if (raw.sheet === 'custom' || PRESETS.some(x => x.id === raw.sheet)) p.sheet = raw.sheet;
-  if (mm(raw.margin)) p.margin = String(raw.margin);
-  if (mm(raw.gap)) p.gap = String(raw.gap);
-  if (typeof raw.price === 'string' && raw.price.length <= 12 && /^[\d.,\s$]*$/.test(raw.price))
-    p.price = raw.price;
-  if (mm(raw.outline) && parseFloat(String(raw.outline).replace(',', '.')) <= 5)
-    p.outline = String(raw.outline);
-  if (typeof raw.outlineColor === 'string' && /^#[0-9a-f]{6}$/i.test(raw.outlineColor))
-    p.outlineColor = raw.outlineColor.toLowerCase();
-  if (raw.cutLines === true) p.cutLines = true;
-  if (raw.placement === 'contour') p.placement = 'contour';
-  if (raw.pdfVec === false) p.pdfVec = false;
-  return p;
+  const prefs = {...DEFAULTS};
+  for (const [key, sanitize] of Object.entries(PREF_SANITIZERS)) {
+    const value = sanitize(raw[key]);
+    if (value !== undefined) prefs[key] = value;
+  }
+  return prefs;
 }
 
-/** Renvoie true si c'est enregistré (false si le navigateur refuse : navigation privée, stockage plein). */
+/** Returns true when saved (false when the browser refuses: private browsing, storage full). */
 export function savePrefs(storage, prefs) {
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(prefs));

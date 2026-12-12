@@ -14,7 +14,9 @@ function scene(w, h, {noise = 0, mirror = false, inverted = false} = {}) {
         i = (y * w + x) * 4;
       const disk = (u - 0.35) ** 2 + (v - 0.4) ** 2 < 0.06,
         bar = u > 0.6 && u < 0.75 && v > 0.2;
-      let g = disk ? 30 : bar ? 220 : 120 + 60 * u;
+      let g = 120 + 60 * u;
+      if (bar) g = 220;
+      if (disk) g = 30;
       if (inverted) g = 255 - g;
       g = Math.max(0, Math.min(255, g + (rnd() - 0.5) * noise));
       px[i] = px[i + 1] = px[i + 2] = g;

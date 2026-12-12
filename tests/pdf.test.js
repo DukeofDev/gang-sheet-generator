@@ -5,16 +5,11 @@ import {buildPdfRows} from '../js/pdf.js';
 
 const px = (x, y) => [(x * 11) & 255, (y * 5) & 255, (x ^ y) & 255, x % 4 === 0 ? 0 : 255];
 async function make(W, H) {
-  const blob = await buildPdfRows(
-    W,
-    H,
-    y => {
-      const r = new Uint8ClampedArray(W * 4);
-      for (let x = 0; x < W; x++) r.set(px(x, y), x * 4);
-      return r;
-    },
-    300
-  );
+  const blob = await buildPdfRows(W, H, y => {
+    const r = new Uint8ClampedArray(W * 4);
+    for (let x = 0; x < W; x++) r.set(px(x, y), x * 4);
+    return r;
+  });
   return Buffer.from(await blob.arrayBuffer());
 }
 

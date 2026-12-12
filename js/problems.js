@@ -1,107 +1,139 @@
-// Liste « À corriger » : problèmes d'un design, triés du plus grave au plus léger.
+// "To fix" list: the problems of one design, sorted from the most serious to the lightest.
 import {t} from './i18n.js';
 import {effectiveDpi, maxInches, dpiLevel} from './dpi.js';
 import {fmt, inch} from './units.js';
 
 const SEVERITY_ORDER = {bad: 0, warn: 1, info: 2};
 
-/**
- * @param {{kind:string, srcPx:number, widthIn:number, hauteurIn?:number, vide:boolean, fond:'transparent'|'opaque'|'retire',
- *   exactDe:string|null, quasiDe:string|null, feuille?:{w:number,h:number}, preflight?:{semiRatio:number,isoles:number,blancRatio:number,finRatio:number},
- *   corrige?:{seuil?:boolean,nettoyer?:boolean}}} i
- * @returns {{code:string, gravite:'bad'|'warn'|'info', texte:string, action?:string}[]}
- */
-export function listProblems(i) {
-  const p = [];
+/** Duplicate checks: exact copy of another design (bad) or a near copy (warning). */
+function duplicateProblems(i) {
   if (i.exactDuplicateOf)
-    p.push({
-      code: 'duplicate',
-      severity: 'bad',
-      text: t('problems.identicalTo', {name: i.exactDuplicateOf}),
-      action: 'remove'
-    });
-  else if (i.nearDuplicateOf)
-    p.push({
-      code: 'near-duplicate',
-      severity: 'warn',
-      text: t('problems.veryCloseTo', {name: i.nearDuplicateOf}),
-      action: 'remove'
-    });
-  if (i.empty) p.push({code: 'empty', severity: 'bad', text: t('problems.nothingLeft'), action: 'remove'});
-  if (i.kind !== 'svg' && Number.isFinite(i.srcPx) && i.widthIn > 0) {
-    const dpi = effectiveDpi(i.srcPx, i.widthIn),
-      level = dpiLevel(dpi);
-    if (level === 'bad')
-      p.push({
+    return [
+      {
+        code: 'duplicate',
+        severity: 'bad',
+        text: t('problems.identicalTo', {name: i.exactDuplicateOf}),
+        action: 'remove'
+      }
+    ];
+  if (i.nearDuplicateOf)
+    return [
+      {
+        code: 'near-duplicate',
+        severity: 'warn',
+        text: t('problems.veryCloseTo', {name: i.nearDuplicateOf}),
+        action: 'remove'
+      }
+    ];
+  return [];
+}
+
+/** Resolution check for raster designs: too blurry (bad) or only medium (warning) at the chosen width. */
+function resolutionProblems(i) {
+  if (i.kind === 'svg' || !Number.isFinite(i.srcPx) || !(i.widthIn > 0)) return [];
+  const dpi = effectiveDpi(i.srcPx, i.widthIn),
+    level = dpiLevel(dpi);
+  if (level === 'bad')
+    return [
+      {
         code: 'dpi-low',
         severity: 'bad',
         text: t('problems.dpiTooBlurry', {dpi, width: fmt(i.widthIn), max: fmt(maxInches(i.srcPx))}),
         action: 'shrink'
-      });
-    else if (level === 'warn')
-      p.push({
+      }
+    ];
+  if (level === 'warn')
+    return [
+      {
         code: 'dpi-medium',
         severity: 'warn',
         text: t('problems.dpiMedium', {dpi, max: inch(maxInches(i.srcPx))}),
         action: 'shrink'
-      });
-  }
-  if (i.sheet && i.heightIn) {
-    const {w, h} = i.sheet,
-      L = i.widthIn,
-      H = i.heightIn;
-    if (!((L <= w && H <= h) || (L <= h && H <= w)))
-      p.push({
-        code: 'too-large',
-        severity: 'bad',
-        text: t('problems.largerThanSheet', {width: fmt(L), height: fmt(H)}),
-        action: 'fitToSheet'
-      });
-  }
-  const f = i.kind !== 'svg' && i.preflight,
-    ok = i.applied || {};
-  if (f) {
-    const pct = v => Math.round(v * 100) + ' %';
-    if (f.semiRatio > 0.12 && !ok.threshold)
-      p.push({
-        code: 'semi-transparent',
-        severity: 'warn',
-        text: t('problems.semiTransparent', {pct: pct(f.semiRatio)}),
-        action: 'threshold'
-      });
-    if (f.isolated >= 3 && !ok.removeDust)
-      p.push({
-        code: 'isolated-pixels',
-        severity: 'warn',
-        text: t('problems.isolatedPixels', {count: f.isolated}),
-        action: 'removeDust'
-      });
-    if (f.blancRatio >= 0.9)
-      p.push({
-        code: 'white-on-white',
-        severity: 'warn',
-        text: t('problems.almostWhite')
-      });
-    if (f.finRatio > 0.03)
-      p.push({
-        code: 'thin-lines',
-        severity: 'warn',
-        text: t('problems.thinLines', {pct: pct(f.finRatio)})
-      });
-  }
-  if (i.background === 'opaque')
-    p.push({
-      code: 'opaque-background',
-      severity: 'warn',
-      text: t('problems.solidBackground'),
-      action: 'cutout'
-    });
-  else if (i.background === 'retire')
-    p.push({code: 'background-removed', severity: 'info', text: t('problems.backgroundDetected')});
-  return p.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+      }
+    ];
+  return [];
 }
 
-/** Combien de designs ont un vrai problème (les infos ne comptent pas), dont combien de graves. */
+/** The design is larger than the sheet, even rotated. */
+function sheetSizeProblems(i) {
+  if (!i.sheet || !i.heightIn) return [];
+  const {w, h} = i.sheet,
+    width = i.widthIn,
+    height = i.heightIn;
+  if ((width <= w && height <= h) || (width <= h && height <= w)) return [];
+  return [
+    {
+      code: 'too-large',
+      severity: 'bad',
+      text: t('problems.largerThanSheet', {width: fmt(width), height: fmt(height)}),
+      action: 'fitToSheet'
+    }
+  ];
+}
+
+/** Print-preflight findings (semi-transparent pixels, stray dust, white on white, thin lines). */
+function preflightProblems(i) {
+  const f = i.kind !== 'svg' && i.preflight;
+  if (!f) return [];
+  const applied = i.applied || {},
+    pct = v => Math.round(v * 100) + ' %',
+    found = [];
+  if (f.semiRatio > 0.12 && !applied.threshold)
+    found.push({
+      code: 'semi-transparent',
+      severity: 'warn',
+      text: t('problems.semiTransparent', {pct: pct(f.semiRatio)}),
+      action: 'threshold'
+    });
+  if (f.isolated >= 3 && !applied.removeDust)
+    found.push({
+      code: 'isolated-pixels',
+      severity: 'warn',
+      text: t('problems.isolatedPixels', {count: f.isolated}),
+      action: 'removeDust'
+    });
+  if (f.whiteRatio >= 0.9)
+    found.push({code: 'white-on-white', severity: 'warn', text: t('problems.almostWhite')});
+  if (f.thinRatio > 0.03)
+    found.push({
+      code: 'thin-lines',
+      severity: 'warn',
+      text: t('problems.thinLines', {pct: pct(f.thinRatio)})
+    });
+  return found;
+}
+
+/** Background state: a solid background still to cut out (warning) or one already removed automatically (info). */
+function backgroundProblems(i) {
+  if (i.background === 'opaque')
+    return [
+      {code: 'opaque-background', severity: 'warn', text: t('problems.solidBackground'), action: 'cutout'}
+    ];
+  if (i.background === 'removed')
+    return [{code: 'background-removed', severity: 'info', text: t('problems.backgroundDetected')}];
+  return [];
+}
+
+/**
+ * @param {{kind:string, srcPx:number, widthIn:number, heightIn?:number, empty:boolean,
+ *   background:'transparent'|'opaque'|'removed', exactDuplicateOf:string|null, nearDuplicateOf:string|null,
+ *   sheet?:{w:number,h:number}, applied?:{threshold?:boolean, removeDust?:boolean},
+ *   preflight?:{semiRatio:number, isolated:number, whiteRatio:number, thinRatio:number}}} i
+ * @returns {{code:string, severity:'bad'|'warn'|'info', text:string, action?:string}[]} sorted worst first
+ */
+export function listProblems(i) {
+  const problems = [
+    ...duplicateProblems(i),
+    ...(i.empty ? [{code: 'empty', severity: 'bad', text: t('problems.nothingLeft'), action: 'remove'}] : []),
+    ...resolutionProblems(i),
+    ...sheetSizeProblems(i),
+    ...preflightProblems(i),
+    ...backgroundProblems(i)
+  ];
+  return problems.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+}
+
+/** How many designs have a real problem (infos do not count), and how many of them a severe one. */
 export function summarizeProblems(lists) {
   let designs = 0,
     severe = 0;

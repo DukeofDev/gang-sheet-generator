@@ -45,8 +45,8 @@ test('PDF : le résultat est identique avec ou sans cession', async () => {
   const W = 40,
     H = 100,
     row = y => new Uint8Array(W * 4).fill(y % 256);
-  const a = await buildPdfRows(W, H, row, 300),
-    b = await buildPdfRows(W, H, row, 300, async () => true);
+  const a = await buildPdfRows(W, H, row),
+    b = await buildPdfRows(W, H, row, {yieldNow: async () => true});
   assert.deepEqual(Buffer.from(await a.arrayBuffer()), Buffer.from(await b.arrayBuffer()));
 });
 test('PSD asynchrone : mêmes octets que la version synchrone, avec cessions', async () => {

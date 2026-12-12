@@ -59,10 +59,9 @@ const area = p => {
   return s / 2;
 };
 
-/** @returns {number[][][]} polygones fermés (liste de [x, y] en pixels de l'image d'origine), formes extérieures seulement. */
-export function extractPolygons(rgba, w, h, {maxCote = 400, max = 200} = {}) {
-  const f = Math.max(1, Math.ceil(Math.max(w, h) / maxCote)),
-    sw = Math.ceil(w / f),
+/** Binary mask of the design (alpha >= 128), sampled every f pixels and padded by one empty cell on each side. */
+function sampleMask(rgba, w, h, f) {
+  const sw = Math.ceil(w / f),
     sh = Math.ceil(h / f),
     gw = sw + 2,
     gh = sh + 2,
@@ -72,12 +71,15 @@ export function extractPolygons(rgba, w, h, {maxCote = 400, max = 200} = {}) {
     for (let x = 0; x < sw; x++) {
       const px = Math.min(w - 1, x * f + (f >> 1)),
         py = Math.min(h - 1, y * f + (f >> 1));
-      if (rgba[(py * w + px) * 4 + 3] >= 128) {
-        m[(y + 1) * gw + x + 1] = 1;
-        empty = false;
-      }
+      if (rgba[(py * w + px) * 4 + 3] < 128) continue;
+      m[(y + 1) * gw + x + 1] = 1;
+      empty = false;
     }
-  if (empty) return [];
+  return {m, gw, gh, empty};
+}
+
+/** Marching squares: every boundary segment of the mask, indexed by its start point. */
+function boundarySegments({m, gw, gh}) {
   const nextSegment = new Map(),
     pointKey = p => p[0] * 100003 + p[1];
   for (let y = 0; y < gh - 1; y++)
@@ -93,38 +95,57 @@ export function extractPolygons(rgba, w, h, {maxCote = 400, max = 200} = {}) {
         nextSegment.set(pointKey(p), {p, q});
       }
     }
+  return {nextSegment, pointKey};
+}
+
+/** Chains the segments into closed loops of at least 4 points. */
+function chainLoops({nextSegment, pointKey}) {
   const loops = [];
-  for (const s0 of nextSegment.values()) {
-    if (s0.vu) continue;
-    const pts = [];
-    let s = s0;
-    while (s && !s.vu) {
-      s.vu = true;
-      pts.push(s.p);
-      s = nextSegment.get(pointKey(s.q));
+  for (const first of nextSegment.values()) {
+    if (first.visited) continue;
+    const points = [];
+    let segment = first;
+    while (segment && !segment.visited) {
+      segment.visited = true;
+      points.push(segment.p);
+      segment = nextSegment.get(pointKey(segment.q));
     }
-    if (pts.length >= 4) loops.push(pts);
+    if (points.length >= 4) loops.push(points);
   }
+  return loops;
+}
+
+/** Simplifies a closed loop (coordinates doubled by the marching squares) and maps it back to image pixels. */
+function simplifyLoop(loop, f) {
+  const pts = loop.map(([x, y]) => [x / 2, y / 2]);
+  // A closed loop is cut in two at the point farthest from its start, and each half is simplified.
+  let cutIndex = 0,
+    farthest = -1;
+  for (let j = 1; j < pts.length; j++) {
+    const d = Math.hypot(pts[j][0] - pts[0][0], pts[j][1] - pts[0][1]);
+    if (d > farthest) {
+      farthest = d;
+      cutIndex = j;
+    }
+  }
+  const simplified = rdp(pts.slice(0, cutIndex + 1), 0.7)
+    .slice(0, -1)
+    .concat(rdp(pts.slice(cutIndex).concat([pts[0]]), 0.7).slice(0, -1));
+  return simplified.map(([gx, gy]) => [+((gx - 0.5) * f).toFixed(2), +((gy - 0.5) * f).toFixed(2)]);
+}
+
+/** @returns {number[][][]} closed polygons (lists of [x, y] in pixels of the original image), outer shapes only. */
+export function extractPolygons(rgba, w, h, {maxSide = 400, max = 200} = {}) {
+  const f = Math.max(1, Math.ceil(Math.max(w, h) / maxSide)),
+    mask = sampleMask(rgba, w, h, f);
+  if (mask.empty) return [];
+  const loops = chainLoops(boundarySegments(mask));
   if (!loops.length) return [];
   const areas = loops.map(area),
-    winding = Math.sign(areas[areas.reduce((b, a, i) => (Math.abs(a) > Math.abs(areas[b]) ? i : b), 0)]);
-  const output = [];
-  loops.forEach((b, i) => {
-    if (Math.sign(areas[i]) !== winding || Math.abs(areas[i]) / 4 < 4) return; // trous, poussière (coordonnées doublées : aire / 4)
-    const pts = b.map(([x, y]) => [x / 2, y / 2]);
-    let k = 0,
-      dm = -1;
-    for (let j = 1; j < pts.length; j++) {
-      const d = Math.hypot(pts[j][0] - pts[0][0], pts[j][1] - pts[0][1]);
-      if (d > dm) {
-        dm = d;
-        k = j;
-      }
-    } // boucle fermée : on la coupe en deux au point le plus éloigné
-    const s = rdp(pts.slice(0, k + 1), 0.7)
-      .slice(0, -1)
-      .concat(rdp(pts.slice(k).concat([pts[0]]), 0.7).slice(0, -1));
-    output.push(s.map(([gx, gy]) => [+((gx - 0.5) * f).toFixed(2), +((gy - 0.5) * f).toFixed(2)]));
-  });
-  return output.sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).slice(0, max);
+    largest = areas.reduce((best, a, i) => (Math.abs(a) > Math.abs(areas[best]) ? i : best), 0),
+    winding = Math.sign(areas[largest]),
+    // Keep loops turning like the largest one: the others are holes. Doubled coordinates: area / 4; drop dust.
+    outer = loops.filter((_, i) => Math.sign(areas[i]) === winding && Math.abs(areas[i]) / 4 >= 4),
+    polygons = outer.map(loop => simplifyLoop(loop, f));
+  return polygons.sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).slice(0, max);
 }

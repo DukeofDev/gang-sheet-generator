@@ -1,7 +1,7 @@
-// Allègement du SVG : on ramène l'image à sa palette, puis on supprime les petites taches avant le tracé.
-// Moins de petites formes = SVG bien plus léger. Sans dépendance au navigateur.
+// SVG lightening: the image is reduced to its palette, then small specks are removed before tracing.
+// Fewer small shapes = a much lighter SVG. No browser dependency.
 
-/** RGBA -> indices de palette (1..n), 0 pour un pixel transparent. */
+/** RGBA -> palette indices (1..n), 0 for a transparent pixel. */
 export function quantize(d, W, H, pal) {
   const out = new Uint8Array(W * H),
     cache = new Int16Array(32768).fill(-1);
@@ -33,57 +33,71 @@ export function quantize(d, W, H, pal) {
 }
 
 /**
- * Supprime en place les taches (4-connexes, même indice) de moins de `minArea` pixels :
- * une tache de couleur est absorbée par sa couleur voisine la plus présente (ou disparaît si elle n'a que du vide autour),
- * un petit trou transparent entouré de couleur est rempli. Le vide qui touche le bord de l'image est conservé.
- * @returns nombre de taches traitées
+ * Collects the 4-connected component (same label) containing `start`, using the shared work buffers.
+ * @returns {{label:number, count:number, border:boolean, around:Map<number,number>}} the pixels are left in
+ *   ctx.component[0..count); `around` counts the neighbouring pixels of each other label.
+ */
+function collectComponent(ctx, start) {
+  const {lab, W, H, seen, stack, component} = ctx,
+    label = lab[start],
+    around = new Map();
+  let sp = 0,
+    count = 0,
+    border = false;
+  const look = q => {
+    if (lab[q] !== label) {
+      around.set(lab[q], (around.get(lab[q]) || 0) + 1);
+    } else if (!seen[q]) {
+      seen[q] = 1;
+      stack[sp++] = q;
+    }
+  };
+  seen[start] = 1;
+  stack[sp++] = start;
+  while (sp) {
+    const p = stack[--sp],
+      x = p % W,
+      y = (p - x) / W;
+    component[count++] = p;
+    if (x === 0 || y === 0 || x === W - 1 || y === H - 1) border = true;
+    if (x > 0) look(p - 1);
+    if (x < W - 1) look(p + 1);
+    if (y > 0) look(p - W);
+    if (y < H - 1) look(p + W);
+  }
+  return {label, count, border, around};
+}
+
+/** The most frequent neighbouring colour label (never 0), or 0 (transparent) when there is none. */
+function dominantNeighbour(around) {
+  let to = 0,
+    best = 0;
+  for (const [label, count] of around)
+    if (label !== 0 && count > best) {
+      best = count;
+      to = label;
+    }
+  return to;
+}
+
+/**
+ * Removes in place the specks (4-connected, same index) smaller than `minArea` pixels: a colour speck is absorbed by
+ * its most common neighbouring colour (or disappears when only empty space surrounds it), and a small transparent
+ * hole surrounded by colour is filled. Empty space touching the image border is kept.
+ * @returns number of specks processed
  */
 export function despeckle(lab, W, H, minArea) {
   if (!(minArea > 1)) return 0;
   const n = W * H,
-    seen = new Uint8Array(n),
-    stack = new Int32Array(n),
-    component = new Int32Array(n);
+    ctx = {lab, W, H, seen: new Uint8Array(n), stack: new Int32Array(n), component: new Int32Array(n)};
   let merged = 0;
   for (let start = 0; start < n; start++) {
-    if (seen[start]) continue;
-    const label = lab[start];
-    let sp = 0,
-      count = 0,
-      border = false;
-    seen[start] = 1;
-    stack[sp++] = start;
-    const around = new Map();
-    while (sp) {
-      const p = stack[--sp],
-        x = p % W,
-        y = (p - x) / W;
-      component[count++] = p;
-      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) border = true;
-      const look = q => {
-        if (lab[q] === label) {
-          if (!seen[q]) {
-            seen[q] = 1;
-            stack[sp++] = q;
-          }
-        } else around.set(lab[q], (around.get(lab[q]) || 0) + 1);
-      };
-      if (x > 0) look(p - 1);
-      if (x < W - 1) look(p + 1);
-      if (y > 0) look(p - W);
-      if (y < H - 1) look(p + W);
-    }
+    if (ctx.seen[start]) continue;
+    const {label, count, border, around} = collectComponent(ctx, start);
     if (count >= minArea || !around.size) continue;
     if (label === 0 && border) continue;
-    let to = -1,
-      best = 0;
-    for (const [l, c] of around)
-      if (l !== 0 && c > best) {
-        best = c;
-        to = l;
-      }
-    if (to < 0) to = 0;
-    for (let k = 0; k < count; k++) lab[component[k]] = to;
+    const to = dominantNeighbour(around);
+    for (let k = 0; k < count; k++) lab[ctx.component[k]] = to;
     merged++;
   }
   return merged;

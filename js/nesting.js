@@ -1,15 +1,15 @@
-// Placement par contour : les designs sont posés selon leur forme visible (et non leur rectangle), pour glisser un petit design
-// dans le creux d'un autre. Grille de cellules + bits (32 cellules par mot) : tout est en pixels/cellules, sans navigateur.
+// Contour placement: designs are placed by their visible shape (not their rectangle), so a small design can slip
+// into the hollow of another. Grid of cells + bits (32 cells per word): everything is in pixels/cells, no browser.
 import {planSheet} from './multipack.js';
 
-/** Même rotation (90° horaire) que rotate90Rgba, donc que les sprites exportés. @returns masque h × w. */
+/** Same rotation (90° clockwise) as rotate90Rgba, hence as the exported sprites. @returns an h x w mask. */
 export function rotate90Mask(d, w, h) {
   const out = new Uint8Array(d.length);
   for (let y = 0; y < w; y++) for (let x = 0; x < h; x++) out[y * h + x] = d[(h - 1 - x) * w + y];
   return out;
 }
 
-/** Agrandit un masque de r cellules dans toutes les directions (disque) : c'est l'écart demandé entre deux designs, réparti de chaque côté. */
+/** Grows a mask by r cells in every direction (disk): the requested gap between two designs, split on each side. */
 function dilate(m, r) {
   const {gw, gh, data} = m;
   if (r <= 0) return {gw, gh, data};
@@ -25,7 +25,7 @@ function dilate(m, r) {
   return {gw: W, gh: H, data: out};
 }
 
-/** Masque prêt à tester : lignes en bits, avec les 32 décalages possibles calculés à la demande. */
+/** Mask ready for overlap tests: rows as bits, with the 32 possible shifts computed on demand. */
 function shapeBits(m) {
   const mw = Math.ceil(m.gw / 32) + 1,
     cache = new Array(32);
@@ -53,15 +53,10 @@ function maskArea(m) {
   return n;
 }
 
-/**
- * @param o {pageW, pageH, margin, gap (px), cell (px par cellule), designs: [{id, w, h (px), qty, rotate, mask: {gw, gh, data}|null}]}
- * @returns même forme que planSheet ({pages:[{items, fill}], unplaced}). `fill` = part de la page réellement couverte par les formes.
- */
-export function nestShapes({pageW, pageH, margin, gap, cell, designs}) {
-  const A = pageW - 2 * margin,
-    B = pageH - 2 * margin,
-    unplaced = [],
-    live = [];
+/** Splits the designs into those that can go on a page and those too large for it (reported as unplaced). */
+function splitPlaceable(designs, A, B) {
+  const live = [],
+    unplaced = [];
   for (const d of designs) {
     const qty = Math.floor(d.qty);
     if (!(qty > 0) || !(d.w > 0) || !(d.h > 0)) continue;
@@ -69,102 +64,136 @@ export function nestShapes({pageW, pageH, margin, gap, cell, designs}) {
     if (fits) live.push({...d, qty});
     else unplaced.push({id: d.id, count: qty, reason: 'too-large'});
   }
-  if (!live.length) return {pages: [], unplaced};
-  const r = gap > 0 ? Math.ceil(gap / cell / 2) : 0,
-    GW = Math.ceil(A / cell) + 2 * r + 3,
-    GH = Math.ceil(B / cell) + 2 * r + 3,
-    words = Math.ceil(GW / 32) + 2;
+  return {live, unplaced};
+}
 
-  // pour chaque design : masque plein si absent, aire visible, et ses deux orientations (formes dilatées + bits)
+/** For each design: its visible area (missing mask = full rectangle) and its orientations (dilated shape + bits). */
+function buildShapes(live, cell, radius) {
   const shapes = new Map();
   for (const d of live) {
     const gw = d.mask ? d.mask.gw : Math.max(1, Math.ceil(d.w / cell)),
-      gh = d.mask ? d.mask.gh : Math.max(1, Math.ceil(d.h / cell));
-    const m = d.mask || {gw, gh, data: new Uint8Array(gw * gh).fill(1)};
-    const rot =
-      d.rotate && (d.w !== d.h || d.mask) ? {gw: gh, gh: gw, data: rotate90Mask(m.data, gw, gh)} : null;
-    shapes.set(d.id, {
-      area: maskArea(m),
-      o: [
-        {rot: false, w: d.w, h: d.h, bits: shapeBits(dilate(m, r))},
-        ...(rot ? [{rot: true, w: d.h, h: d.w, bits: shapeBits(dilate(rot, r))}] : [])
-      ]
-    });
+      gh = d.mask ? d.mask.gh : Math.max(1, Math.ceil(d.h / cell)),
+      mask = d.mask || {gw, gh, data: new Uint8Array(gw * gh).fill(1)},
+      orientations = [{rot: false, w: d.w, h: d.h, bits: shapeBits(dilate(mask, radius))}];
+    if (d.rotate && (d.w !== d.h || d.mask)) {
+      const rotated = {gw: gh, gh: gw, data: rotate90Mask(mask.data, gw, gh)};
+      orientations.push({rot: true, w: d.h, h: d.w, bits: shapeBits(dilate(rotated, radius))});
+    }
+    shapes.set(d.id, {area: maskArea(mask), o: orientations});
   }
+  return shapes;
+}
+
+/** Every copy to place, biggest visible area first (stable on ties). */
+function sortedCopies(live, shapes) {
   const copies = [];
   for (const d of live) for (let c = 0; c < d.qty; c++) copies.push({id: d.id, copy: c, k: copies.length});
-  copies.sort((a, b) => shapes.get(b.id).area - shapes.get(a.id).area || a.k - b.k);
+  return copies.sort((a, b) => shapes.get(b.id).area - shapes.get(a.id).area || a.k - b.k);
+}
 
-  const pages = [],
-    isFree = (page, o) => {
-      // premier emplacement (haut puis gauche) où la forme tient, ou null
-      const {bits} = o,
-        maxX = Math.floor((A - o.w) / cell),
-        maxY = Math.floor((B - o.h) / cell),
-        occ = page.occ,
-        mw = bits.mw;
-      for (let y = 0; y <= maxY; y++)
-        for (let x = 0; x <= maxX; x++) {
-          const sh = bits.shifted(x & 31),
-            wx = x >> 5;
-          let ok = true;
-          for (let row = 0; row < bits.gh && ok; row++) {
-            const a = (y + row) * words + wx,
-              b = row * mw;
-            for (let k = 0; k < mw; k++)
-              if (occ[a + k] & sh[b + k]) {
-                ok = false;
-                break;
-              }
-          }
-          if (ok) return {x, y};
-        }
-      return null;
-    };
-  for (const c of copies) {
-    const f = shapes.get(c.id);
-    let best = null,
-      page = null;
-    for (const p of pages) {
-      for (const o of f.o) {
-        const pos = isFree(p, o);
-        if (
-          pos &&
-          (!best ||
-            pos.y + o.bits.gh < best.pos.y + best.o.bits.gh ||
-            (pos.y + o.bits.gh === best.pos.y + best.o.bits.gh && pos.x < best.pos.x))
-        )
-          best = {pos, o};
-      }
-      if (best) {
-        page = p;
-        break;
-      }
+/** True when the shifted shape bits do not overlap any occupied bit of the page at row/word offset (y, wx). */
+function fitsAt(page, bits, sh, y, wx, words) {
+  for (let row = 0; row < bits.gh; row++) {
+    const a = (y + row) * words + wx,
+      b = row * bits.mw;
+    for (let k = 0; k < bits.mw; k++) if (page.occ[a + k] & sh[b + k]) return false;
+  }
+  return true;
+}
+
+/** First spot (top, then left) where the orientation fits on the page, or null. */
+function firstFreeSpot(page, orientation, grid) {
+  const {bits} = orientation,
+    maxX = Math.floor((grid.A - orientation.w) / grid.cell),
+    maxY = Math.floor((grid.B - orientation.h) / grid.cell);
+  for (let y = 0; y <= maxY; y++)
+    for (let x = 0; x <= maxX; x++)
+      if (fitsAt(page, bits, bits.shifted(x & 31), y, x >> 5, grid.words)) return {x, y};
+  return null;
+}
+
+/** True when `candidate` ends higher (smaller bottom edge), or equally high but further left, than `best`. */
+function isLowerSpot(candidate, best) {
+  const bottomOf = c => c.pos.y + c.o.bits.gh;
+  return (
+    bottomOf(candidate) < bottomOf(best) ||
+    (bottomOf(candidate) === bottomOf(best) && candidate.pos.x < best.pos.x)
+  );
+}
+
+/** Best spot for a copy on the first existing page where it fits, as {page, pos, o}; null when no page has room. */
+function placeOnExistingPage(pages, shape, grid) {
+  for (const page of pages) {
+    let best = null;
+    for (const o of shape.o) {
+      const pos = firstFreeSpot(page, o, grid);
+      if (pos && (!best || isLowerSpot({pos, o}, best))) best = {pos, o};
     }
-    if (!best) {
-      page = {occ: new Uint32Array(GH * words), items: [], vu: 0};
-      pages.push(page);
-      for (const o of f.o) {
-        const pos = isFree(page, o);
-        if (pos && (!best || pos.y < best.pos.y)) best = {pos, o};
-      }
-      if (!best) return null;
-    }
-    const {pos, o} = best,
-      sh = o.bits.shifted(pos.x & 31),
-      wx = pos.x >> 5;
-    for (let row = 0; row < o.bits.gh; row++)
-      for (let k = 0; k < o.bits.mw; k++) page.occ[(pos.y + row) * words + wx + k] |= sh[row * o.bits.mw + k];
-    page.items.push({
-      id: c.id,
-      copy: c.copy,
-      x: pos.x * cell + margin,
-      y: pos.y * cell + margin,
-      w: o.w,
-      h: o.h,
-      rot: o.rot
-    });
-    page.vu += Math.min(f.area * cell * cell, o.w * o.h);
+    if (best) return {page, ...best};
+  }
+  return null;
+}
+
+/** Best spot on a new empty page, as {page, pos, o}; null when the shape does not fit even on an empty page. */
+function placeOnNewPage(shape, grid) {
+  const page = {occ: new Uint32Array(grid.rows * grid.words), items: [], vu: 0};
+  let best = null;
+  for (const o of shape.o) {
+    const pos = firstFreeSpot(page, o, grid);
+    if (pos && (!best || pos.y < best.pos.y)) best = {pos, o};
+  }
+  return best && {page, ...best};
+}
+
+/** Marks the shape as occupied on the page and records the placed item. */
+function stamp(spot, copy, shape, grid) {
+  const {page, pos, o} = spot,
+    sh = o.bits.shifted(pos.x & 31),
+    wx = pos.x >> 5;
+  for (let row = 0; row < o.bits.gh; row++)
+    for (let k = 0; k < o.bits.mw; k++)
+      page.occ[(pos.y + row) * grid.words + wx + k] |= sh[row * o.bits.mw + k];
+  page.items.push({
+    id: copy.id,
+    copy: copy.copy,
+    x: pos.x * grid.cell + grid.margin,
+    y: pos.y * grid.cell + grid.margin,
+    w: o.w,
+    h: o.h,
+    rot: o.rot
+  });
+  page.vu += Math.min(shape.area * grid.cell * grid.cell, o.w * o.h);
+}
+
+/**
+ * @param o {pageW, pageH, margin, gap (px), cell (px per cell),
+ *   designs: [{id, w, h (px), qty, rotate, mask: {gw, gh, data}|null}]}
+ * @returns same shape as planSheet ({pages:[{items, fill}], unplaced}); `fill` = share of the page really covered by
+ *   the shapes. Returns null when a copy cannot be placed at all.
+ */
+export function nestShapes({pageW, pageH, margin, gap, cell, designs}) {
+  const A = pageW - 2 * margin,
+    B = pageH - 2 * margin,
+    {live, unplaced} = splitPlaceable(designs, A, B);
+  if (!live.length) return {pages: [], unplaced};
+  const radius = gap > 0 ? Math.ceil(gap / cell / 2) : 0,
+    gridWidth = Math.ceil(A / cell) + 2 * radius + 3,
+    grid = {
+      A,
+      B,
+      cell,
+      margin,
+      words: Math.ceil(gridWidth / 32) + 2,
+      rows: Math.ceil(B / cell) + 2 * radius + 3
+    },
+    shapes = buildShapes(live, cell, radius),
+    pages = [];
+  for (const copy of sortedCopies(live, shapes)) {
+    const shape = shapes.get(copy.id),
+      spot = placeOnExistingPage(pages, shape, grid) || placeOnNewPage(shape, grid);
+    if (!spot) return null;
+    if (!pages.includes(spot.page)) pages.push(spot.page);
+    stamp(spot, copy, shape, grid);
   }
   return {
     pages: pages.map(p => ({
@@ -179,8 +208,8 @@ const bottom = pages =>
   pages.length ? Math.max(0, ...pages[pages.length - 1].items.map(p => p.y + p.h)) : 0;
 
 /**
- * Calcule le plan classique (rectangles) ET le plan par contour, garde le meilleur : moins de pages d'abord, puis une dernière page
- * nettement moins remplie (au moins 2 % de la hauteur). À égalité on garde le classique : jamais pire qu'avant.
+ * Computes the classic (rectangle) plan AND the contour plan and keeps the better one: fewer pages first, then a
+ * clearly shorter last page (at least 2 % of the page height). On a tie the classic plan wins: never worse than before.
  */
 export function chooseBestPlan(opts) {
   const rect = planSheet(opts),

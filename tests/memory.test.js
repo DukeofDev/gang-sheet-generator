@@ -22,8 +22,8 @@ test('mémoire : une grande page compte pour sa file de lignes (une ligne ×4 oc
 });
 test("niveau : seuils selon la mémoire de l'appareil", () => {
   assert.equal(memoryLevel(100, 4), 'ok');
-  assert.equal(memoryLevel(900, 2), 'attention');
-  assert.equal(memoryLevel(2000, 2), 'trop');
+  assert.equal(memoryLevel(900, 2), 'heavy');
+  assert.equal(memoryLevel(2000, 2), 'veryHeavy');
   assert.equal(memoryLevel(900, 8), 'ok');
   assert.equal(memoryLevel(900, undefined), 'ok'); // inconnu : on suppose un ordinateur
 });

@@ -150,7 +150,7 @@ function parseTransform(text) {
 }
 
 /* ---------- chemins : segments absolus M L C Z ---------- */
-function arc(x0, y0, rx, ry, phi, largeArc, sweep, x, y, out) {
+function arc({x0, y0, rx, ry, phi, largeArc, sweep, x, y}, out) {
   if (rx === 0 || ry === 0 || (x0 === x && y0 === y)) {
     out.push(['L', x, y]);
     return;
@@ -340,7 +340,7 @@ function convertPath(d) {
           b = readArcFlag(),
           x = ox + num(),
           y = oy + num();
-        arc(cx, cy, rx, ry, ph, g, b, x, y, out);
+        arc({x0: cx, y0: cy, rx, ry, phi: ph, largeArc: g, sweep: b, x, y}, out);
         cx = x;
         cy = y;
         pc = pq = null;
@@ -405,6 +405,18 @@ const INHERITED_PROPS = [
   'stroke-dashoffset'
 ];
 const IGNORED_TAGS = new Set(['title', 'desc', 'metadata']);
+/** Presentation attributes the vector PDF path refuses, with the message key shown for each. */
+const UNSUPPORTED_ATTRIBUTE_KEYS = {
+  filter: 'svgPdf.filter',
+  mask: 'svgPdf.mask',
+  'clip-path': 'svgPdf.clipPath'
+};
+/** PDF path-painting operator for the given fill / stroke / even-odd combination. */
+function paintOperator(fill, stroke, evenOdd) {
+  if (fill && stroke) return evenOdd ? 'B*' : 'B';
+  if (fill) return evenOdd ? 'f*' : 'f';
+  return 'S';
+}
 const SHAPE_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
 
 function resolveStyle(el, parent) {
@@ -451,15 +463,9 @@ export function convertSvgToPdf(text) {
       }
       if (tag !== 'svg' && tag !== 'g' && !SHAPE_TAGS.has(tag)) refuse(t('svgPdf.tag', {tag}));
       if (tag === 'svg' && el !== rootNode) refuse(t('svgPdf.nestedSvg'));
-      for (const k of ['filter', 'mask', 'clip-path'])
-        if (el.attrs[k] !== undefined && el.attrs[k] !== 'none')
-          refuse(
-            k === 'filter' ? t('svgPdf.filter') : k === 'mask' ? t('svgPdf.mask') : t('svgPdf.clipPath')
-          );
+      for (const k of Object.keys(UNSUPPORTED_ATTRIBUTE_KEYS))
+        if (el.attrs[k] !== undefined && el.attrs[k] !== 'none') refuse(t(UNSUPPORTED_ATTRIBUTE_KEYS[k]));
       const p = resolveStyle(el, parent); // lit aussi le style (display, opacity, filtres)
-      for (const k of ['filter', 'mask', 'clip-path'])
-        if (el.attrs[k] !== undefined && el.attrs[k] !== 'none')
-          refuse(k === 'filter' ? 'filtre' : k === 'mask' ? 'masque (mask)' : t('svgPdf.clipPath'));
       if (String(el.attrs.display || '').trim() === 'none') return;
       const op = el.attrs.opacity !== undefined ? Math.min(1, Math.max(0, parseFloat(el.attrs.opacity))) : 1;
       if (!(op >= 0)) refuse(t('svgPdf.badOpacity'));
@@ -569,7 +575,7 @@ export function convertSvgToPdf(text) {
         }
       }
       const eo = p['fill-rule'] === 'evenodd';
-      L.push(fill && stroke ? (eo ? 'B*' : 'B') : fill ? (eo ? 'f*' : 'f') : 'S', 'Q');
+      L.push(paintOperator(fill, stroke, eo), 'Q');
       ops.push(L.join('\n'));
     };
     draw(rootNode, ID, {}, 1);

@@ -14,9 +14,10 @@ export function estimateExportMb({sprites, psd, pageW}) {
   if (!Number.isFinite(mo)) throw new Error(t('memory.missingSize'));
   return mo;
 }
-/** 'ok' | 'attention' | 'trop' selon la mémoire de l'appareil (Go, navigator.deviceMemory ; inconnue = ordinateur). */
+/** 'ok' | 'heavy' | 'veryHeavy' selon la mémoire de l'appareil (Go, navigator.deviceMemory ; inconnue = ordinateur). */
 export function memoryLevel(mo, deviceGb) {
   const go = deviceGb > 0 ? deviceGb : 8,
     budget = go * 1024 * 0.25; // on vise au plus ~un quart de la mémoire
-  return mo > budget * 2 ? 'trop' : mo > budget ? 'attention' : 'ok';
+  if (mo > budget * 2) return 'veryHeavy';
+  return mo > budget ? 'heavy' : 'ok';
 }

@@ -42,7 +42,7 @@ test('fond opaque non détouré : propose le détourage automatique', () => {
   assert.equal(p[0].action, 'cutout');
 });
 test('fond détecté et déjà retiré : info seulement', () => {
-  const p = listProblems({...base, background: 'retire'});
+  const p = listProblems({...base, background: 'removed'});
   assert.deepEqual(codes(p), ['background-removed']);
   assert.equal(p[0].severity, 'info');
 });
@@ -63,7 +63,7 @@ test('trop grand pour la feuille', () => {
   );
 });
 test("tri : graves d'abord, puis avertissements, puis infos", () => {
-  const p = listProblems({...base, srcPx: 500, background: 'retire', exactDuplicateOf: 'Loup'});
+  const p = listProblems({...base, srcPx: 500, background: 'removed', exactDuplicateOf: 'Loup'});
   assert.deepEqual(
     p.map(x => x.severity),
     ['bad', 'bad', 'info'].sort(

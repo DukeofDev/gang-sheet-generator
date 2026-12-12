@@ -40,6 +40,13 @@ const RULES = {
   bl: (f, w, h) => [f.y + h, f.x]
 };
 
+/** Lexicographic comparison of two equally long number arrays: negative when `a` sorts first. */
+function compareKeys(a, b) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  return 0;
+}
+
+/** Best free spot for rectangle `r` under a MaxRects rule (or null): lowest score, then upright, then top-left. */
 function find(page, r, gap, rule) {
   let best = null;
   const tries = [[r.w + gap, r.h + gap, false]];
@@ -47,16 +54,8 @@ function find(page, r, gap, rule) {
   for (const [iw, ih, rot] of tries)
     for (const f of page.free) {
       if (iw > f.w || ih > f.h) continue;
-      const s = RULES[rule](f, iw, ih);
-      if (
-        !best ||
-        s[0] < best.s[0] ||
-        (s[0] === best.s[0] &&
-          (s[1] < best.s[1] ||
-            (s[1] === best.s[1] &&
-              (rot < best.rot || (rot === best.rot && (f.y < best.y || (f.y === best.y && f.x < best.x)))))))
-      )
-        best = {s, x: f.x, y: f.y, iw, ih, rot};
+      const key = [...RULES[rule](f, iw, ih), rot ? 1 : 0, f.y, f.x];
+      if (!best || compareKeys(key, best.key) < 0) best = {key, x: f.x, y: f.y, iw, ih, rot};
     }
   return best;
 }
@@ -123,6 +122,11 @@ function packMany(live, A, B, gap) {
 }
 
 /** Un seul design : remplissage exact (le même qu'avant), page après page, bloc centré. */
+/** Packs the visible designs: nothing, one design (fast path) or several. */
+function packLive(live, A, B, gap) {
+  if (!live.length) return [];
+  return live.length === 1 ? packOne(live[0], A, B, gap) : packMany(live, A, B, gap);
+}
 function packOne(d, A, B, gap) {
   const cap = pack(A, B, d.w, d.h, gap, d.rotate);
   if (!cap.length) return [];
@@ -159,7 +163,7 @@ export function planSheet({pageW, pageH, margin, gap, designs}) {
     if (fits) live.push({...d, qty});
     else unplaced.push({id: d.id, count: qty, reason: 'too-large'});
   }
-  const raw = !live.length ? [] : live.length === 1 ? packOne(live[0], A, B, gap) : packMany(live, A, B, gap);
+  const raw = packLive(live, A, B, gap);
   const pages = raw.map(items => {
     items = items.map(p => ({...p, x: p.x + margin, y: p.y + margin})).sort((p, q) => p.y - q.y || p.x - q.x);
     return {items, fill: fillPercent(items, pageW, pageH)};

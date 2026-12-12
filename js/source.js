@@ -32,6 +32,11 @@ function makeWork(bmp) {
   return {W, H, d, bmp, clearRatio: clear / (W * H)};
 }
 
+/** Scale applied before tracing: small images are enlarged (up to 4x), very large ones reduced to 1500 px. */
+function traceScale(longSide) {
+  if (longSide < 900) return Math.min(4, 1100 / longSide);
+  return longSide > 1500 ? 1500 / longSide : 1;
+}
 export class Source {
   /** Exécuteur des calculs lourds (Worker), posé par l'application : async (type, charge) → résultat. */
   static runner = null;
@@ -241,7 +246,13 @@ export class Source {
       o = i * 4;
     if (d[o + 3] < 16) return;
     this.history.record(this.mask);
-    flood(this.wk, this.mask, [i], [d[o], d[o + 1], d[o + 2]], this.tolDist(), keep ? 1 : 0, this.contig);
+    flood(this.wk, this.mask, {
+      seeds: [i],
+      ref: [d[o], d[o + 1], d[o + 2]],
+      tol: this.tolDist(),
+      value: keep ? 1 : 0,
+      contig: this.contig
+    });
     this.manual++;
     this.maskChanged();
   }
@@ -274,7 +285,19 @@ export class Source {
       this.lock = new Uint8Array(this.wk.W * this.wk.H);
       for (let i = 0; i < this.lock.length; i++) if (d[i * 4 + 3] < 16) this.lock[i] = 1;
     }
-    if (stroke(this.mask, this.wk.W, this.wk.H, x0, y0, x1, y1, radius, erase ? 0 : 1, this.lock)) {
+    if (
+      stroke(this.mask, {
+        W: this.wk.W,
+        H: this.wk.H,
+        x0,
+        y0,
+        x1,
+        y1,
+        r: radius,
+        value: erase ? 0 : 1,
+        lock: this.lock
+      })
+    ) {
       this.maskVersion++;
       this._stroked = true;
     }
@@ -368,15 +391,11 @@ export class Source {
     return c;
   }
 
-  /** État du fond pour « À fixProblem » : 'transparent', 'opaque' (à détourer) ou 'retire' (détourage actif). */
+  /** État du fond pour « À fixProblem » : 'transparent', 'opaque' (à détourer) ou 'removed' (cutout active). */
   backgroundState() {
-    return this.kind === 'svg'
-      ? 'transparent'
-      : this.rmbg
-        ? 'retire'
-        : this.opaqueBackground
-          ? 'opaque'
-          : 'transparent';
+    if (this.kind === 'svg') return 'transparent';
+    if (this.rmbg) return 'removed';
+    return this.opaqueBackground ? 'opaque' : 'transparent';
   }
 
   /** Empreintes pour repérer les doublons : exacte (octets du fichier) et visuelle (64 bits). Calculées une seule fois. */
@@ -411,7 +430,7 @@ export class Source {
     await this.ensureWork();
     let c = trimmed(putRgba(buildCutData(this.wk, this.effectiveMask(), false), this.wk.W, this.wk.H));
     const L = Math.max(c.width, c.height),
-      s = L < 900 ? Math.min(4, 1100 / L) : L > 1500 ? 1500 / L : 1;
+      s = traceScale(L);
     if (s !== 1) c = resize(c, Math.max(1, Math.round(c.width * s)), Math.max(1, Math.round(c.height * s)));
     const id = c.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, c.width, c.height);
     const r = runner

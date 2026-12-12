@@ -29,7 +29,7 @@ export const planesOf = s => toPlanes(s.rgba, s.w, s.h);
 /** Aperçu réduit au quart (sens normal et tourné), avec le miroir. */
 const cache = new Map();
 /** Le design réduit à l'échelle de l'aperçu (miroir et contour compris). */
-async function renderSmallSprite(source, w, h, mirror, scale, bp, outline) {
+async function renderSmallSprite(source, w, h, {mirror, scale, bp, outline}) {
   const sw = Math.max(1, Math.round(w / scale)),
     sh = Math.max(1, Math.round(h / scale));
   let small = resize(await source.upright(w, h), sw, sh);
@@ -50,7 +50,7 @@ async function renderSmallSprite(source, w, h, mirror, scale, bp, outline) {
 /** Silhouette visible du design (contour compris), une cellule = `cell` pixels : sert au placement serré. */
 export async function silhouetteMask(source, w, h, mirror, cell, outline) {
   const bp = outline && outline.px > 0 ? Math.max(1, Math.round(outline.px / cell)) : 0,
-    c = await renderSmallSprite(source, w, h, mirror, cell, bp, outline);
+    c = await renderSmallSprite(source, w, h, {mirror, scale: cell, bp, outline});
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data,
     data = new Uint8Array(c.width * c.height);
   for (let i = 0; i < data.length; i++) data[i] = d[i * 4 + 3] >= 32 ? 1 : 0;
@@ -62,7 +62,7 @@ export async function previewSprites(source, w, h, mirror, scale, outline) {
     key = [source.version, mirror, scale, bp, bp ? outline.color.join(',') : ''].join(':'),
     hit = cache.get(slot);
   if (hit && hit.key === key) return hit;
-  const small = await renderSmallSprite(source, w, h, mirror, scale, bp, outline);
+  const small = await renderSmallSprite(source, w, h, {mirror, scale, bp, outline});
   const out = {key, up: small, rot: rotated(small)};
   cache.delete(slot);
   cache.set(slot, out);

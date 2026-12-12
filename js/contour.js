@@ -1,4 +1,4 @@
-// Contour (bordure) autour d'un design : blanc ou en couleur, épaisseur en mm. Pixels RGBA seulement.
+// Outline (border) around a design: white or coloured, thickness in mm. RGBA pixels only.
 const NAMED_COLORS = {
   white: [255, 255, 255],
   black: [0, 0, 0],
@@ -23,7 +23,7 @@ export function parseColor(t) {
 export const outlinePx = (mm, dpi) => (mm > 0 ? Math.round((mm / 25.4) * dpi) : 0);
 
 const INF = 1e20;
-/** Transformée en distance euclidienne au carré, 1D (Felzenszwalb). */
+/** 1-D squared Euclidean distance transform (Felzenszwalb). */
 function dt1(f, n, d, v, z) {
   let k = 0;
   v[0] = 0;
@@ -56,13 +56,11 @@ function dt1(f, n, d, v, z) {
   }
 }
 
-/** @returns {{rgba:Uint8ClampedArray, w:number, h:number}} image agrandie de px de chaque côté : contour lissé, design par-dessus. */
-export function addOutline(rgba, w, h, px, color) {
-  if (!(px > 0)) return {rgba, w, h};
+/** Squared distance, for every pixel of the enlarged image, to the nearest solid pixel of the design. */
+function squaredDistanceToDesign(rgba, w, h, px) {
   const W = w + 2 * px,
     H = h + 2 * px,
-    n = W * H,
-    g = new Float64Array(n);
+    g = new Float64Array(W * H);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const sx = x - px,
@@ -73,48 +71,50 @@ export function addOutline(rgba, w, h, px, color) {
   const m = Math.max(W, H),
     v = new Int32Array(m),
     z = new Float64Array(m + 1),
-    col = new Float64Array(H),
-    colD = new Float64Array(H);
+    line = new Float64Array(m),
+    transformed = new Float64Array(m);
   for (let x = 0; x < W; x++) {
-    for (let y = 0; y < H; y++) col[y] = g[y * W + x];
-    dt1(col, H, colD, v, z);
-    for (let y = 0; y < H; y++) g[y * W + x] = colD[y];
+    for (let y = 0; y < H; y++) line[y] = g[y * W + x];
+    dt1(line, H, transformed, v, z);
+    for (let y = 0; y < H; y++) g[y * W + x] = transformed[y];
   }
-  const row = new Float64Array(W),
-    rowD = new Float64Array(W);
   for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) row[x] = g[y * W + x];
-    dt1(row, W, rowD, v, z);
-    for (let x = 0; x < W; x++) g[y * W + x] = rowD[x];
+    for (let x = 0; x < W; x++) line[x] = g[y * W + x];
+    dt1(line, W, transformed, v, z);
+    for (let x = 0; x < W; x++) g[y * W + x] = transformed[x];
   }
-  const out = new Uint8ClampedArray(n * 4),
+  return g;
+}
+
+/**
+ * @returns {{rgba:Uint8ClampedArray, w:number, h:number}} the image enlarged by px on every side: smooth outline in
+ *   `color`, the design on top.
+ */
+export function addOutline(rgba, w, h, px, color) {
+  if (!(px > 0)) return {rgba, w, h};
+  const W = w + 2 * px,
+    H = h + 2 * px,
+    distance2 = squaredDistanceToDesign(rgba, w, h, px),
+    out = new Uint8ClampedArray(W * H * 4),
     [cr, cg, cb] = color;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
+      // ringAlpha: 1 up to px pixels from the design, then a one-pixel fade
       const i = y * W + x,
-        dist = Math.sqrt(g[i]),
-        ab = Math.min(1, Math.max(0, px + 1 - dist)); // 1 jusqu'à px pixels du design, puis dégradé d'un pixel
-      const sx = x - px,
+        ringAlpha = Math.min(1, Math.max(0, px + 1 - Math.sqrt(distance2[i]))),
+        sx = x - px,
         sy = y - px,
+        s = (sy * w + sx) * 4,
         inside = sx >= 0 && sx < w && sy >= 0 && sy < h,
+        designAlpha = inside ? rgba[s + 3] / 255 : 0,
+        alpha = designAlpha + ringAlpha * (1 - designAlpha);
+      if (alpha <= 0) continue;
+      const ringWeight = ringAlpha * (1 - designAlpha),
         o = i * 4;
-      let ad = 0,
-        r = 0,
-        gg = 0,
-        b = 0;
-      if (inside) {
-        const s = (sy * w + sx) * 4;
-        ad = rgba[s + 3] / 255;
-        r = rgba[s];
-        gg = rgba[s + 1];
-        b = rgba[s + 2];
-      }
-      const a = ad + ab * (1 - ad);
-      if (a <= 0) continue;
-      out[o] = (r * ad + cr * ab * (1 - ad)) / a;
-      out[o + 1] = (gg * ad + cg * ab * (1 - ad)) / a;
-      out[o + 2] = (b * ad + cb * ab * (1 - ad)) / a;
-      out[o + 3] = a * 255;
+      out[o] = ((inside ? rgba[s] : 0) * designAlpha + cr * ringWeight) / alpha;
+      out[o + 1] = ((inside ? rgba[s + 1] : 0) * designAlpha + cg * ringWeight) / alpha;
+      out[o + 2] = ((inside ? rgba[s + 2] : 0) * designAlpha + cb * ringWeight) / alpha;
+      out[o + 3] = alpha * 255;
     }
   return {rgba: out, w: W, h: H};
 }

@@ -19,45 +19,38 @@ function mask(d, w, h, f) {
     for (let x = 0; x < sw; x++) m[y * sw + x] = d[(y * f * w + x * f) * 4 + 3] >= ALPHA_SOLID ? 1 : 0;
   return {m, w: sw, h: sh};
 }
-/** Composantes connectées (4 voisins) : renvoie {label, aires}. */
+/** Connected components (4 neighbours): returns {label, areas}. */
 function components(m, w, h) {
   const label = new Int32Array(w * h),
     areas = [0],
     stack = new Int32Array(w * h);
+  let sp = 0,
+    id = 0;
+  const visit = q => {
+    if (!m[q] || label[q]) return;
+    label[q] = id;
+    stack[sp++] = q;
+  };
   for (let i = 0; i < m.length; i++) {
     if (!m[i] || label[i]) continue;
-    const id = areas.length;
-    let sp = 0,
-      area = 0;
-    stack[sp++] = i;
-    label[i] = id;
+    id = areas.length;
+    let area = 0;
+    visit(i);
     while (sp) {
-      const p = stack[--sp];
-      area++;
-      const x = p % w,
+      const p = stack[--sp],
+        x = p % w,
         y = (p - x) / w;
-      if (x > 0 && m[p - 1] && !label[p - 1]) {
-        label[p - 1] = id;
-        stack[sp++] = p - 1;
-      }
-      if (x < w - 1 && m[p + 1] && !label[p + 1]) {
-        label[p + 1] = id;
-        stack[sp++] = p + 1;
-      }
-      if (y > 0 && m[p - w] && !label[p - w]) {
-        label[p - w] = id;
-        stack[sp++] = p - w;
-      }
-      if (y < h - 1 && m[p + w] && !label[p + w]) {
-        label[p + w] = id;
-        stack[sp++] = p + w;
-      }
+      area++;
+      if (x > 0) visit(p - 1);
+      if (x < w - 1) visit(p + 1);
+      if (y > 0) visit(p - w);
+      if (y < h - 1) visit(p + w);
     }
     areas.push(area);
   }
   return {label, areas};
 }
-/** Pixels solides qui disparaissent après une ouverture k × k : les parties plus fines que k pixels. */
+/** Solid pixels that disappear after a k x k opening: the parts thinner than k pixels. */
 function thinPixels(m, w, h, k) {
   const e1 = new Uint8Array(m.length),
     e = new Uint8Array(m.length),
@@ -96,7 +89,7 @@ function thinPixels(m, w, h, k) {
 /**
  * @param {Uint8ClampedArray} d RGBA, @param {number} w @param {number} h
  * @param {{dpi:number, maxPx?:number, mm?:number}} o  dpi = DPI réel de l'image à la taille d'impression
- * @returns {{semiRatio:number, isoles:number, blancRatio:number, finRatio:number}}
+ * @returns {{semiRatio:number, isoles:number, whiteRatio:number, thinRatio:number}}
  */
 export function analyze(d, w, h, {dpi, maxPx = 4_000_000, mm = 0.3}) {
   let visible = 0,
@@ -114,7 +107,7 @@ export function analyze(d, w, h, {dpi, maxPx = 4_000_000, mm = 0.3}) {
       if (Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) >= WHITE) whites++;
     }
   }
-  if (!visible || !solidMask) return {semiRatio: 0, isolated: 0, blancRatio: 0, finRatio: 0};
+  if (!visible || !solidMask) return {semiRatio: 0, isolated: 0, whiteRatio: 0, thinRatio: 0};
   const f = w * h > maxPx ? Math.ceil(Math.sqrt((w * h) / maxPx)) : 1,
     {m, w: sw, h: sh} = mask(d, w, h, f);
   const {areas} = components(m, sw, sh),
@@ -125,8 +118,8 @@ export function analyze(d, w, h, {dpi, maxPx = 4_000_000, mm = 0.3}) {
   let solidCount = 0;
   for (let i = 0; i < m.length; i++) solidCount += m[i];
   const k = minPx(dpi / f, mm),
-    finRatio = solidCount ? thinPixels(m, sw, sh, k) / solidCount : 0;
-  return {semiRatio: semiTransparent / visible, isolated, blancRatio: whites / solidMask, finRatio};
+    thinRatio = solidCount ? thinPixels(m, sw, sh, k) / solidCount : 0;
+  return {semiRatio: semiTransparent / visible, isolated, whiteRatio: whites / solidMask, thinRatio};
 }
 
 /** Alpha tout ou rien : sous le seuil → transparent, sinon opaque. Renvoie le nombre de pixels changés. */

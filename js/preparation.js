@@ -3,6 +3,13 @@ import {t} from './i18n.js';
 import {pngFileName, svgFileName, sheetFileName, mockupFileName, listingFileName} from './file-names.js';
 import {MODES} from './prefs.js';
 
+/** Text of the "mirror" check: does the mirror setting match what the print mode needs? */
+function mirrorCheckText(matches, mode) {
+  const keys = matches
+    ? {true: 'preparation.mirrorOn', false: 'preparation.noMirror'}
+    : {true: 'preparation.enableMirror', false: 'preparation.mirrorUseless'};
+  return t(keys[mode.mirror], {label: mode.label});
+}
 /**
  * @param {{designs:number, exemplaires:number, pages:number, aDetourer:number, dpiBas:number, tropGrands:number,
  *   mode:string, mirror:boolean, nomPack:string}} s
@@ -56,13 +63,7 @@ export function checklist(s) {
       id: 'miroir',
       ok: mirrorMatches,
       screen: 'sheet',
-      text: mirrorMatches
-        ? mode.mirror
-          ? t('preparation.mirrorOn', {label: mode.label})
-          : t('preparation.noMirror', {label: mode.label})
-        : mode.mirror
-          ? t('preparation.enableMirror', {label: mode.label})
-          : t('preparation.mirrorUseless', {label: mode.label})
+      text: mirrorCheckText(mirrorMatches, mode)
     },
     {
       id: 'nom',

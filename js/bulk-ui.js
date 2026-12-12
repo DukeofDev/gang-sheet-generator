@@ -133,7 +133,8 @@ export function initLot(api) {
   };
   const currentValue = () => {
     const l = selectedList();
-    return l.length ? (panel === 'w' ? l[0].widthIn : l[0].qty) : 0;
+    if (!l.length) return 0;
+    return panel === 'w' ? l[0].widthIn : l[0].qty;
   };
   const stepBy = d => {
     const n = currentValue() + d * (panel === 'w' ? 0.1 : 1),

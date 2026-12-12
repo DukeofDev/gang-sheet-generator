@@ -14,10 +14,7 @@ export async function buildPdfRows(
   width,
   height,
   getRow,
-  dpi = 300,
-  yieldNow = async () => false,
-  cutPaths = [],
-  vectors = null
+  {dpi = 300, yieldNow = async () => false, cutPaths = [], vectors = null} = {}
 ) {
   const rgb = deflater(),
     alpha = deflater(),

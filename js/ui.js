@@ -34,7 +34,10 @@ export const buzz = (ms = 12) => {
 const mq = window.matchMedia
   ? window.matchMedia('(prefers-color-scheme: dark)')
   : {matches: false, addEventListener() {}};
-const schemeNow = () => (prefs.scheme === 'auto' ? (mq.matches ? 'dark' : 'light') : prefs.scheme);
+function schemeNow() {
+  if (prefs.scheme !== 'auto') return prefs.scheme;
+  return mq.matches ? 'dark' : 'light';
+}
 function applyTheme() {
   const s = schemeNow(),
     k = tokens(prefs.theme, s),

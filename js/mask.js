@@ -1,11 +1,11 @@
-// Détourage : masque (1 = on garde, 0 = transparent) calculé à partir des pixels RGBA d'une image.
-// `img` = {d: Uint8ClampedArray RGBA, W, H}. Aucune dépendance au navigateur.
+// Cutout: mask (1 = keep, 0 = transparent) computed from the RGBA pixels of an image.
+// `img` = {d: Uint8ClampedArray RGBA, W, H}. No browser dependency.
 
 /**
- * Marque en `value` les pixels dont la couleur est proche de `ref` (distance RGB <= tol).
- * contig = true : seulement les pixels connectés aux points de départ `seeds` ; sinon toute l'image.
+ * Sets to `value` the pixels whose colour is close to `ref` (RGB distance <= tol).
+ * contig = true: only the pixels connected to the starting points `seeds`; otherwise the whole image.
  */
-export function flood(img, m, seeds, ref, tol, value, contig) {
+export function flood(img, m, {seeds, ref, tol, value, contig}) {
   const {d, W, H} = img,
     n = W * H,
     t2 = tol * tol,
@@ -27,35 +27,24 @@ export function flood(img, m, seeds, ref, tol, value, contig) {
   const seen = new Uint8Array(n),
     st = new Int32Array(n);
   let sp = 0;
-  for (const s of seeds)
-    if (!seen[s] && hit(s)) {
-      seen[s] = 1;
-      st[sp++] = s;
-    }
+  const visit = q => {
+    if (seen[q] || !hit(q)) return;
+    seen[q] = 1;
+    st[sp++] = q;
+  };
+  for (const s of seeds) visit(s);
   while (sp) {
     const p = st[--sp],
       x = p % W;
     m[p] = value;
-    if (x > 0 && !seen[p - 1] && hit(p - 1)) {
-      seen[p - 1] = 1;
-      st[sp++] = p - 1;
-    }
-    if (x < W - 1 && !seen[p + 1] && hit(p + 1)) {
-      seen[p + 1] = 1;
-      st[sp++] = p + 1;
-    }
-    if (p >= W && !seen[p - W] && hit(p - W)) {
-      seen[p - W] = 1;
-      st[sp++] = p - W;
-    }
-    if (p < n - W && !seen[p + W] && hit(p + W)) {
-      seen[p + W] = 1;
-      st[sp++] = p + W;
-    }
+    if (x > 0) visit(p - 1);
+    if (x < W - 1) visit(p + 1);
+    if (p >= W) visit(p - W);
+    if (p < n - W) visit(p + W);
   }
 }
 
-/** Fond automatique : couleur dominante du pourtour, retirée de proche en proche depuis les bords. */
+/** Automatic background: the dominant colour of the outline, removed step by step from the borders. */
 export function autoMask(img, tol) {
   const {d, W, H} = img,
     n = W * H,
@@ -88,7 +77,13 @@ export function autoMask(img, tol) {
   if (isOpaque < seeds.length * 0.3) return m; // le fond est déjà transparent
   let best = null;
   for (const e of bins.values()) if (!best || e[0] > best[0]) best = e;
-  flood(img, m, seeds, [best[1] / best[0], best[2] / best[0], best[3] / best[0]], tol, 0, true);
+  flood(img, m, {
+    seeds,
+    ref: [best[1] / best[0], best[2] / best[0], best[3] / best[0]],
+    tol,
+    value: 0,
+    contig: true
+  });
   return m;
 }
 

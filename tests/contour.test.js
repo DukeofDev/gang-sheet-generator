@@ -130,21 +130,16 @@ test("découpe : coordonnées dans l'image d'origine même si on analyse en réd
 /* ---- PDF ---- */
 test("PDF : lignes de découpe en couleur d'accompagnement CutContour, y inversé, sans toucher l'image", async () => {
   const row = new Uint8Array(40 * 4).fill(255);
-  const withoutCuts = await buildPdfRows(40, 40, () => row, 300),
-    withCuts = await buildPdfRows(
-      40,
-      40,
-      () => row,
-      300,
-      async () => false,
-      [
+  const withoutCuts = await buildPdfRows(40, 40, () => row),
+    withCuts = await buildPdfRows(40, 40, () => row, {
+      cutPaths: [
         [
           [10, 10],
           [30, 10],
           [30, 20]
         ]
       ]
-    );
+    });
   const t = Buffer.from(await withCuts.arrayBuffer()).toString('latin1');
   assert.match(t, /\/Separation \/CutContour \/DeviceCMYK/);
   assert.match(t, /\/CS0 CS 1 SCN/);

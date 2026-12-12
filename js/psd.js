@@ -1,4 +1,4 @@
-// Écriture PSD (RVB 8 bits, transparence, un calque par design) et RLE PackBits.
+// PSD writer (8-bit RGB, transparency, one layer per design) and PackBits RLE.
 import {DPI} from './units.js';
 
 class Bytes {
@@ -48,7 +48,7 @@ function packRow(src, start, n, out, o) {
   return o;
 }
 
-/** RLE PackBits d'un plan w × h : octets par ligne (2 octets/ligne) + données. */
+/** PackBits RLE of a w x h plane: byte count per row (2 bytes per row) + data. */
 export function rle(plane, w, h) {
   const counts = new Uint8Array(h * 2),
     data = new Uint8Array(h * (w + Math.ceil(w / 128) + 1));
@@ -62,7 +62,7 @@ export function rle(plane, w, h) {
   return {counts, data: data.slice(0, o)};
 }
 
-/** RGBA entrelacé -> 4 plans {w, h, p:[R,G,B,A]}. */
+/** Interleaved RGBA -> 4 planes {w, h, p:[R,G,B,A]}. */
 export function toPlanes(rgba, w, h) {
   const n = w * h,
     p = [0, 1, 2, 3].map(() => new Uint8Array(n));
@@ -70,57 +70,43 @@ export function toPlanes(rgba, w, h) {
   return {w, h, p};
 }
 
-/**
- * @param items [{x, y, sprite:{w,h,p:[R,G,B,A]}, name?}] ; des copies peuvent partager le même sprite (calculé une seule fois)
- * @returns Blob image/vnd.adobe.photoshop (300 DPI)
- */
-function* buildPsdChunks(pageW, pageH, items) {
-  const cache = new Map();
-  const encoded = s => {
-    if (!cache.has(s)) {
-      const layer = [3, 0, 1, 2].map(k => {
-        const e = rle(s.p[k], s.w, s.h);
-        return [new Uint8Array([0, 1]), e.counts, e.data];
-      });
-      cache.set(s, {layer, len: layer.map(parts => parts.reduce((t, x) => t + x.length, 0))});
-    }
-    return cache.get(s);
+/** RLE-encoded channels of a sprite (alpha first, then R, G, B) and the byte length of each. */
+function encodeSprite(sprite) {
+  const channelParts = [3, 0, 1, 2].map(k => {
+    const e = rle(sprite.p[k], sprite.w, sprite.h);
+    return [new Uint8Array([0, 1]), e.counts, e.data];
+  });
+  return {
+    channelParts,
+    lengths: channelParts.map(parts => parts.reduce((total, part) => total + part.length, 0))
   };
-  const records = [],
-    channels = [];
-  let channelBytes = 0;
-  for (let i = 0; i < items.length; i++) {
-    const it = items[i],
-      s = it.sprite,
-      v = encoded(s),
-      b = new Bytes();
-    b.u32(it.y)
-      .u32(it.x)
-      .u32(it.y + s.h)
-      .u32(it.x + s.w)
-      .u16(4);
-    [65535, 0, 1, 2].forEach((id, k) => {
-      b.u16(id).u32(v.len[k]);
-      channelBytes += v.len[k];
-    });
-    b.str('8BIMnorm').u8(255).u8(0).u8(0).u8(0);
-    const name = (it.name || 'Design ' + String(i + 1).padStart(3, '0')).slice(0, 60);
-    const nameLen = Math.ceil((name.length + 1) / 4) * 4;
-    b.u32(8 + nameLen)
-      .u32(0)
-      .u32(0)
-      .u8(name.length)
-      .str(name);
-    for (let k = name.length + 1; k < nameLen; k++) b.u8(0);
-    records.push(b.done());
-    for (const parts of v.layer) channels.push(...parts);
-    yield;
-  }
-  let layerLen = 2 + records.reduce((t, r) => t + r.length, 0) + channelBytes;
-  const pad = (4 - (layerLen % 4)) % 4;
-  layerLen += pad;
+}
 
-  const head = new Bytes()
+/** Layer record of one design: bounds, channel table, blend mode and the padded Pascal-style layer name. */
+function layerRecord(item, index, encoded) {
+  const sprite = item.sprite,
+    b = new Bytes();
+  b.u32(item.y)
+    .u32(item.x)
+    .u32(item.y + sprite.h)
+    .u32(item.x + sprite.w)
+    .u16(4);
+  [65535, 0, 1, 2].forEach((id, k) => b.u16(id).u32(encoded.lengths[k]));
+  b.str('8BIMnorm').u8(255).u8(0).u8(0).u8(0);
+  const name = (item.name || 'Design ' + String(index + 1).padStart(3, '0')).slice(0, 60),
+    nameLen = Math.ceil((name.length + 1) / 4) * 4;
+  b.u32(8 + nameLen)
+    .u32(0)
+    .u32(0)
+    .u8(name.length)
+    .str(name);
+  for (let k = name.length + 1; k < nameLen; k++) b.u8(0);
+  return b.done();
+}
+
+/** File header, image resources (300 DPI) and the sizes opening the layer section. */
+function psdHeader(pageW, pageH, layerLen, layerCount) {
+  return new Bytes()
     .str('8BPS')
     .u16(1)
     .u32(0)
@@ -144,72 +130,117 @@ function* buildPsdChunks(pageW, pageH, items) {
     .u16(1)
     .u32(4 + layerLen + 4)
     .u32(layerLen)
-    .u16(65536 - items.length)
+    .u16(65536 - layerCount)
     .done();
+}
 
-  /* Image composite : couleurs fusionnées sur blanc + canal alpha, calculé ligne par ligne
-     (pas de plan géant en mémoire : les grandes feuilles restent possibles). */
-  const counts = [0, 1, 2, 3].map(() => new Uint8Array(pageH * 2)),
-    blobs = [[], [], [], []],
-    acc = [[], [], [], []],
-    accLen = [0, 0, 0, 0];
-  const rowBuf = new Uint8Array(pageW + Math.ceil(pageW / 128) + 2),
-    rows = [0, 1, 2, 3].map(() => new Uint8Array(pageW));
-  const byY = items.slice().sort((p, q) => p.y - q.y);
-  for (let y = 0; y < pageH; y++) {
-    rows[0].fill(255);
-    rows[1].fill(255);
-    rows[2].fill(255);
-    rows[3].fill(0);
-    for (const it of byY) {
-      const sp = it.sprite;
-      if (it.y > y) break;
-      if (y >= it.y + sp.h) continue;
-      const q0 = (y - it.y) * sp.w;
-      for (let x = 0; x < sp.w; x++) {
-        const q = q0 + x,
-          d = it.x + x,
-          al = sp.p[3][q];
-        for (let k = 0; k < 3; k++) rows[k][d] = Math.round((sp.p[k][q] * al) / 255 + 255 - al);
-        rows[3][d] = al;
-      }
-    }
-    if ((y & 63) === 63) yield;
-    for (let k = 0; k < 4; k++) {
-      const len = packRow(rows[k], 0, pageW, rowBuf, 0);
-      counts[k][y * 2] = len >> 8;
-      counts[k][y * 2 + 1] = len & 255;
-      acc[k].push(rowBuf.slice(0, len));
-      accLen[k] += len;
-      if (accLen[k] > 4194304) {
-        blobs[k].push(new Blob(acc[k]));
-        acc[k] = [];
-        accLen[k] = 0;
-      }
+/** Composites row y of the page into rows[0..3]: colours merged on white, then the alpha channel. */
+function compositeRow(rows, sortedItems, y) {
+  rows[0].fill(255);
+  rows[1].fill(255);
+  rows[2].fill(255);
+  rows[3].fill(0);
+  for (const item of sortedItems) {
+    const sprite = item.sprite;
+    if (item.y > y) break;
+    if (y >= item.y + sprite.h) continue;
+    const rowStart = (y - item.y) * sprite.w;
+    for (let x = 0; x < sprite.w; x++) {
+      const q = rowStart + x,
+        d = item.x + x,
+        alpha = sprite.p[3][q];
+      for (let k = 0; k < 3; k++) rows[k][d] = Math.round((sprite.p[k][q] * alpha) / 255 + 255 - alpha);
+      rows[3][d] = alpha;
     }
   }
-  for (let k = 0; k < 4; k++) if (acc[k].length) blobs[k].push(new Blob(acc[k]));
+}
+
+/** Collects the RLE rows of the composite image, flushing every 4 MB into a Blob to keep memory low. */
+class CompositeWriter {
+  constructor(pageW, pageH) {
+    this.pageW = pageW;
+    this.counts = [0, 1, 2, 3].map(() => new Uint8Array(pageH * 2));
+    this.blobs = [[], [], [], []];
+    this.pending = [[], [], [], []];
+    this.pendingBytes = [0, 0, 0, 0];
+    this.rowBuf = new Uint8Array(pageW + Math.ceil(pageW / 128) + 2);
+  }
+  addRow(y, rows) {
+    for (let k = 0; k < 4; k++) {
+      const len = packRow(rows[k], 0, this.pageW, this.rowBuf, 0);
+      this.counts[k][y * 2] = len >> 8;
+      this.counts[k][y * 2 + 1] = len & 255;
+      this.pending[k].push(this.rowBuf.slice(0, len));
+      this.pendingBytes[k] += len;
+      if (this.pendingBytes[k] > 4194304) this.flush(k);
+    }
+  }
+  flush(k) {
+    if (!this.pending[k].length) return;
+    this.blobs[k].push(new Blob(this.pending[k]));
+    this.pending[k] = [];
+    this.pendingBytes[k] = 0;
+  }
+  finish() {
+    for (let k = 0; k < 4; k++) this.flush(k);
+    return {counts: this.counts, blobs: this.blobs.flat()};
+  }
+}
+
+/**
+ * @param items [{x, y, sprite:{w,h,p:[R,G,B,A]}, name?}]; copies may share the same sprite (encoded only once)
+ * @returns Blob image/vnd.adobe.photoshop (300 DPI)
+ */
+function* buildPsdChunks(pageW, pageH, items) {
+  const cache = new Map(),
+    records = [],
+    channels = [];
+  let channelBytes = 0;
+  for (let i = 0; i < items.length; i++) {
+    const sprite = items[i].sprite;
+    if (!cache.has(sprite)) cache.set(sprite, encodeSprite(sprite));
+    const encoded = cache.get(sprite);
+    records.push(layerRecord(items[i], i, encoded));
+    channelBytes += encoded.lengths.reduce((total, len) => total + len, 0);
+    for (const parts of encoded.channelParts) channels.push(...parts);
+    yield;
+  }
+  let layerLen = 2 + records.reduce((total, r) => total + r.length, 0) + channelBytes;
+  const pad = (4 - (layerLen % 4)) % 4;
+  layerLen += pad;
+
+  // Composite image: colours merged on white + alpha channel, computed row by row
+  // (no giant plane in memory, so very large sheets stay possible).
+  const writer = new CompositeWriter(pageW, pageH),
+    rows = [0, 1, 2, 3].map(() => new Uint8Array(pageW)),
+    sortedItems = items.slice().sort((p, q) => p.y - q.y);
+  for (let y = 0; y < pageH; y++) {
+    compositeRow(rows, sortedItems, y);
+    if ((y & 63) === 63) yield;
+    writer.addRow(y, rows);
+  }
+  const composite = writer.finish();
   return new Blob(
     [
-      head,
+      psdHeader(pageW, pageH, layerLen, items.length),
       ...records,
       ...channels,
       new Uint8Array(pad),
       new Uint8Array(4),
       new Uint8Array([0, 1]),
-      ...counts,
-      ...blobs.flat()
+      ...composite.counts,
+      ...composite.blobs
     ],
     {type: 'image/vnd.adobe.photoshop'}
   );
 }
 
-/** Version directe : tout d'un coup. */
+/** Direct version: everything at once. */
 export function buildPSD(pageW, pageH, items) {
   const g = buildPsdChunks(pageW, pageH, items);
   for (let r = g.next(); ; r = g.next()) if (r.done) return r.value;
 }
-/** Même fichier, en rendant la main au navigateur de temps en temps (`cede` : async () => bool). */
+/** Same file, handing control back to the browser from time to time (`yieldNow`: async () => bool). */
 export async function buildPSDAsync(pageW, pageH, items, yieldNow) {
   const g = buildPsdChunks(pageW, pageH, items);
   for (let r = g.next(); ; r = g.next()) {

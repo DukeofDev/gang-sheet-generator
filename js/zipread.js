@@ -19,51 +19,65 @@ export function isZipImage(entryPath) {
   return /\.(png|jpe?g|webp|svg)$/i.test(name);
 }
 
+/** Index of the "end of central directory" record (searched from the end), or -1. */
+function findEndOfDirectory(view, length) {
+  for (let i = length - 22; i >= Math.max(0, length - 22 - 65535); i--)
+    if (view.getUint32(i, true) === 0x06054b50) return i;
+  return -1;
+}
+
+/** Reads one central-directory entry at offset p. */
+function readDirectoryEntry(view, bytes, p) {
+  if (p + 46 > bytes.length || view.getUint32(p, true) !== 0x02014b50)
+    throw new Error(t('zipread.damagedDirectory'));
+  const nameLength = view.getUint16(p + 28, true),
+    extraLength = view.getUint16(p + 30, true),
+    commentLength = view.getUint16(p + 32, true);
+  return {
+    method: view.getUint16(p + 10, true),
+    crc: view.getUint32(p + 16, true),
+    compressedSize: view.getUint32(p + 20, true),
+    size: view.getUint32(p + 24, true),
+    localOffset: view.getUint32(p + 42, true),
+    name: dec.decode(bytes.subarray(p + 46, p + 46 + nameLength)),
+    next: p + 46 + nameLength + extraLength + commentLength
+  };
+}
+
+/** Extracts and verifies the data of one entry (stored or deflated). */
+async function readEntryData(view, bytes, entry, inflate) {
+  const {localOffset: local, name, method, crc, size, compressedSize} = entry;
+  if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50)
+    throw new Error(t('zipread.damagedEntry', {name}));
+  const dataStart = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true),
+    raw = bytes.subarray(dataStart, dataStart + compressedSize);
+  if (method !== 0 && method !== 8) throw new Error(t('zipread.unsupportedCompression', {name}));
+  const data = method === 0 ? raw.slice() : await inflate(raw);
+  if (data.length !== size || crc32(data) !== crc) throw new Error(t('zipread.corrupt', {name}));
+  return data;
+}
+
 /**
- * @param {Uint8Array} octets contenu du .zip
- * @param {(Uint8Array) => Promise<Uint8Array>} inflate décompression deflate brute (injectable pour les tests)
- * @returns {Promise<{name: string, data: Uint8Array}[]>} les fichiers (sans les dossiers)
+ * @param {Uint8Array} bytes content of the .zip
+ * @param {(Uint8Array) => Promise<Uint8Array>} inflate raw deflate decompression (injectable for tests)
+ * @returns {Promise<{name: string, data: Uint8Array}[]>} the files (folders excluded)
  */
 export async function readZip(bytes, inflate = inflateWithBrowser) {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let eocdIndex = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--)
-    if (v.getUint32(i, true) === 0x06054b50) {
-      eocdIndex = i;
-      break;
-    }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+    eocdIndex = findEndOfDirectory(view, bytes.length);
   if (eocdIndex < 0) throw new Error(t('zipread.notReadable'));
-  const n = v.getUint16(eocdIndex + 10, true);
-  let p = v.getUint32(eocdIndex + 16, true);
-  if (n === 0xffff || p === 0xffffffff) throw new Error(t('zipread.tooBigOrZip64'));
-  const out = [];
+  const count = view.getUint16(eocdIndex + 10, true);
+  let p = view.getUint32(eocdIndex + 16, true);
+  if (count === 0xffff || p === 0xffffffff) throw new Error(t('zipread.tooBigOrZip64'));
+  const files = [];
   let total = 0;
-  for (let k = 0; k < n; k++) {
-    if (p + 46 > bytes.length || v.getUint32(p, true) !== 0x02014b50)
-      throw new Error(t('zipread.damagedDirectory'));
-    const method = v.getUint16(p + 10, true),
-      crc = v.getUint32(p + 16, true),
-      compressedSize = v.getUint32(p + 20, true),
-      size = v.getUint32(p + 24, true);
-    const ln = v.getUint16(p + 28, true),
-      le = v.getUint16(p + 30, true),
-      lc = v.getUint16(p + 32, true),
-      local = v.getUint32(p + 42, true);
-    const name = dec.decode(bytes.subarray(p + 46, p + 46 + ln));
-    p += 46 + ln + le + lc;
-    if (name.endsWith('/')) continue;
-    total += size;
+  for (let k = 0; k < count; k++) {
+    const entry = readDirectoryEntry(view, bytes, p);
+    p = entry.next;
+    if (entry.name.endsWith('/')) continue;
+    total += entry.size;
     if (total > MAX_BYTES) throw new Error(t('zipread.tooMuchData'));
-    if (local + 30 > bytes.length || v.getUint32(local, true) !== 0x04034b50)
-      throw new Error(t('zipread.damagedEntry', {name}));
-    const dataStart = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
-    const raw = bytes.subarray(dataStart, dataStart + compressedSize);
-    let data;
-    if (method === 0) data = raw.slice();
-    else if (method === 8) data = await inflate(raw);
-    else throw new Error(t('zipread.unsupportedCompression', {name}));
-    if (data.length !== size || crc32(data) !== crc) throw new Error(t('zipread.corrupt', {name}));
-    out.push({name, data});
+    files.push({name: entry.name, data: await readEntryData(view, bytes, entry, inflate)});
   }
-  return out;
+  return files;
 }

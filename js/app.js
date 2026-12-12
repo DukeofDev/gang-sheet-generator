@@ -227,6 +227,11 @@ async function openEditor(id) {
   uiOpenEditor();
 }
 
+/** Text of the DPI badge on a design card. */
+function dpiBadgeText(info, sizeIsValid) {
+  if (info.vector) return t('card.vector');
+  return sizeIsValid ? info.dpi + ' DPI' : t('card.invalidSize');
+}
 function itemEl(e) {
   const li = document.createElement('li');
   li.className = 'item';
@@ -332,13 +337,13 @@ function refreshItem(e) {
   li.querySelector('.chip.fmt').textContent = formatOf(s);
   const b = li.querySelector('.dpi');
   b.className = 'dpi ' + info.level;
-  b.textContent = info.vector ? t('card.vector') : ok ? info.dpi + ' DPI' : t('card.invalidSize');
+  b.textContent = dpiBadgeText(info, ok);
   b.title = info.vector ? t('card.resizedLossless') : t('card.maxAt300', {max: fmt(info.maxIn)});
   const st = li.querySelector('.chip.st'),
     isOpaque = s.backgroundState() === 'opaque';
   st.className = 'chip st ' + (isOpaque ? 'warn' : 'ok');
   st.textContent = isOpaque ? t('card.needsCutout') : t('card.ready');
-  st.title = s.backgroundState() === 'retire' ? t('card.backgroundRemovedAuto') : '';
+  st.title = s.backgroundState() === 'removed' ? t('card.backgroundRemovedAuto') : '';
   li.querySelector('canvas.th').classList.toggle(
     'solid',
     s.kind === 'raster' && !s.rmbg && !!s.opaqueBackground
@@ -535,7 +540,8 @@ function applySettings(st) {
   syncControls();
 }
 function showSaved(r) {
-  $('saved').textContent = r.paused ? '' : r.ok ? t('save.saved') : t('save.notSaved');
+  const savedText = r.ok ? t('save.saved') : t('save.notSaved');
+  $('saved').textContent = r.paused ? '' : savedText;
   $('saved').title = r.ok ? t('save.projectSavedOnDevice') : t('save.autosaveFailed', {error: r.error});
   if (r.ok && !r.paused && navigator.storage && navigator.storage.persist)
     navigator.storage.persist().catch(() => {});
@@ -1337,19 +1343,27 @@ function syncSize() {
     info = dpiInfo({srcPx: s.srcPx, inches: eq, vector: svg});
   $('dpiexp').textContent = svg
     ? t('editor.vectorNoLoss')
-    : fmt(s.srcPx) +
-      ' px ÷ ' +
-      inch(eq) +
-      ' = ' +
-      info.dpi +
-      ' DPI' +
-      (info.level === 'bad'
-        ? t('editor.tooBlurry', {max: fmt(info.maxIn)})
-        : info.level === 'warn'
-          ? t('editor.below300')
-          : t('editor.sharp'));
+    : fmt(s.srcPx) + ' px ÷ ' + inch(eq) + ' = ' + info.dpi + ' DPI' + dpiVerdict(info);
   $('maxdpi').hidden = svg;
   $('edlabel').textContent = dims(e.widthIn, px.h / DPI) + ' · ×' + e.qty;
+}
+/** Short verdict printed after the DPI figure in the editor. */
+function dpiVerdict(info) {
+  if (info.level === 'bad') return t('editor.tooBlurry', {max: fmt(info.maxIn)});
+  if (info.level === 'warn') return t('editor.below300');
+  return t('editor.sharp');
+}
+/** Aspect-ratio line of the Format panel. */
+function ratioText(ratio) {
+  if (ratio >= 0.98 && ratio <= 1.02) return t('editor.square');
+  if (ratio > 1) return t('editor.ratioWide', {ratio: fmt(Math.round(ratio * 100) / 100)});
+  return t('editor.ratioTall', {ratio: fmt(Math.round(100 / ratio) / 100)});
+}
+/** Background line of the Format panel. */
+function backgroundText(source) {
+  if (source.kind === 'svg') return t('info.transparent');
+  if (source.rmbg) return t('editor.removedOriginalIntact');
+  return source.opaqueBackground ? t('editor.solidNeedsCutout') : t('info.transparent');
 }
 /** Panneau Format : informations sur la source et téléchargements de cette image seule. */
 function fillFormat(e) {
@@ -1376,24 +1390,8 @@ function fillFormat(e) {
         ' px'
     );
   const r = s.ratio;
-  add(
-    t('info.proportions'),
-    r >= 0.98 && r <= 1.02
-      ? t('editor.square')
-      : r > 1
-        ? t('editor.ratioWide', {ratio: fmt(Math.round(r * 100) / 100)})
-        : t('editor.ratioTall', {ratio: fmt(Math.round(100 / r) / 100)})
-  );
-  add(
-    t('info.background'),
-    s.kind === 'svg'
-      ? t('info.transparent')
-      : s.rmbg
-        ? t('editor.removedOriginalIntact')
-        : s.opaqueBackground
-          ? t('editor.solidNeedsCutout')
-          : t('info.transparent')
-  );
+  add(t('info.proportions'), ratioText(r));
+  add(t('info.background'), backgroundText(s));
   $('dlsvg').hidden = !(s.kind === 'svg' || s.traced);
 }
 function vectorUi(s) {
@@ -1987,8 +1985,8 @@ function updateMemoryWarning() {
     n = memoryLevel(mo, navigator.deviceMemory);
   if (n === 'ok') return;
   el.hidden = false;
-  el.classList.toggle('trop', n === 'trop');
-  el.textContent = t(n === 'trop' ? 'memwarn.veryHeavy' : 'memwarn.heavy', {
+  el.classList.toggle('very-heavy', n === 'veryHeavy');
+  el.textContent = t(n === 'veryHeavy' ? 'memwarn.veryHeavy' : 'memwarn.heavy', {
     mb: Math.round(mo),
     psdTip: $('outpsd').checked ? t('memwarn.untickPsd') : ''
   });
@@ -2314,7 +2312,7 @@ const vectorReport = () => {
   );
 };
 /** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
-async function sheetFile(v, sprites, planes, n, kind, baseName, yieldNow) {
+async function sheetFile(v, sprites, planes, {n, kind, baseName, yieldNow}) {
   const {W, H} = sheetPx(v.sh),
     pg = v.plan.pages[n];
   const placed = pg.items.map(it => {
@@ -2385,7 +2383,7 @@ async function sheetFile(v, sprites, planes, n, kind, baseName, yieldNow) {
       for (const poly of polysCache.get(s)) cuts.push(poly.map(([x, y]) => [it.x + x, it.y + y]));
       await yieldNow();
     }
-  return {name, blob: await buildPdfRows(W, H, rows, DPI, yieldNow, cuts, vectors)};
+  return {name, blob: await buildPdfRows(W, H, rows, {dpi: DPI, yieldNow, cutPaths: cuts, vectors})};
 }
 const exportName = v => {
   const p = $('pack').value.trim();
@@ -2425,7 +2423,7 @@ $('go').addEventListener('click', async () => {
             update(label, i, total);
             say(label + '…');
             await pause(40);
-            const f = await sheetFile(v, sprites, planes, n, kind, pk, yieldNow);
+            const f = await sheetFile(v, sprites, planes, {n, kind, baseName: pk, yieldNow});
             await saveFile(f.blob, f.name);
             done.push(f.name + ' (' + mo(f.blob) + ')');
             i++;
@@ -2436,12 +2434,11 @@ $('go').addEventListener('click', async () => {
       },
       {total}
     );
+    const cancelledText = done.length
+      ? t('export.savedBeforeCancel', {count: done.length})
+      : t('export.cancelledNoFile');
     say(
-      r === null
-        ? done.length
-          ? t('export.savedBeforeCancel', {count: done.length})
-          : t('export.cancelledNoFile')
-        : t('export.ready', {files: done.join(', '), vectorReport: vectorReport()})
+      r === null ? cancelledText : t('export.ready', {files: done.join(', '), vectorReport: vectorReport()})
     );
   } catch (e) {
     say((done.length ? t('export.filesSaved', {count: done.length}) + ' ' : '') + why(e));
@@ -2528,7 +2525,7 @@ $('zip').addEventListener('click', async () => {
                 t('export.sheetKind', {page: n + 1, pages: v.plan.pages.length, kind: kind.toUpperCase()})
               );
               await pause(20);
-              const f = await sheetFile(v, sprites, planes, n, kind, pk, yieldNow);
+              const f = await sheetFile(v, sprites, planes, {n, kind, baseName: pk, yieldNow});
               files.push({name: f.name, data: f.blob});
             }
         }

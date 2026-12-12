@@ -199,19 +199,13 @@ test("PDF : le vectoriel est ajouté au contenu, avec ses états de transparence
   const row = new Uint8Array(40 * 4).fill(255),
     t = async b => Buffer.from(await b.arrayBuffer()).toString('latin1');
   const withVector = await t(
-    await buildPdfRows(
-      40,
-      40,
-      () => row,
-      300,
-      async () => false,
-      [],
-      {ops: 'q\n1 0 0 rg\n0 0 m\n9 0 l\nh\nf\nQ', alphas: [[25, 100]]}
-    )
+    await buildPdfRows(40, 40, () => row, {
+      vectors: {ops: 'q\n1 0 0 rg\n0 0 m\n9 0 l\nh\nf\nQ', alphas: [[25, 100]]}
+    })
   );
   assert.match(withVector, /1 0 0 rg\n0 0 m/);
   assert.match(withVector, /\/ExtGState << \/G25_100 << \/Type \/ExtGState \/ca 0\.25 \/CA 1 >> >>/);
   assert.match(withVector, /\/Im0 Do/);
-  const withoutVector = await t(await buildPdfRows(40, 40, () => row, 300));
+  const withoutVector = await t(await buildPdfRows(40, 40, () => row));
   assert.ok(!withoutVector.includes('ExtGState') && !withoutVector.includes('1 0 0 rg'));
 });

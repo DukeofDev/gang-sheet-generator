@@ -263,4 +263,4 @@ body.selecting .item .in>*{pointer-events:none}body.selecting .item .in{cursor:p
 .pjlist li .pjtype.template{border-color:var(--acctext);color:var(--acctext)}
 .pjlist li .btn{grid-row:4;justify-self:stretch}.pjlist li .btn:first-of-type{grid-column:1}.pjlist li .btn.quiet{grid-column:2}
 .pjvide{color:var(--mute);border-top:0!important}
-.memwarn{margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--acctext);background:color-mix(in srgb,var(--acc) 12%,var(--card));font-size:14px}.memwarn.trop{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card))}.memwarn[hidden]{display:none}
+.memwarn{margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--acctext);background:color-mix(in srgb,var(--acc) 12%,var(--card));font-size:14px}.memwarn.very-heavy{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card))}.memwarn[hidden]{display:none}

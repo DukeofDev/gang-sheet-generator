@@ -43,7 +43,7 @@ function background(g, top, bottom) {
   g.fillStyle = d;
   g.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 }
-function drawCenteredText(g, text, y, px, weight, color, maxW) {
+function drawCenteredText(g, text, {y, px, weight, color, maxW}) {
   let size = px;
   g.font = weight + ' ' + size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   while (g.measureText(text).width > maxW && size > 40) {
@@ -56,14 +56,19 @@ function drawCenteredText(g, text, y, px, weight, color, maxW) {
   g.fillText(text, CANVAS_SIZE / 2, y);
 }
 
+/** Number of columns of the cover grid for the given number of designs. */
+function gridColumns(count) {
+  if (count <= 4) return 2;
+  return count <= 9 ? 3 : 4;
+}
 /** Couverture : grille des designs, nom du pack et nombre de designs. designs : canvas (un par design, au plus 12 affichés). */
 export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
   const c = canvas(CANVAS_SIZE, CANVAS_SIZE),
     g = c.getContext('2d');
   background(g, '#f7f7f5', '#e7e8e6');
-  drawCenteredText(g, pack, 190, 150, 700, '#1a1d21', 1700);
+  drawCenteredText(g, pack, {y: 190, px: 150, weight: 700, color: '#1a1d21', maxW: 1700});
   const shown = designs.slice(0, 12),
-    cols = shown.length <= 4 ? 2 : shown.length <= 9 ? 3 : 4,
+    cols = gridColumns(shown.length),
     rows = Math.ceil(shown.length / cols) || 1;
   const zone = {x: 150, y: 330, w: 1700, h: 1280},
     cell = Math.min(zone.w / cols, zone.h / rows),
@@ -91,16 +96,14 @@ export function cover(designs, {pack, n, usage, accent = '#2fd4a7'}) {
   g.beginPath();
   g.roundRect(150, 1690, 1700, 190, 95);
   g.fill();
-  drawCenteredText(
-    g,
-    t('mockups.footer', {designs: t('count.designs', {count: n})}),
-    1760,
-    78,
-    700,
-    '#04271e',
-    1500
-  );
-  drawCenteredText(g, usage, 1835, 56, 500, '#04271e', 1500);
+  drawCenteredText(g, t('mockups.footer', {designs: t('count.designs', {count: n})}), {
+    y: 1760,
+    px: 78,
+    weight: 700,
+    color: '#04271e',
+    maxW: 1500
+  });
+  drawCenteredText(g, usage, {y: 1835, px: 56, weight: 500, color: '#04271e', maxW: 1500});
   return c;
 }
 

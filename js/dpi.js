@@ -8,7 +8,10 @@ export const effectiveDpi = (srcPx, inches) => Math.round(srcPx / inches);
 export const maxInches = (srcPx, dpi = 300) => Math.floor((srcPx / dpi) * 100 + 1e-9) / 100;
 
 /** 'ok' (vert) dès 300 DPI, 'warn' (orange) de 200 à 299, 'bad' (rouge) en dessous. */
-export const dpiLevel = dpi => (dpi >= 300 ? 'ok' : dpi >= 200 ? 'warn' : 'bad');
+export function dpiLevel(dpi) {
+  if (dpi >= 300) return 'ok';
+  return dpi >= 200 ? 'warn' : 'bad';
+}
 
 /**
  * Résumé affiché dans la liste des designs.

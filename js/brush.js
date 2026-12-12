@@ -5,7 +5,7 @@
  * lock : pixels qui ne peuvent jamais être restaurés (transparents dans l'image d'origine).
  * @returns nombre de pixels modifiés
  */
-export function stroke(m, W, H, x0, y0, x1, y1, r, value, lock = null) {
+export function stroke(m, {W, H, x0, y0, x1, y1, r, value, lock = null}) {
   let changed = 0;
   const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / Math.max(0.5, r / 2))),
     r2 = r * r;
