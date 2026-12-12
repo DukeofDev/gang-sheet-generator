@@ -514,6 +514,7 @@ export default {
   'svgPdf.nestedSvg': 'nested <svg>',
   'svgPdf.notConverted': 'SVG not converted ({e})',
   'svgPdf.pathCommand': 'path: command “{cmd}”',
+  'svgPdf.percentage': 'length in percent',
   'svgPdf.tag': 'tag <{tag}>',
   'svgPdf.unsupportedColor': 'unsupported color “{v}”',
   'task.cancelled': 'Cancelled',

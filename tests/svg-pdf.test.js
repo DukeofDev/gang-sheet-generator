@@ -209,3 +209,16 @@ test("PDF : le vectoriel est ajouté au contenu, avec ses états de transparence
   const withoutVector = await t(await buildPdfRows(40, 40, () => row));
   assert.ok(!withoutVector.includes('ExtGState') && !withoutVector.includes('1 0 0 rg'));
 });
+
+test('filter, mask and clip-path set through style="" are refused like the attributes', () => {
+  nonOk('<rect width="5" height="5" style="filter:url(#f)"/>', /filtre/);
+  nonOk('<rect width="5" height="5" style="mask:url(#m)"/>', /masque/);
+  nonOk('<rect width="5" height="5" style="clip-path:url(#c)"/>', /découpe/);
+  assert.ok(ok('<rect width="5" height="5" style="filter:none"/>').ok);
+});
+test('a number right after a closepath is a refusal, not an endless loop', () => {
+  nonOk('<path d="M0 0 L10 0 L10 10 Z 5"/>', /chemin/);
+});
+test('percentage lengths are refused with a catalog message', () => {
+  nonOk('<rect width="50%" height="5"/>', /pourcentage/);
+});

@@ -518,6 +518,7 @@ export default {
   'svgPdf.nestedSvg': '<svg> imbriqué',
   'svgPdf.notConverted': 'SVG non converti ({e})',
   'svgPdf.pathCommand': 'chemin : commande « {cmd} »',
+  'svgPdf.percentage': 'longueur en pourcentage',
   'svgPdf.tag': 'balise <{tag}>',
   'svgPdf.unsupportedColor': 'couleur non gérée « {v} »',
   'task.cancelled': 'Annulé',
