@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Générateur de gang sheet</title>
 <meta name="description" content="Prépare des gang sheets pour l'impression DTF : détourage, vectorisation SVG, mise en page automatique, export PSD et PNG à 300 DPI. Tout se passe dans ton navigateur.">
+<meta name="theme-color" content="#c2185b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gang sheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -116,5 +123,10 @@
 </main>
 <script src="js/vendor/imagetracer.min.js"></script>
 <script type="module" src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {}));
+}
+</script>
 </body>
 </html>
