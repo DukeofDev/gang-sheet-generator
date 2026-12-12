@@ -16,6 +16,7 @@ import {Autosaver} from './project.js';
 import {PRESETS as VPRESETS, svgWarning} from './vectorpresets.js';
 import {initUi, goTab, toast, buzz, openEditor as uiOpenEditor, closeEditor, editorOpen, makeSwipe, bindStepper, applyDefaults, syncControls, appliquerReglages, prefs} from './ui.js';
 import {initRecettes} from './recettes-ui.js';
+import {initLot} from './lot-ui.js';
 import {contenuZip} from './preparation.js';
 import {withDpi} from './png.js';
 import {readZip, estImageZip} from './zipread.js';
@@ -78,7 +79,7 @@ async function openEditor(id) { await select(id); uiOpenEditor(); }
 
 function itemEl(e) {
   const li = document.createElement('li'); li.className = 'item'; li.dataset.id = e.id;
-  li.innerHTML = '<div class="sw" aria-hidden="true"><span class="a">Retirer</span><span class="b">Dupliquer</span></div><div class="in">' +
+  li.innerHTML = '<span class="pickbox" aria-hidden="true">✓</span><div class="sw" aria-hidden="true"><span class="a">Retirer</span><span class="b">Dupliquer</span></div><div class="in">' +
     '<canvas class="th" width="76" height="76"></canvas><div class="im">' +
     '<input type="text" class="nm" aria-label="Nom du design">' +
     '<div class="chips"><span class="chip fmt"></span><span class="dpi"></span><span class="chip st"></span></div>' +
@@ -88,7 +89,7 @@ function itemEl(e) {
     '<div class="acts"><button class="btn ed" type="button">Modifier</button><button class="btn dup" type="button">Dupliquer</button><button class="btn del" type="button">Retirer</button></div></div></div>';
   const q = s => li.querySelector(s), inner = q('.in');
   q('.nm').value = e.name; q('.w').value = fmt(e.widthIn); q('.q').value = e.qty;
-  inner.addEventListener('click', ev => { if (!ev.target.closest('input,button,label')) openEditor(e.id); });
+  inner.addEventListener('click', ev => { if (document.body.classList.contains('selecting')) return; if (!ev.target.closest('input,button,label')) openEditor(e.id); });
   q('.nm').addEventListener('input', ev => { e.name = ev.target.value; markP(); });
   bindStepper({minus: q('.wm'), plus: q('.wp'), input: q('.w'), get: () => e.widthIn, set: v => { e.widthIn = v; refreshItem(e); syncTaille(); later(); }, step: 0.1, min: 0.25, max: 40, format: fmt});
   bindStepper({minus: q('.qm'), plus: q('.qp'), input: q('.q'), get: () => e.qty, set: v => { e.qty = v; syncTaille(); later(); }, step: 1, min: 0, max: 9999, format: String});
@@ -96,7 +97,7 @@ function itemEl(e) {
   q('.ed').addEventListener('click', () => openEditor(e.id));
   q('.dup').addEventListener('click', () => duplicate(e));
   q('.del').addEventListener('click', () => removeEntry(e));
-  makeSwipe(inner, {left: () => duplicate(e), right: () => removeEntry(e)});
+  makeSwipe(inner, {left: () => { if (!document.body.classList.contains('selecting')) duplicate(e); }, right: () => { if (!document.body.classList.contains('selecting')) removeEntry(e); }});
   e.el = li; paintThumb(e);
   return li;
 }
@@ -140,6 +141,25 @@ function removeEntry(e) {
     clearTimeout(t); if (!sources.has(e.source.id)) return;
     entries.splice(Math.min(idx, entries.length), 0, e); renderList(); later(); buzz();
   }});
+}
+
+/** Retire plusieurs designs d'un coup ; renvoie la fonction qui les remet à leur place. Les données ne sont effacées que quand la fenêtre d'annulation se ferme. */
+function retirerPlusieurs(list) {
+  const pos = list.map(e => [e, entries.indexOf(e)]).filter(([, i]) => i >= 0).sort((x, y) => x[1] - y[1]);
+  for (const [e] of pos) entries.splice(entries.indexOf(e), 1);
+  if (sel && !entries.some(x => x.id === sel)) { sel = null; if (entries.length) select(entries[0].id); else showSubject(); }
+  renderList(); later();
+  let annule = false;
+  setTimeout(() => {
+    if (annule) return;
+    for (const [e] of pos) if (!entries.some(x => x.source === e.source) && sources.has(e.source.id)) { e.source.release(); sources.delete(e.source.id); if (saver) saver.removeSource(e.source.id); }
+  }, 30000);
+  return () => { annule = true; for (const [e, i] of pos) if (sources.has(e.source.id)) entries.splice(Math.min(i, entries.length), 0, e); renderList(); later(); };
+}
+async function retablirFond(src) {
+  await src.ensureWork(); src.rmbg = false; src.maskChanged(); await src.prepare(); markS(src);
+  if (cur() !== src) src.release();
+  for (const x of entries) if (x.source === src) { refreshItem(x); paintThumb(x); }
 }
 
 /* ---------- Sauvegarde automatique (sur l'appareil) ---------- */
@@ -764,6 +784,11 @@ $('sheet').addEventListener('change', () => { $('customRow').hidden = $('sheet')
 document.querySelectorAll('input[name=bg]').forEach(r => r.addEventListener('change', () => { $('pv').className = 'bg-' + document.querySelector('input[name=bg]:checked').value; markP(); }));
 goLabel();
 applyDefaults();
+initLot({
+  entries: () => entries, problemesDe: entryProblems, retirerPlusieurs, detourer: async s => { await detourerAuto(s); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } },
+  retablirFond, refreshAll: () => { for (const e of entries) { refreshItem(e); const li = e.el; if (li) { li.querySelector('.w').value = fmt(e.widthIn); li.querySelector('.q').value = e.qty; } } syncTaille(); },
+  later: () => later(), toast, buzz,
+});
 initRecettes({
   appliquer: r => { appliquerReglages(r); },
   reglagesActuels: () => ({mode: prefs.mode, sheet: $('sheet').value, mirror: $('mirror').checked, margin: $('margin').value, gap: $('gap').value,
