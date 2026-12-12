@@ -104,7 +104,7 @@ export function couverture(designs, {pack, n, usage, accent = '#2fd4a7'}) {
 }
 
 /** T-shirt : silhouette dessinée, clair ou foncé selon le design, design posé sur la poitrine. */
-export function mockupTshirt(design) {
+function mockupTshirt(design) {
   const c = canvas(TAILLE, TAILLE),
     g = c.getContext('2d'),
     sombre = luminance(design) > 170;
@@ -153,7 +153,7 @@ export function mockupTshirt(design) {
 }
 
 /** Mug : corps cylindrique avec anse, design centré sur le côté (légère courbure par ombrage). */
-export function mockupMug(design) {
+function mockupMug(design) {
   const c = canvas(TAILLE, TAILLE),
     g = c.getContext('2d');
   fond(g, '#eef0f1', '#d6d9db');

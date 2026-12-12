@@ -5,7 +5,7 @@ const dec = new TextDecoder();
 const MAX_OCTETS = 300e6;
 
 /** Décompresse du deflate « brut » avec le navigateur (aucune bibliothèque). */
-export async function inflateNavigateur(bytes) {
+async function inflateNavigateur(bytes) {
   const flux = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(flux).arrayBuffer());
 }

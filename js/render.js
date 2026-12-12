@@ -25,7 +25,6 @@ export async function entrySprites(source, w, h, mirror, needRot, bord) {
   return {up: {w: W, h: H, rgba}, rot: needRot ? {w: H, h: W, rgba: rotate90Rgba(rgba, W, H)} : null};
 }
 export const planesOf = s => toPlanes(s.rgba, s.w, s.h);
-export const canvasOf = s => putRgba(s.rgba, s.w, s.h);
 
 /** Aperçu réduit au quart (sens normal et tourné), avec le miroir. */
 const cache = new Map();

@@ -61,7 +61,7 @@ export function hamming(a, b) {
   return d;
 }
 
-export const SEUIL_QUASI = 6;
+const SEUIL_QUASI = 6;
 
 /**
  * @param items [{id, exact, dh|null}] dans l'ordre d'import

@@ -33,7 +33,7 @@ const mq = window.matchMedia
   ? window.matchMedia('(prefers-color-scheme: dark)')
   : {matches: false, addEventListener() {}};
 const schemeNow = () => (prefs.scheme === 'auto' ? (mq.matches ? 'sombre' : 'clair') : prefs.scheme);
-export function applyTheme() {
+function applyTheme() {
   const s = schemeNow(),
     k = tokens(prefs.theme, s),
     r = document.documentElement;
@@ -140,11 +140,11 @@ export function toast(msg, action, ms = 5000) {
 }
 
 /* ---------- Feuille du bas (réglages) ---------- */
-export function openSettings() {
+function openSettings() {
   $('bsheet').classList.add('open');
   $('scrim').hidden = false;
 }
-export function closeSettings() {
+function closeSettings() {
   $('bsheet').classList.remove('open');
   $('scrim').hidden = true;
 }
@@ -654,7 +654,6 @@ export function closeEditor() {
   }
   if (api) api.editorClosed();
 }
-export const editorOpen = () => edOpen;
 function setTool(n) {
   for (const b of document.querySelectorAll('#edtools .tool')) b.classList.toggle('on', b.dataset.tool === n);
   for (const p of ['Taille', 'Detour', 'Format']) $('p' + p).hidden = p !== n;
