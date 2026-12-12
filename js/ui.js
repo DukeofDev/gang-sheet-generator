@@ -1,5 +1,6 @@
 // Présentation : thèmes, onglets, toasts, feuille de réglages, zoom, contrôle avant export. Aucune logique d'impression ici.
 import {jauge} from './jauge.js';
+import {estimerCout, parsePrix} from './cout.js';
 import {THEMES, tokens} from './themes.js';
 import {chargerPrefs, enregistrerPrefs, MODES, reglagesDuMode} from './prefs.js';
 import {checklist, contenuZip} from './preparation.js';
@@ -213,10 +214,18 @@ function renderExport(s) {
   $('zipsum').textContent = files.length ? files.length + (files.length > 1 ? ' fichiers dans le ZIP' : ' fichier dans le ZIP') : 'Coche au moins un type de fichier.';
   $('zip').dataset.empty = files.length ? '' : '1';
 }
+const argent = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' $';
+function renderCout(s) {
+  const prix = parsePrix($('prix').value), ul = $('coutlist'); ul.textContent = '';
+  const r = prix === null || !s.pages ? null : estimerCout({prixFeuille: prix, pages: s.pages, aireFeuilleIn2: s.aireFeuilleIn2, designs: s.coutDesigns});
+  if (!r) { $('coutres').textContent = $('prix').value.trim() && prix === null ? 'Prix invalide : écris un nombre, comme 12,50.' : 'Entre le prix d\'une feuille pour voir le coût de ton pack.'; return; }
+  $('coutres').textContent = argent(r.total) + ' pour ' + s.pages + (s.pages > 1 ? ' feuilles' : ' feuille') + ' · ' + argent(r.parCopieMoyenne) + ' par copie en moyenne · ' + r.pertePct + ' % de la surface sans design.';
+  for (const d of r.designs) { const li = document.createElement('li'); li.textContent = d.nom + ' : ' + argent(d.parCopie) + ' par copie'; ul.append(li); }
+}
 let mockTouche = false; // dès que la personne coche ou décoche elle-même, on ne touche plus à la case
 export function refresh() {
   if (!api) return;
-  const s = api.state(); renderPack(s); renderMini(s); renderJauge(s); renderPages(s); renderExport(s); syncControls();
+  const s = api.state(); renderPack(s); renderMini(s); renderJauge(s); renderPages(s); renderExport(s); renderCout(s); syncControls();
 }
 
 /* ---------- Éditeur d'une image ---------- */
@@ -293,6 +302,8 @@ export function initUi(a) {
   for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.go));
   $('miniwrap').addEventListener('click', () => goTab('sheet'));
   $('gauge').addEventListener('click', () => goTab('sheet'));
+  $('prix').value = prefs.prix || '';
+  $('prix').addEventListener('input', () => { prefs.prix = $('prix').value; sauve(); refresh(); });
   $('fab').addEventListener('click', () => $('file').click());
   for (const id of ['zindiv', 'zsvg', 'outpng', 'outpsd', 'outpdf', 'zmock']) $(id).addEventListener('change', () => { if (id === 'zmock') mockTouche = true; refresh(); });
   $('pack').addEventListener('input', refresh);

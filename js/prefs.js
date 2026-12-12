@@ -6,7 +6,7 @@ export const MODES = {
   sublimation: {label: 'Sublimation', mirror: true, sheet: '13x19'},
   dtf: {label: 'DTF', mirror: false, sheet: '22x24'},
 };
-export const DEFAUTS = {theme: 'graphite-menthe', scheme: 'auto', mode: 'sublimation', sheet: '8.5x11', margin: '6,35', gap: '3'};
+export const DEFAUTS = {theme: 'graphite-menthe', scheme: 'auto', mode: 'sublimation', sheet: '8.5x11', margin: '6,35', gap: '3', prix: ''};
 const CLE = 'gsg.prefs';
 
 export const reglagesDuMode = mode => { const m = MODES[mode] || MODES.sublimation; return {mirror: m.mirror, sheet: m.sheet}; };
@@ -24,6 +24,7 @@ export function chargerPrefs(stockage) {
   if (brut.sheet === 'custom' || PRESETS.some(x => x.id === brut.sheet)) p.sheet = brut.sheet;
   if (mm(brut.margin)) p.margin = String(brut.margin);
   if (mm(brut.gap)) p.gap = String(brut.gap);
+  if (typeof brut.prix === 'string' && brut.prix.length <= 12 && /^[\d.,\s$]*$/.test(brut.prix)) p.prix = brut.prix;
   return p;
 }
 

@@ -714,6 +714,7 @@ function uiState() {
   return {designs: entries.length, exemplaires: placed, pages: planOk ? plan.pages.length : 0, fills: planOk ? plan.pages.map(p => p.fill) : [], page,
     sheetLabel: sh.ok ? sheetText(sh) : '', sheetId: sh.ok ? sh.id : '', mirror: $('mirror').checked, aDetourer, dpiBas, preflight: entries.filter(e => entryProblems(e).some(p => ['semi-transparent', 'pixels-isoles', 'blanc-sur-blanc', 'lignes-fines'].includes(p.code))).length,
     tropGrands: planOk ? new Set(plan.unplaced.map(u => u.id)).size : 0, nbProblemes: resumeCorriger(entries.map(entryProblems)).graves,
+    aireFeuilleIn2: sh.ok ? sh.w * sh.h : 0, coutDesigns: valid.filter(e => e.qty > 0).map(e => ({nom: e.name, aireIn2: e.widthIn * hauteurIn(e), copies: e.qty})),
     nomExport: packName(), zipDesigns: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: e.source.kind === 'svg' || !!e.source.traced, numero: entries.indexOf(e) + 1}))};
 }
 
