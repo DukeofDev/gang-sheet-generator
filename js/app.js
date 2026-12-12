@@ -208,6 +208,7 @@ async function retablirFond(src) {
 const sources = new Map();
 let saver = null, pendingResume = null, armTimer = 0;
 const markP = () => { if (saver) saver.markProject(); };
+Source.runner = (type, charge) => lancerTache(type, charge);
 const markS = src => { if (saver) saver.markSource(src.id); };
 function settingsNow() {
   return {sheet: $('sheet').value, cw: $('cw').value, ch: $('ch').value, margin: $('margin').value, gap: $('gap').value, mirror: $('mirror').checked,
@@ -541,7 +542,12 @@ async function select(id) {
   await e.source.ensureWork();
   showSubject();
   for (const x of entries) x.el && x.el.classList.toggle('sel', x.id === sel);
+  const sc = e.source; $('photoBlock').hidden = sc.kind === 'svg'; $('fixden').value = String(sc.fixDebruit || 0); $('fixnet').value = String(sc.fixNettete || 0);
 }
+for (const id of ['fixden', 'fixnet']) $(id).addEventListener('change', () => {
+  const s = cur(); if (!s) return; s.fixDebruit = +$('fixden').value; s.fixNettete = +$('fixnet').value;
+  s.version++; s._up = null; s._th = null; s._pf = null; markS(s); later(0); refreshFix();
+});
 let edTok = 0, baOn = false, edTool = 'Taille';
 /** Image du design dans l'éditeur : détourage en cours (damier), original (avant/après) ou SVG net. */
 async function drawEditor() {

@@ -7,7 +7,7 @@ export const SCHEMA = 1;
 /** Réglages d'une image (sans les gros objets calculés). Le fichier d'origine est gardé tel quel. */
 export function packSource(s) {
   return {id: s.id, name: s.name, kind: s.kind, blob: s.blob, rmbg: !!s.rmbg, tol: s.tol, shrink: s.shrink, contig: !!s.contig, trim: !!s.trim,
-    feather: s.feather, fixSeuil: !!s.fixSeuil, fixNet: !!s.fixNet, usesvg: !!s.usesvg, vopts: {...s.vopts}, maskRuns: s.mask ? rleEncode(s.mask) : null, manual: s.manual || 0, traced: s.traced ? {...s.traced} : null};
+    feather: s.feather, fixSeuil: !!s.fixSeuil, fixNet: !!s.fixNet, fixDebruit: s.fixDebruit || 0, fixNettete: s.fixNettete || 0, usesvg: !!s.usesvg, vopts: {...s.vopts}, maskRuns: s.mask ? rleEncode(s.mask) : null, manual: s.manual || 0, traced: s.traced ? {...s.traced} : null};
 }
 
 export function packProject({settings, entries}) {

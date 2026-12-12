@@ -1,4 +1,5 @@
 // Une image importée (navigateur) : détourage, vectorisation, et rendu à la taille exacte demandée.
+import {ameliorer} from './ameliorer.js';
 import {flood, autoMask, erode, buildCutData, alphaMask} from './mask.js';
 import {svgInfo, traceRgba} from './vector.js';
 import {canvas, trimmed, resize, putRgba, renderSvg, trimSvg, nextId, bumpId} from './canvas.js';
@@ -24,12 +25,14 @@ function makeWork(bmp) {
 }
 
 export class Source {
+  /** Exécuteur des calculs lourds (Worker), posé par l'application : async (type, charge) → résultat. */
+  static runner = null;
   constructor(blob, name) {
     this.id = nextId(); this.blob = blob; this.name = name; this.kind = 'raster';
     this.wk = null; this.mask = null; this.history = new History(40); this.manual = 0; this.maskVer = 0; this.lock = null;
     this.fullC = null; this.eroCache = null; this.cutCache = {};
     this.rmbg = false; this.tol = 25; this.shrink = 0; this.contig = true; this.trim = true; this.feather = 1;
-    this.traced = null; this.usesvg = false; this.fixSeuil = false; this.fixNet = false;
+    this.traced = null; this.usesvg = false; this.fixSeuil = false; this.fixNet = false; this.fixDebruit = 0; this.fixNettete = 0;
     this.vopts = {ncol: PRESETS.logo.ncol, simp: PRESETS.logo.simp, minArea: PRESETS.logo.minArea, noise: PRESETS.logo.noise};
     this.fondOpaque = undefined; this.vide = false; this._sig = null;
     this.svgRaw = null; this.vec = null; this.canvas = null; this.ratio = 1; this.srcPx = 0; this.version = 0;
@@ -59,7 +62,7 @@ export class Source {
   static async fromRecord(r) {
     const s = new Source(r.blob, r.name);
     s.id = r.id; bumpId(r.id); s.kind = r.kind;
-    Object.assign(s, {rmbg: r.rmbg, tol: r.tol, shrink: r.shrink, contig: r.contig, trim: r.trim, feather: r.feather ?? 1, usesvg: r.usesvg, manual: r.manual || 0, fixSeuil: !!r.fixSeuil, fixNet: !!r.fixNet});
+    Object.assign(s, {rmbg: r.rmbg, tol: r.tol, shrink: r.shrink, contig: r.contig, trim: r.trim, feather: r.feather ?? 1, usesvg: r.usesvg, manual: r.manual || 0, fixSeuil: !!r.fixSeuil, fixNet: !!r.fixNet, fixDebruit: [0, 1, 2].includes(r.fixDebruit) ? r.fixDebruit : 0, fixNettete: [0, 1, 2].includes(r.fixNettete) ? r.fixNettete : 0});
     s.vopts = {...s.vopts, ...r.vopts};
     s.traced = r.traced ? {...r.traced} : null;
     if (r.kind === 'svg') {
@@ -155,8 +158,13 @@ export class Source {
   }
 
   /** Corrections d'impression choisies (seuil alpha, nettoyage) appliquées à une copie : l'original n'est jamais touché. */
-  corrigerPixels(c, w, h) {
+  async corrigerPixels(c, w, h) {
     const g = c.getContext('2d', {willReadFrequently: true}), im = g.getImageData(0, 0, w, h);
+    if (this.fixDebruit || this.fixNettete) {   // lourd : dans un Worker quand c'est possible
+      const charge = {data: im.data, width: w, height: h, debruit: this.fixDebruit, nettete: this.fixNettete};
+      const r = Source.runner ? await Source.runner('ameliorer', charge) : ameliorer(im.data, w, h, charge);
+      if (r !== im.data) im.data.set(r);
+    }
     if (this.fixSeuil) appliquerSeuilAlpha(im.data, 128);
     if (this.fixNet) retirerIsoles(im.data, w, h);
     const out = canvas(w, h); out.getContext('2d').putImageData(im, 0, 0); return out;
@@ -176,7 +184,7 @@ export class Source {
     const key = this.version + ':' + w + 'x' + h;
     if (this._up && this._up.key === key) return this._up.c;
     let c = this.vec ? await renderSvg(this.vec, w, h) : resize(this.canvas, w, h);
-    if (!this.vec && (this.fixSeuil || this.fixNet)) c = this.corrigerPixels(c, w, h);
+    if (!this.vec && (this.fixSeuil || this.fixNet || this.fixDebruit || this.fixNettete)) c = await this.corrigerPixels(c, w, h);
     this._up = {key, c};
     return c;
   }

@@ -248,6 +248,14 @@
     <!-- Format -->
     <div class="panel" id="pFormat" hidden>
       <ul id="finfo"></ul>
+      <div id="photoBlock">
+        <h3>Améliorer la photo</h3>
+        <div class="row">
+          <label>Réduire le bruit<select id="fixden"><option value="0">Aucun</option><option value="1">Léger</option><option value="2">Fort</option></select></label>
+          <label>Netteté<select id="fixnet"><option value="0">Aucune</option><option value="1">Légère</option><option value="2">Forte</option></select></label>
+        </div>
+        <p class="hint">Utile pour les JPG. Appliqué à une copie : ton image d'origine ne change pas. Visible dans la feuille et à l'export.</p>
+      </div>
       <div id="vecBlock">
         <h3>Vectoriser en SVG</h3>
         <div class="chips pick" role="group" aria-label="Préréglages"><button class="chip" id="pLogo" type="button">Design plat / logo</button><button class="chip" id="pPhoto" type="button">Photo</button></div>
