@@ -24,17 +24,17 @@ function image(W, H, f) {
     }
   return {d, W, H};
 }
-const rond = (x, y) => ((x - 20) ** 2 + (y - 20) ** 2 < 150 ? [200, 30, 30, 255] : [255, 255, 255, 255]);
+const circle = (x, y) => ((x - 20) ** 2 + (y - 20) ** 2 < 150 ? [200, 30, 30, 255] : [255, 255, 255, 255]);
 
 test('executer « masque » donne le même résultat que autoMask', async () => {
-  const img = image(40, 40, rond);
+  const img = image(40, 40, circle);
   const r = await executeTask('mask', {img, tol: 30}, () => {}, {});
   assert.deepEqual([...r], [...autoMask(img, 30)]);
 });
 test('executer « trace » produit un SVG et signale les étapes', async () => {
   const W = 40,
     H = 40,
-    im = image(W, H, (x, y) => (rond(x, y)[0] === 200 ? [200, 30, 30, 255] : [0, 0, 0, 0]));
+    im = image(W, H, (x, y) => (circle(x, y)[0] === 200 ? [200, 30, 30, 255] : [0, 0, 0, 0]));
   const recordedSteps = [];
   const r = await executeTask(
     'trace',
@@ -105,12 +105,12 @@ test('lancerTache : déjà annulé avant le départ, aucun Worker créé', async
   assert.equal(FakeWorker.lastInstances.length, 0);
 });
 test('lancerTache : sans Worker, repli sur le fil principal avec le même résultat', async () => {
-  const img = image(40, 40, rond);
+  const img = image(40, 40, circle);
   const r = await runTask('mask', {img, tol: 30}, {createWorker: () => null, tools: {}});
   assert.deepEqual([...r], [...autoMask(img, 30)]);
 });
 test('lancerTache : un Worker qui plante au démarrage bascule sur le fil principal', async () => {
-  const img = image(40, 40, rond);
+  const img = image(40, 40, circle);
   class BrokenWorker {
     constructor() {}
     postMessage() {

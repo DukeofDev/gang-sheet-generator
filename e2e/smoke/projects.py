@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.set_input_files('#file',['asym.png','logo.svg','subject.jpg']); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=60000); pg.wait_for_timeout(1200)
     print('designs:',n_designs(pg))
     pg.click('.tab[data-go=sheet]'); pg.click('#openSet'); pg.wait_for_timeout(300)
-    pg.evaluate("()=>{const r=document.getElementById('bord_r'); r.value=2; r.dispatchEvent(new Event('input',{bubbles:true}));}"); pg.check('#decoupe'); pg.click('#closeSet')
+    pg.evaluate("()=>{const r=document.getElementById('outlineWidth_r'); r.value=2; r.dispatchEvent(new Event('input',{bubbles:true}));}"); pg.check('#cutLines'); pg.click('#closeSet')
     pg.fill('#pack','Été 2027') if pg.is_visible('#pack') else None
     pg.click('.tab[data-go=pack]'); pg.wait_for_timeout(400); pg.fill('#pack','Été 2027')
     pg.click('#projcard summary'); print('liste vide:',pg.locator('#pjlist li').all_inner_texts())
@@ -24,7 +24,7 @@ with sync_playwright() as p:
     # import du fichier
     pg.set_input_files('#pjfile',path); pg.wait_for_timeout(3500)
     pg.click('.tab[data-go=designs]'); print('importé designs:',n_designs(pg))
-    pg.click('.tab[data-go=sheet]'); pg.click('#openSet'); pg.wait_for_timeout(300); print('bord:',pg.input_value('#bord'),'decoupe:',pg.is_checked('#decoupe')); pg.click('#closeSet')
+    pg.click('.tab[data-go=sheet]'); pg.click('#openSet'); pg.wait_for_timeout(300); print('outlineWidth:',pg.input_value('#outlineWidth'),'cutLines:',pg.is_checked('#cutLines')); pg.click('#closeSet')
     pg.click('.tab[data-go=pack]'); print('nom:',pg.input_value('#pack'))
     # ouvrir un modèle
     pg.locator('#pjlist li').filter(has_text='Modèle').locator('button', has_text='Utiliser').click(); pg.wait_for_timeout(3500)

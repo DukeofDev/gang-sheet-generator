@@ -14,7 +14,7 @@ const dsn = (id, m, o = {}) => ({id, w: m.gw, h: m.gh, qty: 1, rotate: false, ma
 const base = (designs, o = {}) => ({pageW: 10, pageH: 12, margin: 0, gap: 0, cell: 1, designs, ...o});
 
 /** Cellules occupées par chaque copie placée, d'après le masque (tourné si rot). */
-function cellules(items, designs) {
+function cellsOf(items, designs) {
   return items.map(it => {
     const d = designs.find(x => x.id === it.id);
     let m = d.mask;
@@ -47,7 +47,7 @@ test("emboiter : un petit carré se glisse dans le creux d'un L (1 page au lieu 
     r = nestShapes(base(ds));
   assert.equal(r.pages.length, 1);
   assert.equal(r.pages[0].items.length, 2);
-  const [a, b] = cellules(r.pages[0].items, ds),
+  const [a, b] = cellsOf(r.pages[0].items, ds),
     occupied = new Set(a.map(c => c.join()));
   assert.ok(
     b.every(c => !occupied.has(c.join())),
@@ -63,7 +63,7 @@ test('emboiter : jamais deux copies sur la même cellule (80 copies de formes va
   const r = nestShapes(base(ds, {pageW: 60, pageH: 60}));
   for (const pg of r.pages) {
     const seen = new Set();
-    for (const cs of cellules(pg.items, ds))
+    for (const cs of cellsOf(pg.items, ds))
       for (const c of cs) {
         assert.ok(!seen.has(c.join()));
         seen.add(c.join());
@@ -78,7 +78,7 @@ test("emboiter : l'écart demandé est respecté entre silhouettes (distance ≥
   const ds = [dsn('L', L_SHAPE, {qty: 3, rotate: true}), dsn('c', rect(3, 3), {qty: 3})],
     gap = 3,
     r = nestShapes(base(ds, {pageW: 40, pageH: 40, gap}));
-  const cs = cellules(r.pages[0].items, ds);
+  const cs = cellsOf(r.pages[0].items, ds);
   for (let i = 0; i < cs.length; i++)
     for (let j = i + 1; j < cs.length; j++)
       for (const a of cs[i])

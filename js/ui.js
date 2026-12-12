@@ -176,9 +176,9 @@ function initSettings() {
     });
   }
   // Formats en chips, branchés sur le <select> existant
-  const sel = $('sheet'),
+  const sheetSelect = $('sheet'),
     box = $('sheetchips');
-  for (const o of sel.options) {
+  for (const o of sheetSelect.options) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip';
@@ -189,15 +189,15 @@ function initSettings() {
         ? t('ui.otherSize')
         : o.textContent.replace(/ \(.*\)$/, '').replace(' ' + t('unit.in'), '');
     b.addEventListener('click', () => {
-      sel.value = o.value;
-      fire(sel, 'change');
+      sheetSelect.value = o.value;
+      fire(sheetSelect, 'change');
       syncControls();
       buzz();
     });
     box.append(b);
   }
   // Marge et espace : curseurs reliés aux champs texte (qui restent la source de vérité)
-  for (const id of ['margin', 'gap', 'bord']) {
+  for (const id of ['margin', 'gap', 'outlineWidth']) {
     const r = $(id + '_r'),
       el = $(id);
     r.addEventListener('input', () => {
@@ -210,8 +210,8 @@ function initSettings() {
       persistPrefs();
     });
   }
-  sel.addEventListener('change', () => {
-    prefs.sheet = sel.value;
+  sheetSelect.addEventListener('change', () => {
+    prefs.sheet = sheetSelect.value;
     persistPrefs();
     syncControls();
   });
@@ -219,34 +219,34 @@ function initSettings() {
     prefs.outlineColor = c;
     persistPrefs();
     syncControls();
-    fire($('bord'), 'change');
+    fire($('outlineWidth'), 'change');
   };
-  for (const b of $('bordcol').querySelectorAll('button'))
+  for (const b of $('outlineColor').querySelectorAll('button'))
     b.addEventListener('click', () => {
       setCol(b.dataset.c);
       buzz();
     });
-  $('bordpick').addEventListener('input', () => setCol($('bordpick').value));
-  $('decoupe').addEventListener('change', () => {
-    prefs.cutLines = $('decoupe').checked;
+  $('outlinePick').addEventListener('input', () => setCol($('outlinePick').value));
+  $('cutLines').addEventListener('change', () => {
+    prefs.cutLines = $('cutLines').checked;
     persistPrefs();
   });
   $('pdfvec').addEventListener('change', () => {
     prefs.pdfVec = $('pdfvec').checked;
     persistPrefs();
   });
-  $('serre').addEventListener('change', () => {
-    prefs.placement = $('serre').checked ? 'contour' : 'rect';
+  $('tightPlacement').addEventListener('change', () => {
+    prefs.placement = $('tightPlacement').checked ? 'contour' : 'rect';
     persistPrefs();
-    fire($('bord'), 'change');
+    fire($('outlineWidth'), 'change');
   });
-  $('bord').addEventListener('input', () => syncControls());
+  $('outlineWidth').addEventListener('input', () => syncControls());
 }
 /** Remet les contrôles de la feuille d'accord avec les champs (après une reprise de projet, par exemple). */
 export function syncControls() {
   for (const b of $('sheetchips').children)
     b.setAttribute('aria-checked', String(b.dataset.v === $('sheet').value));
-  for (const id of ['margin', 'gap', 'bord']) {
+  for (const id of ['margin', 'gap', 'outlineWidth']) {
     const v = parseNum($(id).value);
     if (Number.isFinite(v)) {
       $(id + '_r').value = v;
@@ -255,14 +255,14 @@ export function syncControls() {
   }
   const bc = (prefs.outlineColor || '#ffffff').toLowerCase(),
     std = bc === '#ffffff' || bc === '#000000';
-  for (const b of $('bordcol').querySelectorAll('button'))
+  for (const b of $('outlineColor').querySelectorAll('button'))
     b.setAttribute('aria-checked', String(b.dataset.c === bc));
-  $('bordpickl').setAttribute('aria-checked', String(!std));
-  if (!std) $('bordpick').value = bc;
-  $('decoupe').checked = !!prefs.cutLines;
-  $('serre').checked = prefs.placement === 'contour';
+  $('outlinePickLabel').setAttribute('aria-checked', String(!std));
+  if (!std) $('outlinePick').value = bc;
+  $('cutLines').checked = !!prefs.cutLines;
+  $('tightPlacement').checked = prefs.placement === 'contour';
   $('pdfvec').checked = prefs.pdfVec !== false;
-  $('bordcol').hidden = !(parseNum($('bord').value) > 0);
+  $('outlineColor').hidden = !(parseNum($('outlineWidth').value) > 0);
   for (const b of document.querySelectorAll('#modeSeg .segb'))
     b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode));
   const m = MODES[prefs.mode];
@@ -270,12 +270,12 @@ export function syncControls() {
 }
 /** Défauts mémorisés : feuille, marge, espace, miroir du mode. */
 export function applyDefaults() {
-  const sel = $('sheet');
-  if ([...sel.options].some(o => o.value === prefs.sheet)) sel.value = prefs.sheet;
-  $('customRow').hidden = sel.value !== 'custom';
+  const sheetSelect = $('sheet');
+  if ([...sheetSelect.options].some(o => o.value === prefs.sheet)) sheetSelect.value = prefs.sheet;
+  $('customRow').hidden = sheetSelect.value !== 'custom';
   $('margin').value = prefs.margin;
   $('gap').value = prefs.gap;
-  $('bord').value = prefs.outline || '0';
+  $('outlineWidth').value = prefs.outline || '0';
   $('mirror').checked = modeSettings(prefs.mode).mirror;
   syncControls();
 }
@@ -286,22 +286,22 @@ export function applyRecipeSettings(r) {
   fire($('mirror'), 'change');
   $('sheet').value = r.sheet;
   fire($('sheet'), 'change');
-  for (const id of ['margin', 'gap', 'bord'])
+  for (const id of ['margin', 'gap', 'outlineWidth'])
     if (r[id] !== undefined) {
       $(id).value = r[id];
       fire($(id), 'input');
     }
   if (r.outlineColor) {
     prefs.outlineColor = r.outlineColor;
-    fire($('bord'), 'change');
+    fire($('outlineWidth'), 'change');
   }
   if (r.cutLines !== undefined) {
     prefs.cutLines = !!r.cutLines;
-    fire($('decoupe'), 'change');
+    fire($('cutLines'), 'change');
   }
   if (r.placement) {
     prefs.placement = r.placement;
-    fire($('serre'), 'change');
+    fire($('tightPlacement'), 'change');
   }
   for (const [k, id] of [
     ['indiv', 'zindiv'],
@@ -581,8 +581,8 @@ function renderExport(s) {
 }
 const formatMoney = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' $';
 function renderCost(s) {
-  const price = parsePrice($('prix').value),
-    ul = $('coutlist');
+  const price = parsePrice($('price').value),
+    ul = $('costList');
   ul.textContent = '';
   const r =
     price === null || !s.pages
@@ -594,11 +594,11 @@ function renderCost(s) {
           designs: s.costDesigns
         });
   if (!r) {
-    $('coutres').textContent =
-      $('prix').value.trim() && price === null ? t('ui.invalidPrice') : t('ui.enterSheetPrice');
+    $('costResult').textContent =
+      $('price').value.trim() && price === null ? t('ui.invalidPrice') : t('ui.enterSheetPrice');
     return;
   }
-  $('coutres').textContent = t('ui.costSummary', {
+  $('costResult').textContent = t('ui.costSummary', {
     total: formatMoney(r.total),
     sheets: t('count.sheets', {count: s.pages}),
     average: formatMoney(r.averagePerCopy),
@@ -636,7 +636,7 @@ export function openEditor() {
   } catch {
     /* facultatif */
   }
-  setTool('Taille');
+  setTool('size');
 }
 export function closeEditor() {
   if (!edOpen) return;
@@ -652,9 +652,11 @@ export function closeEditor() {
   }
   if (api) api.editorClosed();
 }
+/** Editor tool id -> id of the panel it shows. */
+const EDITOR_PANELS = {size: 'pSize', cutout: 'pCutout', format: 'pFormat'};
 function setTool(n) {
   for (const b of document.querySelectorAll('#edtools .tool')) b.classList.toggle('on', b.dataset.tool === n);
-  for (const p of ['Taille', 'Detour', 'Format']) $('p' + p).hidden = p !== n;
+  for (const [tool, panelId] of Object.entries(EDITOR_PANELS)) $(panelId).hidden = tool !== n;
   if (api) api.toolChanged(n);
 }
 function initEditor() {
@@ -816,9 +818,9 @@ export function initUi(a) {
   for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.go));
   $('miniwrap').addEventListener('click', () => goTab('sheet'));
   $('gauge').addEventListener('click', () => goTab('sheet'));
-  $('prix').value = prefs.price || '';
-  $('prix').addEventListener('input', () => {
-    prefs.price = $('prix').value;
+  $('price').value = prefs.price || '';
+  $('price').addEventListener('input', () => {
+    prefs.price = $('price').value;
     persistPrefs();
     refresh();
   });

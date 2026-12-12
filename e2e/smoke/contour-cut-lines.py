@@ -9,10 +9,10 @@ with sync_playwright() as p:
     pg.set_input_files('#file',['asym.png','logo.svg']); pg.wait_for_function("document.getElementById('importmsg').textContent.includes('ajouté')",timeout=60000); pg.wait_for_timeout(1000)
     pg.click('.tab[data-go=sheet]'); pg.wait_for_timeout(800); c0=pg.inner_text('#count'); pg.screenshot(path='ct0.png')
     pg.click('#openSet'); pg.wait_for_timeout(400)
-    pg.evaluate("()=>{const r=document.getElementById('bord_r'); r.value=3; r.dispatchEvent(new Event('input',{bubbles:true}));}")
-    print('label:',pg.inner_text('#bord_v'),'| chips visibles:',pg.is_visible('#bordcol'))
-    pg.click('#bordcol [data-c="#000000"]'); pg.click('#bordpickl') if False else None
-    pg.check('#decoupe'); pg.wait_for_timeout(300); pg.screenshot(path='ct_set.png')
+    pg.evaluate("()=>{const r=document.getElementById('outlineWidth_r'); r.value=3; r.dispatchEvent(new Event('input',{bubbles:true}));}")
+    print('label:',pg.inner_text('#outlineWidth_v'),'| chips visibles:',pg.is_visible('#outlineColor'))
+    pg.click('#outlineColor [data-c="#000000"]'); pg.click('#outlinePickLabel') if False else None
+    pg.check('#cutLines'); pg.wait_for_timeout(300); pg.screenshot(path='ct_set.png')
     pg.click('#closeSet'); pg.wait_for_timeout(1500); c1=pg.inner_text('#count'); print('avant:',c0,'| après:',c1); pg.screenshot(path='ct1.png')
     pg.click('.tab[data-go=export]'); pg.wait_for_timeout(300)
     if pg.is_checked('#outpsd'): pg.click('#outpsd')
@@ -28,5 +28,5 @@ with sync_playwright() as p:
     # reprise après rechargement
     pg.wait_for_timeout(2500); pg.reload(); pg.wait_for_timeout(1500)
     if pg.is_visible('#resumeyes'): pg.click('#resumeyes'); pg.wait_for_timeout(1500)
-    pg.click('.tab[data-go=sheet]'); pg.wait_for_timeout(500); pg.click('#openSet'); pg.wait_for_timeout(300); print('persisté bord:',pg.input_value('#bord'),'decoupe:',pg.is_checked('#decoupe'),'noir:',pg.get_attribute('#bordcol [data-c="#000000"]','aria-checked'))
+    pg.click('.tab[data-go=sheet]'); pg.wait_for_timeout(500); pg.click('#openSet'); pg.wait_for_timeout(300); print('persisté outlineWidth:',pg.input_value('#outlineWidth'),'cutLines:',pg.is_checked('#cutLines'),'noir:',pg.get_attribute('#outlineColor [data-c="#000000"]','aria-checked'))
     print('erreurs',errs); b.close()

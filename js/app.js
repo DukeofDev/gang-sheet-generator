@@ -75,7 +75,7 @@ const $ = id => document.getElementById(id);
 const num = id => parseNum($(id).value);
 const entries = [];
 let bib = null;
-let sel = null,
+let selectedId = null,
   page = 0,
   plan = null,
   view = null,
@@ -88,7 +88,7 @@ let sel = null,
 /** Format de feuille choisi : {ok, w, h, id} (pouces) ou {ok:false, why}. */
 function sheet() {
   const v = $('sheet').value;
-  if (v === 'custom') return customSheet(num('cw'), num('ch'));
+  if (v === 'custom') return customSheet(num('customWidth'), num('customHeight'));
   const p = presetById(v);
   return {ok: true, w: p.w, h: p.h, id: p.id};
 }
@@ -100,7 +100,7 @@ const entryPx = e => {
 };
 /** Contour demandé (px à 300 DPI + couleur) : seulement sur les feuilles, jamais sur les fichiers individuels. */
 const outlineSettings = () => {
-  const mm = num('bord');
+  const mm = num('outlineWidth');
   return {px: outlinePx(Number.isFinite(mm) ? mm : 0, DPI), color: parseColor(prefs.outlineColor)};
 };
 /** Emplacement d'un design sur la feuille : sa taille + le contour de chaque côté. */
@@ -343,7 +343,7 @@ function refreshItem(e) {
     'solid',
     s.kind === 'raster' && !s.rmbg && !!s.opaqueBackground
   );
-  li.classList.toggle('sel', e.id === sel);
+  li.classList.toggle('sel', e.id === selectedId);
 }
 async function paintThumb(e) {
   try {
@@ -377,8 +377,8 @@ function removeEntry(e) {
       if (saver) saver.removeSource(e.source.id);
     }
   };
-  if (sel === e.id) {
-    sel = null;
+  if (selectedId === e.id) {
+    selectedId = null;
     if (entries.length) select(entries[0].id);
     else showSubject();
   }
@@ -405,8 +405,8 @@ function removeEntries(list) {
     .filter(([, i]) => i >= 0)
     .sort((x, y) => x[1] - y[1]);
   for (const [e] of pos) entries.splice(entries.indexOf(e), 1);
-  if (sel && !entries.some(x => x.id === sel)) {
-    sel = null;
+  if (selectedId && !entries.some(x => x.id === selectedId)) {
+    selectedId = null;
     if (entries.length) select(entries[0].id);
     else showSubject();
   }
@@ -490,11 +490,11 @@ const markS = src => {
 function settingsNow() {
   return {
     sheet: $('sheet').value,
-    cw: $('cw').value,
-    ch: $('ch').value,
+    cw: $('customWidth').value,
+    ch: $('customHeight').value,
     margin: $('margin').value,
     gap: $('gap').value,
-    outline: $('bord').value,
+    outline: $('outlineWidth').value,
     outlineColor: prefs.outlineColor,
     cutLines: !!prefs.cutLines,
     placement: prefs.placement,
@@ -508,11 +508,11 @@ function applySettings(st) {
   if (st.sheet && [...$('sheet').options].some(o => o.value === st.sheet)) $('sheet').value = st.sheet;
   $('customRow').hidden = $('sheet').value !== 'custom';
   for (const [k, id] of [
-    ['cw', 'cw'],
-    ['ch', 'ch'],
+    ['cw', 'customWidth'],
+    ['ch', 'customHeight'],
     ['margin', 'margin'],
     ['gap', 'gap'],
-    ['bord', 'bord'],
+    ['outline', 'outlineWidth'],
     ['pack', 'pack']
   ])
     if (st[k] !== undefined) $(id).value = st[k];
@@ -626,7 +626,7 @@ function clearState() {
   sources.clear();
   skipped.clear();
   entries.length = 0;
-  sel = null;
+  selectedId = null;
   page = 0;
   plan = null;
   view = null;
@@ -980,7 +980,7 @@ $('paste').addEventListener('click', async () => {
   }
 });
 
-/* ---------- À corriger ---------- */
+/* ---------- À fixProblem ---------- */
 const skipped = new Set(); // « code:id » : problèmes que tu as choisi de garder
 const dupInfo = new Map(); // id de source -> {exactDe, quasiDe}
 function computeDupes() {
@@ -1028,7 +1028,7 @@ const ACTIONS = {
   threshold: t('editor.edgeSharpness'),
   removeDust: t('editor.cleanDust')
 };
-/** Préflight : l'analyse des pixels se fait une image à la fois, sans bloquer l'écran, puis « À corriger » se met à jour. */
+/** Préflight : l'analyse des pixels se fait une image à la fois, sans bloquer l'écran, puis « À fixProblem » se met à jour. */
 const dpiReel = e => e.source.srcPx / Math.max(0.05, inchesPourDpi(e));
 const preflightOf = e => {
   const s = e.source;
@@ -1117,13 +1117,13 @@ async function detourerAuto(src, signal) {
   await src.ensureWork();
   await src.initMaskAsync(maskRunner(signal)); // si on annule, rien n'est modifié
   src.rmbg = true;
-  src.maskVer++;
+  src.maskVersion++;
   src.dropSvg();
   await src.prepare();
   markS(src);
   if (cur() !== src) src.release();
 }
-async function corriger(e, action) {
+async function fixProblem(e, action) {
   const s = e.source;
   if (action === 'remove') {
     removeEntry(e);
@@ -1220,7 +1220,7 @@ function refreshFixWithoutPreflight() {
         b.type = 'button';
         b.className = 'btn';
         b.textContent = ACTIONS[pb.action];
-        b.addEventListener('click', () => corriger(e, pb.action));
+        b.addEventListener('click', () => fixProblem(e, pb.action));
         row.append(b);
       }
       if (pb.severity !== 'info' && pb.action !== 'keep') {
@@ -1246,7 +1246,7 @@ function refreshFixWithoutPreflight() {
 
 /* ---------- Sujet : détourage et vectorisation du design sélectionné ---------- */
 const cur = () => {
-  const e = getEntry(sel);
+  const e = getEntry(selectedId);
   return e && e.source;
 };
 const toolVal = () => document.querySelector('input[name=tool]:checked').value;
@@ -1265,7 +1265,7 @@ function syncTool() {
   const b = brushTool();
   $('bsizeRow').hidden = !b;
   $('toolhint').textContent = HINTS[toolVal()];
-  $('ed').classList.toggle('brush', b && edTool === 'Detour');
+  $('ed').classList.toggle('brush', b && edTool === 'cutout');
   ring = null;
   drawEditor();
 }
@@ -1284,7 +1284,7 @@ function vopt(s) {
 }
 function showSubject() {
   const s = cur(),
-    e = getEntry(sel);
+    e = getEntry(selectedId);
   if (!s || !e) return;
   $('subjTitle').textContent = e.name || s.name;
   $('trim').checked = s.trim;
@@ -1311,7 +1311,7 @@ function showSubject() {
 }
 /** Panneau Taille : slider, quantité, rotation et la phrase qui explique le DPI. */
 function syncSize() {
-  const e = getEntry(sel);
+  const e = getEntry(selectedId);
   if (!e) return;
   const s = e.source,
     px = entryPx(e),
@@ -1413,21 +1413,21 @@ async function select(id) {
   const e = getEntry(id);
   if (!e) return;
   const prev = cur();
-  sel = id;
+  selectedId = id;
   if (prev && prev !== e.source) prev.release();
   await e.source.ensureWork();
   showSubject();
-  for (const x of entries) x.el && x.el.classList.toggle('sel', x.id === sel);
+  for (const x of entries) x.el && x.el.classList.toggle('sel', x.id === selectedId);
   const sc = e.source;
   $('photoBlock').hidden = sc.kind === 'svg';
-  $('fixden').value = String(sc.fixDenoise || 0);
+  $('fixDenoise').value = String(sc.fixDenoise || 0);
   $('fixnet').value = String(sc.fixSharpen || 0);
 }
-for (const id of ['fixden', 'fixnet'])
+for (const id of ['fixDenoise', 'fixnet'])
   $(id).addEventListener('change', () => {
     const s = cur();
     if (!s) return;
-    s.fixDenoise = +$('fixden').value;
+    s.fixDenoise = +$('fixDenoise').value;
     s.fixSharpen = +$('fixnet').value;
     s.version++;
     s._up = null;
@@ -1439,7 +1439,7 @@ for (const id of ['fixden', 'fixnet'])
   });
 let edTok = 0,
   baOn = false,
-  edTool = 'Taille';
+  edTool = 'size';
 /** Image du design dans l'éditeur : détourage en cours (damier), original (avant/après) ou SVG net. */
 async function drawEditor() {
   const s = cur();
@@ -1469,7 +1469,7 @@ async function drawEditor() {
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, w, h);
   g.drawImage(c, 0, 0, w, h);
-  if (cut && ring && brushTool() && edTool === 'Detour') {
+  if (cut && ring && brushTool() && edTool === 'cutout') {
     const rect = ed.getBoundingClientRect(),
       r = (+$('bsize').value / 2) * (ed.width / Math.max(1, rect.width)),
       kk = w / s.wk.W;
@@ -1610,7 +1610,7 @@ $('bsize').addEventListener('input', () => {
 /* Retirer / restaurer une zone d'un toucher */
 $('ed').addEventListener('click', e => {
   const s = cur();
-  if (!s || !s.wk || !s.mask || brushTool() || edTool !== 'Detour') return;
+  if (!s || !s.wk || !s.mask || brushTool() || edTool !== 'cutout') return;
   const r = $('ed').getBoundingClientRect();
   s.touch(
     Math.floor(((e.clientX - r.left) / r.width) * s.wk.W),
@@ -1629,7 +1629,7 @@ const imgPos = (s, e) => {
 };
 $('ed').addEventListener('pointerdown', e => {
   const s = cur();
-  if (!s || !s.wk || !s.mask || !brushTool() || edTool !== 'Detour') return;
+  if (!s || !s.wk || !s.mask || !brushTool() || edTool !== 'cutout') return;
   e.preventDefault();
   $('ed').setPointerCapture(e.pointerId);
   const p = imgPos(s, e),
@@ -1777,7 +1777,7 @@ $('dlsvg').addEventListener('click', async () => {
 });
 $('dlpng').addEventListener('click', async () => {
   const s = cur(),
-    e = getEntry(sel);
+    e = getEntry(selectedId);
   if (!s || !e) return;
   try {
     if (s.kind === 'svg') {
@@ -1805,13 +1805,13 @@ $('dlpng').addEventListener('click', async () => {
 
 /* ---------- Éditeur : outil Taille, avant/après ---------- */
 $('wsl').addEventListener('input', () => {
-  const e = getEntry(sel);
+  const e = getEntry(selectedId);
   if (!e) return;
   setWidthUi(e, Math.round(+$('wsl').value * 100) / 100);
 });
 for (const b of document.querySelectorAll('#wpresets [data-w]'))
   b.addEventListener('click', () => {
-    const e = getEntry(sel);
+    const e = getEntry(selectedId);
     if (!e) return;
     setWidthUi(e, +b.dataset.w);
     buzz(6);
@@ -1820,9 +1820,9 @@ bindStepper({
   minus: $('edwm'),
   plus: $('edwp'),
   input: $('edwv'),
-  get: () => (getEntry(sel) || {widthIn: 1}).widthIn,
+  get: () => (getEntry(selectedId) || {widthIn: 1}).widthIn,
   set: v => {
-    const e = getEntry(sel);
+    const e = getEntry(selectedId);
     if (e) setWidthUi(e, v);
   },
   step: 0.1,
@@ -1835,11 +1835,11 @@ bindStepper({
   plus: $('edhp'),
   input: $('edhv'),
   get: () => {
-    const e = getEntry(sel);
+    const e = getEntry(selectedId);
     return e ? heightIn(e) : 1;
   },
   set: v => {
-    const e = getEntry(sel);
+    const e = getEntry(selectedId);
     if (e) setHeightUi(e, v);
   },
   step: 0.1,
@@ -1848,20 +1848,20 @@ bindStepper({
   format: v => fmt(Math.round(v * 100) / 100)
 });
 $('edlink').addEventListener('click', () => {
-  const e = getEntry(sel);
+  const e = getEntry(selectedId);
   if (e) toggleLinked(e);
 });
 $('edreset').addEventListener('click', () => {
-  const e = getEntry(sel);
+  const e = getEntry(selectedId);
   if (e) resetProp(e);
 });
 bindStepper({
   minus: $('edqm'),
   plus: $('edqp'),
   input: $('edqv'),
-  get: () => (getEntry(sel) || {qty: 0}).qty,
+  get: () => (getEntry(selectedId) || {qty: 0}).qty,
   set: v => {
-    const e = getEntry(sel);
+    const e = getEntry(selectedId);
     if (e) {
       setQty(e, v);
       later();
@@ -1873,13 +1873,13 @@ bindStepper({
   format: String
 });
 $('edrot').addEventListener('change', () => {
-  const e = getEntry(sel);
+  const e = getEntry(selectedId);
   if (!e) return;
   e.rotate = $('edrot').checked;
   later();
 });
 $('maxdpi').addEventListener('click', () => {
-  const e = getEntry(sel);
+  const e = getEntry(selectedId);
   if (!e) return;
   const m = (maxInches(e.source.srcPx) * e.widthIn) / inchesPourDpi(e);
   if (m < 0.25) {
@@ -2609,12 +2609,12 @@ for (const ev of ['dragover', 'dragleave', 'drop'])
     $('drop').classList.toggle('over', ev === 'dragover');
     if (ev === 'drop') addFiles(e.dataTransfer.files);
   });
-for (const id of ['margin', 'gap', 'bord', 'cw', 'ch'])
+for (const id of ['margin', 'gap', 'outlineWidth', 'customWidth', 'customHeight'])
   $(id).addEventListener('input', () => {
     page = 0;
     later();
   });
-$('bord').addEventListener('change', () => {
+$('outlineWidth').addEventListener('change', () => {
   page = 0;
   later();
 });
@@ -2679,7 +2679,7 @@ initRecipes({
     mirror: $('mirror').checked,
     margin: $('margin').value,
     gap: $('gap').value,
-    outline: $('bord').value,
+    outline: $('outlineWidth').value,
     outlineColor: prefs.outlineColor,
     cutLines: !!prefs.cutLines,
     placement: prefs.placement,

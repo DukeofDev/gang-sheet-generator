@@ -23,7 +23,7 @@ test('coût total = pages × prix de la feuille', () => {
   assert.equal(r.total, 15);
   assert.equal(r.perPage, 5);
 });
-test('perte : part de la surface imprimée qui ne sert à aucun design', () => {
+test('waste : part de la surface imprimée qui ne sert à aucun design', () => {
   const r = estimateCost({sheetPrice: 5, pages: 1, designs, sheetAreaIn2: 20});
   assert.equal(r.usedPct, 60);
   assert.equal(r.wastePct, 40);
@@ -34,7 +34,7 @@ test('coût par design : partage du total au prorata de la surface, perte compri
   assert.equal(r.designs[0].perCopy, 2);
   assert.equal(r.designs[1].total, 2);
   assert.equal(r.designs[1].perCopy, 0.5);
-  assert.ok(Math.abs(r.designs.reduce((t, d) => t + d.total, 0) + r.perte - r.total) < 1e-9);
+  assert.ok(Math.abs(r.designs.reduce((t, d) => t + d.total, 0) + r.waste - r.total) < 1e-9);
 });
 test('coût moyen par copie', () => {
   const r = estimateCost({sheetPrice: 10, pages: 1, designs, sheetAreaIn2: 20});

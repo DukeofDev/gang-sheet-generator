@@ -28,7 +28,7 @@ export function estimateCost({sheetPrice, pages, sheetAreaIn2, designs}) {
     perPage: pages ? total / pages : 0,
     usedPct,
     wastePct: 100 - usedPct,
-    perte: total - problemRows.reduce((t, l) => t + l.total, 0),
+    waste: total - problemRows.reduce((t, l) => t + l.total, 0),
     averagePerCopy: copies ? total / copies : 0,
     designs: problemRows
   };

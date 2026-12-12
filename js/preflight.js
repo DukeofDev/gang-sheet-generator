@@ -74,7 +74,7 @@ function thinPixels(m, w, h, k) {
       }
     }
   };
-  const ver = (src, dst, erode) => {
+  const verticalPass = (src, dst, erode) => {
     for (let x = 0; x < w; x++) {
       const S = new Int32Array(h + 1);
       for (let y = 0; y < h; y++) S[y + 1] = S[y] + src[y * w + x];
@@ -85,9 +85,9 @@ function thinPixels(m, w, h, k) {
     }
   };
   horizontalPass(m, e1, true);
-  ver(e1, e, true);
+  verticalPass(e1, e, true);
   horizontalPass(e, d1, false);
-  ver(d1, o, false);
+  verticalPass(d1, o, false);
   let n = 0;
   for (let i = 0; i < m.length; i++) if (m[i] && !o[i]) n++;
   return n;

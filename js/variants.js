@@ -3,7 +3,7 @@ import {dpiInfo} from './dpi.js';
 import {inch} from './units.js';
 
 export const VARIANT_SIZES = [2, 3, 4];
-const propres = l =>
+const cleanSizes = l =>
   [
     ...new Set(
       (Array.isArray(l) ? l : [])
@@ -17,7 +17,7 @@ const base = name => name.replace(/\s+\d+(?:[.,]\d+)?\s*po$/i, '').trim() || nam
 
 /** Renvoie les variantes à créer : [{depuisId, widthIn, nom, qty, dpiBas}], sans doublon de (image, largeur). */
 export function planVariants(entries, ids, sizes) {
-  const t = propres(sizes),
+  const t = cleanSizes(sizes),
     existing = new Set(entries.map(e => e.source.id + '@' + e.widthIn)),
     plan = [];
   for (const e of entries) {

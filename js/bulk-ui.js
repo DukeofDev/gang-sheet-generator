@@ -31,11 +31,12 @@ export function initLot(api) {
     for (const li of document.querySelectorAll('#list .item'))
       li.classList.toggle('picked', ids.has(+li.dataset.id));
     const n = ids.size;
-    $('lotcount').textContent = t('count.selected', {count: n});
-    for (const b of ['lotw', 'lotq', 'lotrot', 'lotdet', 'lotdel']) $(b).disabled = !n;
-    $('lotvar').disabled = !all.length;
-    $('lotundo').disabled = !undoStack.size;
-    $('lotundo').textContent = undoStack.size
+    $('bulkCount').textContent = t('count.selected', {count: n});
+    for (const b of ['bulkWidth', 'bulkQuantity', 'bulkRotate', 'bulkCutout', 'bulkDelete'])
+      $(b).disabled = !n;
+    $('bulkVariants').disabled = !all.length;
+    $('bulkUndo').disabled = !undoStack.size;
+    $('bulkUndo').textContent = undoStack.size
       ? t('bulk.undoLast', {last: undoStack.last()})
       : t('common.undo');
     $('selrow').hidden = !all.length && !active;
@@ -43,7 +44,7 @@ export function initLot(api) {
   const mode = v => {
     active = v;
     document.body.classList.toggle('selecting', v);
-    $('lotbar').hidden = !v;
+    $('bulkBar').hidden = !v;
     $('selmode').setAttribute('aria-pressed', String(v));
     $('selmode').textContent = v ? t('bulk.endSelection') : t('bulk.select');
     if (!v) {
@@ -67,21 +68,21 @@ export function initLot(api) {
   const closePanel = () => {
     panel = null;
     snapPanel = null;
-    $('lotpanel').hidden = true;
+    $('bulkPanel').hidden = true;
     $('varpanel').hidden = true;
   };
 
   $('selmode').addEventListener('click', () => mode(!active));
-  $('lotdone').addEventListener('click', () => mode(false));
-  $('lotall').addEventListener('click', () => {
+  $('bulkDone').addEventListener('click', () => mode(false));
+  $('bulkAll').addEventListener('click', () => {
     for (const e of api.entries()) ids.add(e.id);
     render();
   });
-  $('lotnone').addEventListener('click', () => {
+  $('bulkNone').addEventListener('click', () => {
     ids.clear();
     render();
   });
-  $('lotprob').addEventListener('click', () => {
+  $('bulkProblems').addEventListener('click', () => {
     const s = selectProblemEntries(api.entries(), api.problemsOf);
     ids.clear();
     for (const i of s) ids.add(i);
@@ -106,9 +107,9 @@ export function initLot(api) {
     snapPanel = null;
     const l = selectedList(),
       firstSelected = l[0];
-    $('lotpl').textContent = type === 'w' ? t('bulk.widthIn') : t('bulk.quantity');
-    $('lotv').value = type === 'w' ? fmt(firstSelected.widthIn) : String(firstSelected.qty);
-    $('lotpanel').hidden = false;
+    $('bulkPanelLabel').textContent = type === 'w' ? t('bulk.widthIn') : t('bulk.quantity');
+    $('bulkValue').value = type === 'w' ? fmt(firstSelected.widthIn) : String(firstSelected.qty);
+    $('bulkPanel').hidden = false;
   };
   const applyBatch = v => {
     if (!panel || !ids.size) return;
@@ -138,23 +139,23 @@ export function initLot(api) {
     const n = currentValue() + d * (panel === 'w' ? 0.1 : 1),
       v = panel === 'w' ? Math.min(MAX_WIDTH, Math.max(0.25, n)) : Math.min(MAX_QTY, Math.max(0, n));
     applyBatch(v);
-    $('lotv').value = panel === 'w' ? fmt(Math.round(v * 100) / 100) : String(Math.round(v));
+    $('bulkValue').value = panel === 'w' ? fmt(Math.round(v * 100) / 100) : String(Math.round(v));
   };
-  $('lotm').addEventListener('click', () => {
+  $('bulkMinus').addEventListener('click', () => {
     stepBy(-1);
     api.buzz(6);
   });
-  $('lotp').addEventListener('click', () => {
+  $('bulkPlus').addEventListener('click', () => {
     stepBy(1);
     api.buzz(6);
   });
-  $('lotv').addEventListener('input', () => {
-    const v = parseNum($('lotv').value);
+  $('bulkValue').addEventListener('input', () => {
+    const v = parseNum($('bulkValue').value);
     if (Number.isFinite(v)) applyBatch(v);
   });
-  $('lotw').addEventListener('click', () => openPanel('w'));
-  $('lotq').addEventListener('click', () => openPanel('q'));
-  $('lotrot').addEventListener('click', () => {
+  $('bulkWidth').addEventListener('click', () => openPanel('w'));
+  $('bulkQuantity').addEventListener('click', () => openPanel('q'));
+  $('bulkRotate').addEventListener('click', () => {
     if (!ids.size) return;
     closePanel();
     const all = api.entries(),
@@ -168,7 +169,7 @@ export function initLot(api) {
       api.later();
     });
   });
-  $('lotdel').addEventListener('click', () => {
+  $('bulkDelete').addEventListener('click', () => {
     const l = selectedList();
     if (!l.length) return;
     closePanel();
@@ -176,14 +177,14 @@ export function initLot(api) {
     ids.clear();
     completed(t('count.designsRemoved', {count: l.length}), undoRemoval);
   });
-  $('lotdet').addEventListener('click', async () => {
+  $('bulkCutout').addEventListener('click', async () => {
     const src = sourcesNeedingCutout(api.entries(), ids);
     closePanel();
     if (!src.length) {
       api.toast(t('bulk.nothingToCut'));
       return;
     }
-    $('lotdet').disabled = true;
+    $('bulkCutout').disabled = true;
     try {
       const finished = await api.progress(
         t('editor.cutout'),
@@ -202,7 +203,7 @@ export function initLot(api) {
         api.refreshAll();
         api.later();
         render();
-        $('lotdet').disabled = false;
+        $('bulkCutout').disabled = false;
         return;
       } // annulé : les images déjà faites restent détourées
       completed(t('count.imagesCutOut', {count: src.length}), async () => {
@@ -213,7 +214,7 @@ export function initLot(api) {
     } catch (e) {
       api.toast(t('editor.cutoutFailed', {e: (e && e.message) || e}));
     }
-    $('lotdet').disabled = false;
+    $('bulkCutout').disabled = false;
     api.refreshAll();
     api.later();
     render();
@@ -235,7 +236,7 @@ export function initLot(api) {
     b.classList.add('on');
     $('varchips').append(b);
   }
-  $('lotvar').addEventListener('click', () => {
+  $('bulkVariants').addEventListener('click', () => {
     const v = $('varpanel').hidden;
     closePanel();
     $('varpanel').hidden = !v;
@@ -257,7 +258,7 @@ export function initLot(api) {
       undoRemoval
     );
   });
-  $('lotundo').addEventListener('click', async () => {
+  $('bulkUndo').addEventListener('click', async () => {
     const n = await undoStack.undo();
     if (n) {
       api.buzz();

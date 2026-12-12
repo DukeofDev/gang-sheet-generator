@@ -142,8 +142,8 @@
       <div class="chips pick" id="sheetchips" role="radiogroup" aria-label="Format de la feuille" data-i18n-label="html.sheetSizeAria"></div>
       <select id="sheet" hidden aria-hidden="true"></select>
       <div class="row" id="customRow" hidden>
-        <label><span data-i18n="html.widthIn">Largeur (po)</span><input type="text" inputmode="decimal" id="cw" value="12"></label>
-        <label><span data-i18n="html.heightIn">Hauteur (po)</span><input type="text" inputmode="decimal" id="ch" value="18"></label>
+        <label><span data-i18n="html.widthIn">Largeur (po)</span><input type="text" inputmode="decimal" id="customWidth" value="12"></label>
+        <label><span data-i18n="html.heightIn">Hauteur (po)</span><input type="text" inputmode="decimal" id="customHeight" value="18"></label>
       </div>
     </div>
     <div class="setgroup">
@@ -154,17 +154,17 @@
       <input type="range" id="gap_r" min="0" max="15" step="0.5" value="3">
       <input type="text" id="gap" value="3" hidden aria-hidden="true">
     </div>
-    <div class="setgroup" id="bordgroup">
-      <label class="slrow" for="bord_r"><span data-i18n="html.outlineAroundDesigns">Contour autour des designs</span><b id="bord_v"></b></label>
-      <input type="range" id="bord_r" min="0" max="5" step="0.5" value="0">
-      <input type="text" id="bord" value="0" hidden aria-hidden="true">
-      <div class="chips pick" id="bordcol" role="radiogroup" aria-label="Couleur du contour" data-i18n-label="html.outlineColorAria">
+    <div class="setgroup" id="outlineGroup">
+      <label class="slrow" for="outlineWidth_r"><span data-i18n="html.outlineAroundDesigns">Contour autour des designs</span><b id="outlineWidth_v"></b></label>
+      <input type="range" id="outlineWidth_r" min="0" max="5" step="0.5" value="0">
+      <input type="text" id="outlineWidth" value="0" hidden aria-hidden="true">
+      <div class="chips pick" id="outlineColor" role="radiogroup" aria-label="Couleur du contour" data-i18n-label="html.outlineColorAria">
         <button type="button" class="chip" role="radio" data-c="#ffffff" data-i18n="html.white">Blanc</button>
         <button type="button" class="chip" role="radio" data-c="#000000" data-i18n="html.black">Noir</button>
-        <label class="chip" id="bordpickl" role="radio"><span data-i18n="html.other">Autre</span><input type="color" id="bordpick" value="#ff0066"></label>
+        <label class="chip" id="outlinePickLabel" role="radio"><span data-i18n="html.other">Autre</span><input type="color" id="outlinePick" value="#ff0066"></label>
       </div>
-      <label class="switch"><span><b data-i18n="html.cutLinesInThe">Lignes de découpe dans le PDF</b><small data-i18n="html.magentaCutcontourStrokeAround">trait magenta « CutContour » autour de chaque design</small></span><input type="checkbox" id="decoupe"></label>
-      <label class="switch"><span><b data-i18n="html.tightPlacementFollowsThe">Placement serré (selon la forme)</b><small data-i18n="html.slipsASmallDesign">glisse un petit design dans le creux d'un autre ; garde le placement classique s'il est aussi bon</small></span><input type="checkbox" id="serre"></label>
+      <label class="switch"><span><b data-i18n="html.cutLinesInThe">Lignes de découpe dans le PDF</b><small data-i18n="html.magentaCutcontourStrokeAround">trait magenta « CutContour » autour de chaque design</small></span><input type="checkbox" id="cutLines"></label>
+      <label class="switch"><span><b data-i18n="html.tightPlacementFollowsThe">Placement serré (selon la forme)</b><small data-i18n="html.slipsASmallDesign">glisse un petit design dans le creux d'un autre ; garde le placement classique s'il est aussi bon</small></span><input type="checkbox" id="tightPlacement"></label>
       <label class="switch"><span><b data-i18n="html.svgAsVectorsIn">SVG en vectoriel dans le PDF</b><small data-i18n="html.sharpShapesAtAny">formes nettes à toute taille ; si un SVG est trop complexe (dégradé, texte…), il reste en image</small></span><input type="checkbox" id="pdfvec"></label>
     </div>
     <div class="setgroup">
@@ -189,9 +189,9 @@
     </div>
     <div class="card" id="costcard">
       <h2 data-i18n="html.estimatedCost">Coût estimé</h2>
-      <label class="field"><span class="lbl" data-i18n="html.priceOfOneSheet">Prix d'une feuille ($)</span><input id="prix" inputmode="decimal" autocomplete="off" placeholder="ex. 12,50" data-i18n-placeholder="html.eG1250Placeholder"></label>
-      <p id="coutres" class="hint" aria-live="polite" data-i18n="html.enterThePriceOf">Entre le prix d'une feuille pour voir le coût de ton pack.</p>
-      <ul id="coutlist" aria-label="Coût par design" data-i18n-label="html.costPerDesignAria"></ul>
+      <label class="field"><span class="lbl" data-i18n="html.priceOfOneSheet">Prix d'une feuille ($)</span><input id="price" inputmode="decimal" autocomplete="off" placeholder="ex. 12,50" data-i18n-placeholder="html.eG1250Placeholder"></label>
+      <p id="costResult" class="hint" aria-live="polite" data-i18n="html.enterThePriceOf">Entre le prix d'une feuille pour voir le coût de ton pack.</p>
+      <ul id="costList" aria-label="Coût par design" data-i18n-label="html.costPerDesignAria"></ul>
     </div>
     <div class="card">
       <h2 data-i18n="html.zipContents">Contenu du ZIP</h2>
@@ -235,7 +235,7 @@
   </div>
   <div id="panels">
     <!-- Taille -->
-    <div class="panel" id="pTaille">
+    <div class="panel" id="pSize">
       <label class="slrow" for="wsl"><span data-i18n="html.width">Largeur</span><b id="wval"></b></label>
       <input type="range" id="wsl" min="0.25" max="13" step="0.05" value="3">
       <div class="chips pick" id="wpresets" role="group" aria-label="Largeurs courantes" data-i18n-label="html.commonWidthsAria">
@@ -252,7 +252,7 @@
       <p class="hint" id="dpiexp"></p>
     </div>
     <!-- Détourage -->
-    <div class="panel" id="pDetour" hidden>
+    <div class="panel" id="pCutout" hidden>
       <p class="hint" id="svgNote" hidden data-i18n="html.thisSvgIsAlready">Ce SVG est déjà vectoriel et transparent : il n'y a rien à détourer. Pour changer sa taille, utilise l'outil Taille.</p>
       <div id="rasterOnly">
         <label class="switch"><span><b data-i18n="html.trimTheEmptySpace">Rogner le vide autour</b></span><input type="checkbox" id="trim" checked></label>
@@ -283,7 +283,7 @@
       <div id="photoBlock">
         <h3 data-i18n="html.enhanceThePhoto">Améliorer la photo</h3>
         <div class="row">
-          <label><span data-i18n="html.reduceNoise">Réduire le bruit</span><select id="fixden"><option value="0" data-i18n="html.none">Aucun</option><option value="1" data-i18n="html.light2">Léger</option><option value="2" data-i18n="html.strong">Fort</option></select></label>
+          <label><span data-i18n="html.reduceNoise">Réduire le bruit</span><select id="fixDenoise"><option value="0" data-i18n="html.none">Aucun</option><option value="1" data-i18n="html.light2">Léger</option><option value="2" data-i18n="html.strong">Fort</option></select></label>
           <label><span data-i18n="html.sharpness">Netteté</span><select id="fixnet"><option value="0" data-i18n="html.none2">Aucune</option><option value="1" data-i18n="html.light3">Légère</option><option value="2" data-i18n="html.strong2">Forte</option></select></label>
         </div>
         <p class="hint" data-i18n="html.usefulForJpgsApplied">Utile pour les JPG. Appliqué à une copie : ton image d'origine ne change pas. Visible dans la feuille et à l'export.</p>
@@ -315,23 +315,23 @@
     </div>
   </div>
   <nav id="edtools" aria-label="Outils" data-i18n-label="html.toolsAria">
-    <button type="button" class="tool on" data-tool="Taille" data-i18n="html.size2">Taille</button>
-    <button type="button" class="tool" data-tool="Detour" data-i18n="html.cutOut">Détourage</button>
-    <button type="button" class="tool" data-tool="Format" data-i18n="html.format">Format</button>
+    <button type="button" class="tool on" data-tool="size" data-i18n="html.size2">Taille</button>
+    <button type="button" class="tool" data-tool="cutout" data-i18n="html.cutOut">Détourage</button>
+    <button type="button" class="tool" data-tool="format" data-i18n="html.format">Format</button>
   </nav>
 </section>
 
 <button id="fab" type="button" aria-label="Importer des designs" data-i18n-label="html.importDesignsAria"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button>
 
-<div id="lotbar" hidden role="toolbar" aria-label="Actions sur la sélection" data-i18n-label="html.actionsOnTheSelectionAria">
-  <div class="lotrow"><b id="lotcount">0</b>
-    <button class="chip" id="lotall" type="button" data-i18n="html.all">Tout</button><button class="chip" id="lotprob" type="button" data-i18n="html.problems">Les problèmes</button><button class="chip" id="lotnone" type="button" data-i18n="html.none">Aucun</button><button class="chip" id="lotdone" type="button" data-i18n="html.ok">OK</button></div>
-  <div class="lotrow lotpanel" id="lotpanel" hidden><span id="lotpl"></span>
-    <div class="stepper"><button type="button" class="sbtn" id="lotm" aria-label="Moins" data-i18n-label="html.lessAria">−</button><input type="text" inputmode="decimal" id="lotv" aria-label="Valeur" data-i18n-label="html.valueAria"><button type="button" class="sbtn" id="lotp" aria-label="Plus" data-i18n-label="html.moreAria">+</button></div></div>
-  <div class="lotrow" id="varpanel" hidden><span data-i18n="html.variants">Variantes</span><span id="varchips" class="varchips"></span><button class="btn main" id="varcreate" type="button" data-i18n="html.create">Créer</button></div>
-  <div class="lotrow lotacts">
-    <button class="btn" id="lotw" type="button" data-i18n="html.sameWidth">Même largeur</button><button class="btn" id="lotq" type="button" data-i18n="html.sameQuantity">Même quantité</button><button class="btn" id="lotrot" type="button" data-i18n="html.rotate90">Rotation 90°</button>
-    <button class="btn" id="lotvar" type="button" data-i18n="html.variants">Variantes</button><button class="btn" id="lotdet" type="button" data-i18n="html.cutOut2">Détourer</button><button class="btn" id="lotdel" type="button" data-i18n="html.remove">Retirer</button><button class="btn" id="lotundo" type="button" disabled data-i18n="html.undo">Annuler</button></div>
+<div id="bulkBar" hidden role="toolbar" aria-label="Actions sur la sélection" data-i18n-label="html.actionsOnTheSelectionAria">
+  <div class="bulkRow"><b id="bulkCount">0</b>
+    <button class="chip" id="bulkAll" type="button" data-i18n="html.all">Tout</button><button class="chip" id="bulkProblems" type="button" data-i18n="html.problems">Les problèmes</button><button class="chip" id="bulkNone" type="button" data-i18n="html.none">Aucun</button><button class="chip" id="bulkDone" type="button" data-i18n="html.ok">OK</button></div>
+  <div class="bulkRow bulkPanel" id="bulkPanel" hidden><span id="bulkPanelLabel"></span>
+    <div class="stepper"><button type="button" class="sbtn" id="bulkMinus" aria-label="Moins" data-i18n-label="html.lessAria">−</button><input type="text" inputmode="decimal" id="bulkValue" aria-label="Valeur" data-i18n-label="html.valueAria"><button type="button" class="sbtn" id="bulkPlus" aria-label="Plus" data-i18n-label="html.moreAria">+</button></div></div>
+  <div class="bulkRow" id="varpanel" hidden><span data-i18n="html.variants">Variantes</span><span id="varchips" class="varchips"></span><button class="btn main" id="varcreate" type="button" data-i18n="html.create">Créer</button></div>
+  <div class="bulkRow bulkActions">
+    <button class="btn" id="bulkWidth" type="button" data-i18n="html.sameWidth">Même largeur</button><button class="btn" id="bulkQuantity" type="button" data-i18n="html.sameQuantity">Même quantité</button><button class="btn" id="bulkRotate" type="button" data-i18n="html.rotate90">Rotation 90°</button>
+    <button class="btn" id="bulkVariants" type="button" data-i18n="html.variants">Variantes</button><button class="btn" id="bulkCutout" type="button" data-i18n="html.cutOut2">Détourer</button><button class="btn" id="bulkDelete" type="button" data-i18n="html.remove">Retirer</button><button class="btn" id="bulkUndo" type="button" disabled data-i18n="html.undo">Annuler</button></div>
 </div>
 
 <nav id="tabs" aria-label="Écrans" data-i18n-label="html.screensAria">

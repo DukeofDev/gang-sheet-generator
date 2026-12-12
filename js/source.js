@@ -44,7 +44,7 @@ export class Source {
     this.mask = null;
     this.history = new History(40);
     this.manual = 0;
-    this.maskVer = 0;
+    this.maskVersion = 0;
     this.lock = null;
     this.fullC = null;
     this.eroCache = null;
@@ -184,7 +184,7 @@ export class Source {
     return this.tol * 1.8;
   }
   erodedMask() {
-    const key = this.maskVer + '|' + this.shrink;
+    const key = this.maskVersion + '|' + this.shrink;
     if (!this.eroCache || this.eroCache.key !== key)
       this.eroCache = {
         key,
@@ -194,7 +194,7 @@ export class Source {
   }
   cutCanvas(soft) {
     const f = soft ? this.feather : 0,
-      key = this.maskVer + '|' + this.shrink + '|' + f,
+      key = this.maskVersion + '|' + this.shrink + '|' + f,
       e = this.cutCache[soft];
     if (!e || e.key !== key)
       this.cutCache[soft] = {
@@ -228,7 +228,7 @@ export class Source {
     this.useSvg = false;
   }
   maskChanged() {
-    this.maskVer++;
+    this.maskVersion++;
     this.dropSvg();
     this.onChange();
   }
@@ -275,7 +275,7 @@ export class Source {
       for (let i = 0; i < this.lock.length; i++) if (d[i * 4 + 3] < 16) this.lock[i] = 1;
     }
     if (stroke(this.mask, this.wk.W, this.wk.H, x0, y0, x1, y1, radius, erase ? 0 : 1, this.lock)) {
-      this.maskVer++;
+      this.maskVersion++;
       this._stroked = true;
     }
   }
@@ -368,7 +368,7 @@ export class Source {
     return c;
   }
 
-  /** État du fond pour « À corriger » : 'transparent', 'opaque' (à détourer) ou 'retire' (détourage actif). */
+  /** État du fond pour « À fixProblem » : 'transparent', 'opaque' (à détourer) ou 'retire' (détourage actif). */
   backgroundState() {
     return this.kind === 'svg'
       ? 'transparent'
