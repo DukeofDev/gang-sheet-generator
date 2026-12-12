@@ -46,7 +46,7 @@ export function toPlanes(rgba, w, h) {
  * @param items [{x, y, sprite:{w,h,p:[R,G,B,A]}, name?}] ; des copies peuvent partager le même sprite (calculé une seule fois)
  * @returns Blob image/vnd.adobe.photoshop (300 DPI)
  */
-export function buildPSD(pageW, pageH, items) {
+function* construire(pageW, pageH, items) {
   const cache = new Map();
   const encoded = s => {
     if (!cache.has(s)) {
@@ -57,8 +57,8 @@ export function buildPSD(pageW, pageH, items) {
   };
   const records = [], channels = [];
   let channelBytes = 0;
-  items.forEach((it, i) => {
-    const s = it.sprite, v = encoded(s), b = new Bytes();
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], s = it.sprite, v = encoded(s), b = new Bytes();
     b.u32(it.y).u32(it.x).u32(it.y + s.h).u32(it.x + s.w).u16(4);
     [65535, 0, 1, 2].forEach((id, k) => { b.u16(id).u32(v.len[k]); channelBytes += v.len[k]; });
     b.str('8BIMnorm').u8(255).u8(0).u8(0).u8(0);
@@ -68,7 +68,8 @@ export function buildPSD(pageW, pageH, items) {
     for (let k = name.length + 1; k < nameLen; k++) b.u8(0);
     records.push(b.done());
     for (const parts of v.layer) channels.push(...parts);
-  });
+    yield;
+  }
   let layerLen = 2 + records.reduce((t, r) => t + r.length, 0) + channelBytes;
   const pad = (4 - layerLen % 4) % 4; layerLen += pad;
 
@@ -95,6 +96,7 @@ export function buildPSD(pageW, pageH, items) {
         rows[3][d] = al;
       }
     }
+    if ((y & 63) === 63) yield;
     for (let k = 0; k < 4; k++) {
       const len = packRow(rows[k], 0, pageW, rowBuf, 0);
       counts[k][y * 2] = len >> 8; counts[k][y * 2 + 1] = len & 255;
@@ -105,4 +107,15 @@ export function buildPSD(pageW, pageH, items) {
   for (let k = 0; k < 4; k++) if (acc[k].length) blobs[k].push(new Blob(acc[k]));
   return new Blob([head, ...records, ...channels, new Uint8Array(pad), new Uint8Array(4),
     new Uint8Array([0, 1]), ...counts, ...blobs.flat()], {type: 'image/vnd.adobe.photoshop'});
+}
+
+/** Version directe : tout d'un coup. */
+export function buildPSD(pageW, pageH, items) {
+  const g = construire(pageW, pageH, items);
+  for (let r = g.next(); ; r = g.next()) if (r.done) return r.value;
+}
+/** Même fichier, en rendant la main au navigateur de temps en temps (`cede` : async () => bool). */
+export async function buildPSDAsync(pageW, pageH, items, cede) {
+  const g = construire(pageW, pageH, items);
+  for (let r = g.next(); ; r = g.next()) { if (r.done) return r.value; await cede(); }
 }

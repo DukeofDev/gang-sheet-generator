@@ -4,7 +4,7 @@ import {pack} from './packing.js';
 import {planSheet} from './multipack.js';
 import {dpiInfo} from './dpi.js';
 import {slug, nomPng, nomSvg, nomGangsheet, nomMockup, nomListing} from './noms-fichiers.js';
-import {buildPSD} from './psd.js';
+import {buildPSDAsync} from './psd.js';
 import {encodePngRows} from './pngstream.js';
 import {buildPdfRows} from './pdf.js';
 import {buildZip} from './zip.js';
@@ -20,6 +20,9 @@ import {initLot} from './lot-ui.js';
 import {hauteurIn, changerLargeur, changerHauteur, inchesPourDpi, estEtire, proportionsOrigine} from './taille.js';
 import {contenuZip} from './preparation.js';
 import {listing} from './listing.js';
+import {lancerTache, AnnulationError} from './ouvrier.js';
+import {pourcent, libelle} from './progres.js';
+import {budget} from './cedeur.js';
 import {creerImages} from './mockups.js';
 import {withDpi} from './png.js';
 import {readZip, estImageZip} from './zipread.js';
@@ -388,17 +391,37 @@ async function lancerPreflight() {
     }
   } finally { pfEnCours = false; }
 }
+/** Barre de progression avec bouton Annuler. fn({signal, maj(texte, fait, total)}) ; renvoie null si la personne annule. */
+async function avecProgres(texte, fn, {total = 0} = {}) {
+  const ctl = new AbortController(), p = $('prog'); let fait = 0, label = texte;
+  const maj = (t, f, n) => {
+    if (t !== undefined) label = t; if (f !== undefined) fait = f; if (n !== undefined) total = n;
+    $('progtxt').textContent = libelle(label, fait, total);
+    const pc = pourcent(fait, total); p.classList.toggle('indet', pc === null); $('progbar').style.width = pc === null ? '' : pc + '%';
+  };
+  const annule = () => ctl.abort(); $('progx').addEventListener('click', annule);
+  p.hidden = false; maj();
+  try { return await fn({signal: ctl.signal, maj}); }
+  catch (e) { if (e instanceof AnnulationError || ctl.signal.aborted) { toast('Annulé : rien n\'a été modifié'); return null; } throw e; }
+  finally { $('progx').removeEventListener('click', annule); p.hidden = true; }
+}
+const tracerDispo = () => typeof ImageTracer === 'undefined' ? null : ImageTracer;
+/** Calculs lourds dans un Worker, annulables ; sans Worker ils tournent sur le fil principal. */
+const masqueRunner = signal => (img, tol) => lancerTache('masque', {img, tol}, {signal});
+const traceRunner = (signal, progres) => (img, opts, onStage) => lancerTache('trace', {img, opts}, {signal, progres: t => { onStage(t); progres && progres(t); }, outils: {tracer: tracerDispo()}});
+
 /** Détourage automatique d'un design sans l'ouvrir dans l'éditeur. */
-async function detourerAuto(src) {
+async function detourerAuto(src, signal) {
   await src.ensureWork();
-  src.rmbg = true; src.initMask(); src.maskVer++; src.dropSvg();
+  await src.initMaskAsync(masqueRunner(signal));   // si on annule, rien n'est modifié
+  src.rmbg = true; src.maskVer++; src.dropSvg();
   await src.prepare(); markS(src);
   if (cur() !== src) src.release();
 }
 async function corriger(e, action) {
   const s = e.source;
   if (action === 'retirer') { removeEntry(e); return; }
-  if (action === 'detourer') { await detourerAuto(s); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } if (cur() === s) showSubject(); }
+  if (action === 'detourer') { if (await avecProgres('Détourage', ({signal}) => detourerAuto(s, signal)) === null) return; for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } if (cur() === s) showSubject(); }
   if (action === 'seuil' || action === 'nettoyer') {
     if (action === 'seuil') s.fixSeuil = true; else s.fixNet = true;
     s.version++; s._up = null; s._th = null; markS(s);
@@ -557,15 +580,26 @@ async function afterPrepare(src) {
 $('trim').addEventListener('change', () => { const s = cur(); if (s) { s.trim = $('trim').checked; afterPrepare(s); } });
 $('rmbg').addEventListener('change', () => {
   const s = cur(); if (!s || !s.wk) return;
-  s.rmbg = $('rmbg').checked; if (s.rmbg && !s.mask) s.initMask();
-  $('tools').hidden = !s.rmbg; s.maskChanged(); drawEditor();
+  s.rmbg = $('rmbg').checked;
+  $('tools').hidden = !s.rmbg;
+  if (s.rmbg && !s.mask) { recalculerMasque(s); return; }
+  s.maskChanged(); drawEditor();
 });
+/** Recalcule le fond automatique dans un Worker ; si une demande plus récente est partie entre-temps, celle-ci est ignorée. */
+async function recalculerMasque(s) {
+  const n = s.maskReq = (s.maskReq || 0) + 1;
+  try {
+    const ok = await s.initMaskAsync((img, tol) => s.maskReq === n ? lancerTache('masque', {img, tol}) : Promise.reject(new AnnulationError()));
+    if (!ok || s.maskReq !== n) return;
+  } catch (e) { if (e instanceof AnnulationError) return; vsay('Détourage impossible : ' + (e && e.message || e)); return; }
+  s.maskChanged(); if (cur() === s) drawEditor();
+}
 $('tol').addEventListener('input', () => {
   const s = cur(); $('tolv').textContent = $('tol').value;
   if (!s || !s.mask) return;
   s.tol = +$('tol').value;
   if (s.manual) return;
-  clearTimeout(tolTimer); tolTimer = setTimeout(() => { s.initMask(); s.maskChanged(); }, 120);
+  clearTimeout(tolTimer); tolTimer = setTimeout(() => recalculerMasque(s), 120);
 });
 $('shrink').addEventListener('input', () => {
   const s = cur(); $('shrinkv').textContent = $('shrink').value; if (!s) return;
@@ -573,7 +607,7 @@ $('shrink').addEventListener('input', () => {
 });
 $('feather').addEventListener('change', () => { const s = cur(); if (s) { s.feather = +$('feather').value; s.cutCache = {}; afterPrepare(s); } });
 $('contig').addEventListener('change', () => { const s = cur(); if (s) { s.contig = $('contig').checked; markS(s); } });
-$('auto').addEventListener('click', () => { const s = cur(); if (s && s.wk) { s.initMask(); s.maskChanged(); } });
+$('auto').addEventListener('click', () => { const s = cur(); if (s && s.wk) recalculerMasque(s); });
 $('undo').addEventListener('click', () => { const s = cur(); if (s) s.undoLast(); });
 $('redo').addEventListener('click', () => { const s = cur(); if (s) s.redoLast(); });
 document.querySelectorAll('input[name=tool]').forEach(r => r.addEventListener('change', syncTool));
@@ -621,7 +655,8 @@ $('vec').addEventListener('click', async () => {
   $('vec').disabled = true; vsay('Vectorisation en cours…');
   await new Promise(r => setTimeout(r, 40));
   try {
-    const r = await s.vectorize(ImageTracer, vsay);
+    const r = await avecProgres('Vectorisation', ({signal, maj}) => s.vectorize(ImageTracer, vsay, traceRunner(signal, t => maj(t))));
+    if (r === null) { vsay('Vectorisation annulée.'); $('vec').disabled = false; return; }
     if (cur() === s) { vectorUi(s); vsay('SVG prêt : ' + r.shapes + ' formes, ' + Math.max(1, Math.round(r.text.length / 1024)) + ' Ko.'); }
     for (const e of entries) if (e.source === s) { refreshItem(e); paintThumb(e); }
     markS(s); later(0);
@@ -762,19 +797,21 @@ $('next').addEventListener('click', () => turn(1));
 for (const id of ['outpsd', 'outpng', 'outpdf']) $(id).addEventListener('change', () => { goLabel(); markP(); });
 $('pack').addEventListener('input', markP);
 const pause = ms => new Promise(r => setTimeout(r, ms));
+/** Rend la main au navigateur toutes les ~24 ms et s'arrête net si la personne a annulé. */
+const cederAvec = signal => { const b = budget(24); return async () => { if (signal.aborted) throw new AnnulationError(); return b(); }; };
 const mo = blob => (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo';
 
 /** Pixels de chaque design de la vue, une seule fois (à l'endroit, et tourné si une copie l'est). */
-async function renderSprites(v) {
+async function renderSprites(v, cede = async () => {}) {
   const sprites = new Map();
   for (const id of new Set(v.plan.pages.flatMap(p => p.items.map(i => i.id)))) {
     const e = getEntry(id), {w, h} = entryPx(e), rot = v.plan.pages.some(p => p.items.some(i => i.id === id && i.rot));
-    sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot));
+    sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot)); await cede();
   }
   return sprites;
 }
 /** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
-async function sheetFile(v, sprites, planes, n, kind, packName) {
+async function sheetFile(v, sprites, planes, n, kind, packName, cede) {
   const {W, H} = sheetPx(v.sh), pg = v.plan.pages[n];
   const placed = pg.items.map(it => { const sp = sprites.get(it.id); return {x: it.x, y: it.y, ...(it.rot ? sp.rot : sp.up), name: it.id, copy: it.copy}; });
   const name = nomGangsheet(packName, v.sh.id, n + 1, kind, v.mirror);
@@ -784,26 +821,30 @@ async function sheetFile(v, sprites, planes, n, kind, packName) {
       if (!planes.has(s)) planes.set(s, planesOf(s));
       return {x: it.x, y: it.y, sprite: planes.get(s), name: getEntry(it.id).name + ' ' + (it.copy + 1)};
     });
-    return {name, blob: buildPSD(W, H, items)};
+    return {name, blob: await buildPSDAsync(W, H, items, cede)};
   }
   const row = new Uint8ClampedArray(W * 4), rows = y => { composeRow(placed, y, W, row); return row; };
-  return {name, blob: kind === 'png' ? await encodePngRows(W, H, rows, DPI) : await buildPdfRows(W, H, rows, DPI)};
+  return {name, blob: kind === 'png' ? await encodePngRows(W, H, rows, DPI, cede) : await buildPdfRows(W, H, rows, DPI, cede)};
 }
 const exportName = v => { const p = $('pack').value.trim(); if (p) return p; const f = entries.find(e => v.plan.pages[0].items.some(i => i.id === e.id)); return f ? f.name : 'pack'; };
 
 $('go').addEventListener('click', async () => {
   if (!view || !wanted().length) return;
-  const v = view, pk = exportName(v), done = [];
+  const v = view, pk = exportName(v), done = [], kinds = wanted(), total = v.plan.pages.length * kinds.length;
   $('go').disabled = true; $('zip').disabled = true;
   try {
-    say('Préparation des images…'); await pause(40);
-    const sprites = await renderSprites(v), planes = new Map();
-    for (let n = 0; n < v.plan.pages.length; n++) for (const kind of wanted()) {
-      say('Création du ' + kind.toUpperCase() + (v.plan.pages.length > 1 ? ' (page ' + (n + 1) + ' / ' + v.plan.pages.length + ')' : '') + '…'); await pause(40);
-      const f = await sheetFile(v, sprites, planes, n, kind, pk);
-      await saveFile(f.blob, f.name); done.push(f.name + ' (' + mo(f.blob) + ')'); await pause(250);
-    }
-    say('Prêt : ' + done.join(', ') + '.');
+    const r = await avecProgres('Préparation des images…', async ({signal, maj}) => {
+      const cede = cederAvec(signal); say('Préparation des images…'); await pause(40);
+      const sprites = await renderSprites(v, cede), planes = new Map(); let i = 0;
+      for (let n = 0; n < v.plan.pages.length; n++) for (const kind of kinds) {
+        const t = 'Création du ' + kind.toUpperCase() + (v.plan.pages.length > 1 ? ' (page ' + (n + 1) + ' / ' + v.plan.pages.length + ')' : '');
+        maj(t, i, total); say(t + '…'); await pause(40);
+        const f = await sheetFile(v, sprites, planes, n, kind, pk, cede);
+        await saveFile(f.blob, f.name); done.push(f.name + ' (' + mo(f.blob) + ')'); i++; maj(undefined, i, total); await pause(250);
+      }
+      return true;
+    }, {total});
+    say(r === null ? (done.length ? done.length + ' fichier(s) enregistré(s) avant l\'annulation.' : 'Export annulé : aucun fichier créé.') : 'Prêt : ' + done.join(', ') + '.');
   } catch (e) { say((done.length ? done.length + ' fichier(s) enregistré(s). ' : '') + why(e)); }
   goLabel();
 });
@@ -814,46 +855,54 @@ $('zip').addEventListener('click', async () => {
   const v = view, pk = exportName(v), files = [], o = zipOptions(), valid = entries.filter(validW);
   if (!contenuZip({pack: pk, feuille: v.sh.id, pages: v.plan.pages.length, mirror: v.mirror, designs: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: true})), options: o}).length) { say('Coche au moins un type de fichier pour le ZIP.'); return; }
   $('go').disabled = true; $('zip').disabled = true;
+  const kinds = ['png', 'psd', 'pdf'].filter(k => o[k]);
+  const total = (o.indiv ? valid.length : 0) + v.plan.pages.length * kinds.length + (o.mock ? 1 : 0) + 1;
   try {
-    say('Préparation des images…'); await pause(40);
-    if (o.indiv) for (let i = 0; i < valid.length; i++) {
-      const e = valid[i], {w, h} = entryPx(e);
-      say('Design ' + (i + 1) + ' / ' + valid.length + '…'); await pause(20);
-      const rgba = await entryRgba(e.source, w, h, v.mirror);
-      files.push({name: nomPng(pk, entries.indexOf(e) + 1, e.widthIn, DPI, v.mirror), data: await encodePngRows(w, h, y => rgba.subarray(y * w * 4, (y + 1) * w * 4), DPI)});
-    }
-    if (o.svg) for (const e of valid) {
-      const src = e.source, text = src.kind === 'svg' ? src.svgRaw.text : src.traced && src.traced.text;
-      if (text) files.push({name: nomSvg(pk, entries.indexOf(e) + 1, e.widthIn), data: new TextEncoder().encode(text)});
-    }
-    const kinds = ['png', 'psd', 'pdf'].filter(k => o[k]);
-    if (kinds.length) {
-      const sprites = await renderSprites(v), planes = new Map();
-      for (let n = 0; n < v.plan.pages.length; n++) for (const kind of kinds) {
-        say('Feuille ' + (n + 1) + ' / ' + v.plan.pages.length + ' : ' + kind.toUpperCase() + '…'); await pause(20);
-        const f = await sheetFile(v, sprites, planes, n, kind, pk);
-        files.push({name: f.name, data: f.blob});
+    const zip = await avecProgres('Préparation des images…', async ({signal, maj}) => {
+      const cede = cederAvec(signal); let i = 0; const etape = t => { maj(t, i, total); say(t + '…'); i++; };
+      say('Préparation des images…'); await pause(40);
+      if (o.indiv) for (let k = 0; k < valid.length; k++) {
+        const e = valid[k], {w, h} = entryPx(e);
+        etape('Design ' + (k + 1) + ' / ' + valid.length); await pause(20);
+        const rgba = await entryRgba(e.source, w, h, v.mirror); await cede();
+        files.push({name: nomPng(pk, entries.indexOf(e) + 1, e.widthIn, DPI, v.mirror), data: await encodePngRows(w, h, y => rgba.subarray(y * w * 4, (y + 1) * w * 4), DPI, cede)});
       }
-    }
-    if (o.mock) {
-      say('Mockups et annonce…'); await pause(20);
-      const mini = [];
-      for (const e of valid) {
-        const {w, h} = entryPx(e), k = Math.min(1, 700 / Math.max(w, h)), tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k));
-        const rgba = await entryRgba(e.source, tw, th, false), c = document.createElement('canvas'); c.width = tw; c.height = th;
-        c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer.slice(rgba.byteOffset, rgba.byteOffset + tw * th * 4)), tw, th), 0, 0); mini.push(c);
+      if (o.svg) for (const e of valid) {
+        const src = e.source, text = src.kind === 'svg' ? src.svgRaw.text : src.traced && src.traced.text;
+        if (text) files.push({name: nomSvg(pk, entries.indexOf(e) + 1, e.widthIn), data: new TextEncoder().encode(text)});
       }
-      const usage = prefs.mode === 'dtf' ? 'DTF gang sheet' : 'Sublimation';
-      const imgs = await creerImages(mini, {pack: pk, n: valid.length, usage});
-      for (const im of imgs) files.push({name: nomMockup(pk, im.genre), data: new Uint8Array(await im.blob.arrayBuffer())});
-      const l = listing({pack: pk, mode: prefs.mode, mirror: v.mirror, feuille: (presetById(v.sh.id) || {}).label || v.sh.id, pages: v.plan.pages.length,
-        designs: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: e.source.kind === 'svg' || !!e.source.traced})), options: o});
-      files.push({name: nomListing(pk), data: new TextEncoder().encode(l.texte)});
+      if (kinds.length) {
+        const sprites = await renderSprites(v, cede), planes = new Map();
+        for (let n = 0; n < v.plan.pages.length; n++) for (const kind of kinds) {
+          etape('Feuille ' + (n + 1) + ' / ' + v.plan.pages.length + ' : ' + kind.toUpperCase()); await pause(20);
+          const f = await sheetFile(v, sprites, planes, n, kind, pk, cede);
+          files.push({name: f.name, data: f.blob});
+        }
+      }
+      if (o.mock) {
+        etape('Mockups et annonce'); await pause(20);
+        const mini = [];
+        for (const e of valid) {
+          const {w, h} = entryPx(e), k = Math.min(1, 700 / Math.max(w, h)), tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k));
+          const rgba = await entryRgba(e.source, tw, th, false), c = document.createElement('canvas'); c.width = tw; c.height = th;
+          c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer.slice(rgba.byteOffset, rgba.byteOffset + tw * th * 4)), tw, th), 0, 0); mini.push(c);
+          await cede();
+        }
+        const usage = prefs.mode === 'dtf' ? 'DTF gang sheet' : 'Sublimation';
+        const imgs = await creerImages(mini, {pack: pk, n: valid.length, usage}, cede);
+        for (const im of imgs) files.push({name: nomMockup(pk, im.genre), data: new Uint8Array(await im.blob.arrayBuffer())});
+        const l = listing({pack: pk, mode: prefs.mode, mirror: v.mirror, feuille: (presetById(v.sh.id) || {}).label || v.sh.id, pages: v.plan.pages.length,
+          designs: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: e.source.kind === 'svg' || !!e.source.traced})), options: o});
+        files.push({name: nomListing(pk), data: new TextEncoder().encode(l.texte)});
+      }
+      etape('Assemblage du ZIP'); await pause(20);
+      return buildZip(files);
+    }, {total});
+    if (zip === null) say('Export annulé : aucun fichier créé.');
+    else {
+      await saveFile(zip, slug(pk, 'pack') + '_pack.zip');
+      say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.'); buzz(30); toast('Pack exporté : ' + files.length + ' fichiers');
     }
-    say('Assemblage du ZIP…'); await pause(20);
-    const zip = await buildZip(files);
-    await saveFile(zip, slug(pk, 'pack') + '_pack.zip');
-    say('Pack prêt : ' + files.length + ' fichiers, ' + mo(zip) + '.'); buzz(30); toast('Pack exporté : ' + files.length + ' fichiers');
   } catch (e) { say(why(e)); }
   goLabel();
 });
@@ -872,9 +921,9 @@ document.querySelectorAll('input[name=bg]').forEach(r => r.addEventListener('cha
 goLabel();
 applyDefaults();
 initLot({
-  entries: () => entries, problemesDe: entryProblems, retirerPlusieurs, detourer: async s => { await detourerAuto(s); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } },
+  entries: () => entries, problemesDe: entryProblems, retirerPlusieurs, detourer: async (s, signal) => { await detourerAuto(s, signal); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } },
   retablirFond, creerVariantes, refreshAll: () => { for (const e of entries) { refreshItem(e); const li = e.el; if (li) { li.querySelector('.w').value = fmt(e.widthIn); li.querySelector('.q').value = e.qty; } } syncTaille(); },
-  later: () => later(), toast, buzz,
+  later: () => later(), toast, buzz, progres: avecProgres,
 });
 initRecettes({
   appliquer: r => { appliquerReglages(r); },

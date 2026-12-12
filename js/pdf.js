@@ -8,14 +8,14 @@ const pts = (px, dpi) => String(+(px * 72 / dpi).toFixed(2));
  * @param getRow y -> RGBA de `width` pixels
  * @returns {Promise<Blob>} application/pdf ; la page mesure width/dpi × height/dpi pouces
  */
-export async function buildPdfRows(width, height, getRow, dpi = 300) {
+export async function buildPdfRows(width, height, getRow, dpi = 300, cede = async () => false) {
   const rgb = deflater(), alpha = deflater(), BATCH = 32;
   let c = new Uint8Array(Math.min(BATCH, height) * width * 3), a = new Uint8Array(Math.min(BATCH, height) * width), n = 0;
   for (let y = 0; y < height; y++) {
     const row = getRow(y);
     for (let x = 0, o = (n * width) * 3, p = n * width; x < width; x++) { c[o++] = row[x * 4]; c[o++] = row[x * 4 + 1]; c[o++] = row[x * 4 + 2]; a[p++] = row[x * 4 + 3]; }
     if (++n === BATCH || y === height - 1) {
-      await Promise.all([rgb.write(c.subarray(0, n * width * 3)), alpha.write(a.subarray(0, n * width))]);
+      await Promise.all([rgb.write(c.subarray(0, n * width * 3)), alpha.write(a.subarray(0, n * width))]); await cede();
       n = 0; const left = Math.min(BATCH, height - y - 1);
       c = new Uint8Array(left * width * 3); a = new Uint8Array(left * width);
     }

@@ -15,14 +15,14 @@ function chunk(type, data) {
  * @param getRow y -> Uint8Array/Uint8ClampedArray RGBA de `width` pixels
  * @returns {Promise<Blob>} image/png
  */
-export async function encodePngRows(width, height, getRow, dpi = 300) {
+export async function encodePngRows(width, height, getRow, dpi = 300, cede = async () => false) {
   const BATCH = 32, stride = 1 + width * 4, z = deflater();
   let buf = new Uint8Array(Math.min(BATCH, height) * stride), n = 0;
   for (let y = 0; y < height; y++) {
     buf[n * stride] = 0;                                  // filtre « aucun »
     buf.set(getRow(y), n * stride + 1);
     if (++n === BATCH || y === height - 1) {
-      await z.write(buf.subarray(0, n * stride));
+      await z.write(buf.subarray(0, n * stride)); await cede();
       n = 0; buf = new Uint8Array(Math.min(BATCH, height - y - 1) * stride);
     }
   }

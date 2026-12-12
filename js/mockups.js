@@ -79,9 +79,11 @@ export function mockupMug(design) {
 }
 
 /** Les trois images JPG de l'annonce. designs : canvas non miroir, dans l'ordre du pack. */
-export async function creerImages(designs, opts) {
+export async function creerImages(designs, opts, cede = async () => {}) {
   if (!designs.length) return [];
-  const premier = designs[0];
-  return [['couverture', couverture(designs, opts)], ['tshirt', mockupTshirt(premier)], ['mug', mockupMug(premier)]]
-    .map(([genre, c]) => ({genre, c})).reduce(async (acc, {genre, c}) => { const l = await acc; l.push({genre, blob: await jpeg(c)}); return l; }, Promise.resolve([]));
+  const premier = designs[0], sortie = [];
+  for (const [genre, dessiner] of [['couverture', () => couverture(designs, opts)], ['tshirt', () => mockupTshirt(premier)], ['mug', () => mockupMug(premier)]]) {
+    await cede(); sortie.push({genre, blob: await jpeg(dessiner())}); // une image à la fois : le fil principal respire entre les trois
+  }
+  return sortie;
 }

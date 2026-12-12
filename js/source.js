@@ -205,13 +205,21 @@ export class Source {
     return this._sig;
   }
 
-  async vectorize(tracer, onStage) {
+  /** Détourage automatique calculé par `runner(wk, tol)` (par exemple dans un Worker) ; ignoré si l'image a changé entre-temps. */
+  async initMaskAsync(runner) {
+    const wk = this.wk, m = await runner({d: wk.d, W: wk.W, H: wk.H}, this.tolDist());
+    if (this.wk !== wk) return false;
+    this.mask = m; this.history.clear(); this.manual = 0; return true;
+  }
+
+  /** @param runner (facultatif) async (img, opts, onStage) → même résultat que traceRgba, pour tourner hors du fil principal */
+  async vectorize(tracer, onStage, runner) {
     await this.ensureWork();
     let c = trimmed(putRgba(buildCutData(this.wk, this.effectiveMask(), false), this.wk.W, this.wk.H));
     const L = Math.max(c.width, c.height), s = L < 900 ? Math.min(4, 1100 / L) : (L > 1500 ? 1500 / L : 1);
     if (s !== 1) c = resize(c, Math.max(1, Math.round(c.width * s)), Math.max(1, Math.round(c.height * s)));
     const id = c.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, c.width, c.height);
-    const r = await traceRgba(tracer, id, this.vopts, onStage);
+    const r = runner ? await runner({data: id.data, width: id.width, height: id.height}, this.vopts, onStage) : await traceRgba(tracer, id, this.vopts, onStage);
     this.traced = {text: r.text, vb: [0, 0, r.W, r.H], id: nextId(), solid: true, shapes: r.shapes}; this.usesvg = true;
     await this.prepare();
     return r;

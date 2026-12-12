@@ -77,7 +77,10 @@ export function initLot(api) {
     if (!src.length) { api.toast('Rien à détourer : les fonds sont déjà prêts'); return; }
     $('lotdet').disabled = true;
     try {
-      let i = 0; for (const s of src) { api.toast('Détourage ' + (++i) + ' / ' + src.length + '…', null, 60000); await api.detourer(s); }
+      const fini = await api.progres('Détourage', async ({signal, maj}) => {
+        let i = 0; for (const s of src) { maj(undefined, i); await api.detourer(s, signal); i++; } return true;
+      }, {total: src.length});
+      if (!fini) { api.refreshAll(); api.later(); rendre(); $('lotdet').disabled = false; return; }  // annulé : les images déjà faites restent détourées
       fait(src.length + (src.length > 1 ? ' images détourées' : ' image détourée'), async () => { for (const s of src) await api.retablirFond(s); api.refreshAll(); api.later(); });
     } catch (e) { api.toast('Détourage impossible : ' + (e && e.message || e)); }
     $('lotdet').disabled = false; api.refreshAll(); api.later(); rendre();
