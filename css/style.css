@@ -61,3 +61,10 @@ canvas#pv{max-width:100%;height:auto;max-height:80vh;border:1px solid var(--line
 
 .bgseg{margin:0;gap:6px}.bgseg label{padding:5px 10px;font-size:13px;flex:none}
 canvas#pv.bg-white{background:#fff}canvas#pv.bg-black{background:#000}
+
+#hbar{display:flex;align-items:center;gap:10px;margin-top:6px;min-height:34px}#saved{font-size:12.5px;color:var(--mute);flex:1}
+#newproj{padding:6px 10px;font-size:13px}#newproj.arm{border-color:#c62828;color:#c62828}
+.tools4{flex-wrap:wrap}.tools4 label{flex:1 1 40%}
+canvas#ed.brush{touch-action:none;cursor:none}
+#vwarn{font-size:13px;color:var(--warn);margin:6px 0 0}#vwarn:empty{display:none}
+#resume{border-color:var(--acc)}

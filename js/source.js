@@ -1,7 +1,11 @@
 // Une image importée (navigateur) : détourage, vectorisation, et rendu à la taille exacte demandée.
 import {flood, autoMask, erode, buildCutData, alphaMask} from './mask.js';
 import {svgInfo, traceRgba} from './vector.js';
-import {canvas, trimmed, resize, putRgba, renderSvg, trimSvg, nextId} from './canvas.js';
+import {canvas, trimmed, resize, putRgba, renderSvg, trimSvg, nextId, bumpId} from './canvas.js';
+import {History} from './history.js';
+import {stroke} from './brush.js';
+import {rleDecode} from './maskrle.js';
+import {PRESETS} from './vectorpresets.js';
 import {withDpi} from './png.js';
 import {DPI} from './units.js';
 
@@ -20,10 +24,11 @@ function makeWork(bmp) {
 export class Source {
   constructor(blob, name) {
     this.id = nextId(); this.blob = blob; this.name = name; this.kind = 'raster';
-    this.wk = null; this.mask = null; this.undo = []; this.manual = 0; this.maskVer = 0;
+    this.wk = null; this.mask = null; this.history = new History(40); this.manual = 0; this.maskVer = 0; this.lock = null;
     this.fullC = null; this.eroCache = null; this.cutCache = {};
-    this.rmbg = false; this.tol = 25; this.shrink = 0; this.contig = true; this.trim = true;
-    this.traced = null; this.usesvg = false; this.vopts = {ncol: 16, prec: 'norm', noise: 2};
+    this.rmbg = false; this.tol = 25; this.shrink = 0; this.contig = true; this.trim = true; this.feather = 1;
+    this.traced = null; this.usesvg = false;
+    this.vopts = {ncol: PRESETS.logo.ncol, simp: PRESETS.logo.simp, minArea: PRESETS.logo.minArea, noise: PRESETS.logo.noise};
     this.svgRaw = null; this.vec = null; this.canvas = null; this.ratio = 1; this.srcPx = 0; this.version = 0;
     this.onChange = () => {};
     this._up = null;
@@ -38,9 +43,31 @@ export class Source {
       if (!vb) throw new Error('Ce SVG est illisible (il doit avoir une taille ou un viewBox).');
       s.kind = 'svg'; s.svgRaw = {text, vb, id: nextId()};
     } else {
+      if (/jpe?g|webp/.test(file.type) || /\.(jpe?g|webp)$/i.test(file.name || '')) s.vopts = {ncol: PRESETS.photo.ncol, simp: PRESETS.photo.simp, minArea: PRESETS.photo.minArea, noise: PRESETS.photo.noise};
       await s.ensureWork();
       s.rmbg = s.wk.clearRatio < 0.002;
       if (s.rmbg) s.initMask();
+    }
+    await s.prepare();
+    return s;
+  }
+
+  /** Recrée une image depuis un enregistrement de la sauvegarde automatique. */
+  static async fromRecord(r) {
+    const s = new Source(r.blob, r.name);
+    s.id = r.id; bumpId(r.id); s.kind = r.kind;
+    Object.assign(s, {rmbg: r.rmbg, tol: r.tol, shrink: r.shrink, contig: r.contig, trim: r.trim, feather: r.feather ?? 1, usesvg: r.usesvg, manual: r.manual || 0});
+    s.vopts = {...s.vopts, ...r.vopts};
+    s.traced = r.traced ? {...r.traced} : null;
+    if (r.kind === 'svg') {
+      const text = await r.blob.text(), vb = svgInfo(text);
+      if (!vb) throw new Error('SVG illisible');
+      s.svgRaw = {text, vb, id: nextId()};
+    } else {
+      await s.ensureWork();
+      const n = s.wk.W * s.wk.H;
+      if (r.maskRuns && r.maskRuns.reduce((t, v) => t + v, 0) === n) s.mask = rleDecode(r.maskRuns, n);
+      else if (s.rmbg) { s.initMask(); s.manual = 0; }
     }
     await s.prepare();
     return s;
@@ -55,7 +82,7 @@ export class Source {
   release() {
     if (!this.wk) return;
     try { this.wk.bmp.close(); } catch { /* déjà fermé */ }
-    this.wk = null; this.fullC = null; this.eroCache = null; this.cutCache = {};
+    this.wk = null; this.fullC = null; this.eroCache = null; this.cutCache = {}; this.lock = null;
   }
 
   tolDist() { return this.tol * 1.8; }
@@ -65,8 +92,8 @@ export class Source {
     return this.eroCache.m;
   }
   cutCanvas(soft) {
-    const key = this.maskVer + '|' + this.shrink + '|' + soft, e = this.cutCache[soft];
-    if (!e || e.key !== key) this.cutCache[soft] = {key, c: putRgba(buildCutData(this.wk, this.erodedMask(), soft), this.wk.W, this.wk.H)};
+    const f = soft ? this.feather : 0, key = this.maskVer + '|' + this.shrink + '|' + f, e = this.cutCache[soft];
+    if (!e || e.key !== key) this.cutCache[soft] = {key, c: putRgba(buildCutData(this.wk, this.erodedMask(), f), this.wk.W, this.wk.H)};
     return this.cutCache[soft].c;
   }
   fullCanvas() {
@@ -79,7 +106,7 @@ export class Source {
   }
   effectiveMask() { return this.rmbg && this.mask ? this.erodedMask() : alphaMask(this.wk); }
 
-  initMask() { this.mask = autoMask(this.wk, this.tolDist()); this.undo = []; this.manual = 0; }
+  initMask() { this.mask = autoMask(this.wk, this.tolDist()); this.history.clear(); this.manual = 0; }
   dropSvg() { this.traced = null; this.usesvg = false; }
   maskChanged() { this.maskVer++; this.dropSvg(); this.onChange(); }
   /** Retire ou restaure la zone de la même couleur autour du point (x, y) de l'image de travail. */
@@ -88,11 +115,25 @@ export class Source {
     x = Math.min(W - 1, Math.max(0, x)); y = Math.min(H - 1, Math.max(0, y));
     const i = y * W + x, o = i * 4;
     if (d[o + 3] < 16) return;
-    this.undo.push(this.mask.slice()); if (this.undo.length > 8) this.undo.shift();
+    this.history.record(this.mask);
     flood(this.wk, this.mask, [i], [d[o], d[o + 1], d[o + 2]], this.tolDist(), keep ? 1 : 0, this.contig);
     this.manual++; this.maskChanged();
   }
-  undoLast() { if (!this.undo.length) return; this.mask = this.undo.pop(); this.manual = Math.max(0, this.manual - 1); this.maskChanged(); }
+  undoLast() { const m = this.history.undo(this.mask); if (m) { this.mask = m; this.manual = Math.max(0, this.manual - 1); this.maskChanged(); } }
+  redoLast() { const m = this.history.redo(this.mask); if (m) { this.mask = m; this.manual++; this.maskChanged(); } }
+
+  /* Pinceau : un trait = une seule étape d'historique. */
+  beginStroke() { this.history.record(this.mask); this._stroked = false; }
+  /** Peint de (x0,y0) à (x1,y1) en pixels de l'image de travail ; erase = gomme, sinon pinceau de restauration. */
+  strokeTo(x0, y0, x1, y1, radius, erase) {
+    if (!this.lock) { const d = this.wk.d; this.lock = new Uint8Array(this.wk.W * this.wk.H); for (let i = 0; i < this.lock.length; i++) if (d[i * 4 + 3] < 16) this.lock[i] = 1; }
+    if (stroke(this.mask, this.wk.W, this.wk.H, x0, y0, x1, y1, radius, erase ? 0 : 1, this.lock)) { this.maskVer++; this._stroked = true; }
+  }
+  /** Fin du trait : si rien n'a changé on retire l'étape d'historique, sinon on met tout à jour. */
+  endStroke() {
+    if (!this._stroked) { this.history.dropLast(); return; }
+    this.manual++; this.maskChanged();
+  }
 
   /** Recalcule le résultat utilisable (SVG ou image) après un changement. */
   async prepare() {
@@ -131,7 +172,7 @@ export class Source {
     if (s !== 1) c = resize(c, Math.max(1, Math.round(c.width * s)), Math.max(1, Math.round(c.height * s)));
     const id = c.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, c.width, c.height);
     const r = await traceRgba(tracer, id, this.vopts, onStage);
-    this.traced = {text: r.text, vb: [0, 0, r.W, r.H], id: nextId(), solid: true}; this.usesvg = true;
+    this.traced = {text: r.text, vb: [0, 0, r.W, r.H], id: nextId(), solid: true, shapes: r.shapes}; this.usesvg = true;
     await this.prepare();
     return r;
   }

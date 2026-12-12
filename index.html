@@ -9,8 +9,17 @@
 </head>
 <body>
 <main>
-<header><h1>Générateur de gang sheet</h1><p>Plusieurs designs sur une même feuille, avec détourage, vectorisation SVG, PSD et PNG à 300 DPI. Tout se passe dans ton navigateur.</p></header>
+<header>
+  <h1>Générateur de gang sheet</h1>
+  <p>Plusieurs designs sur une même feuille, avec détourage, vectorisation SVG, PSD, PNG et PDF à 300 DPI. Tout se passe dans ton navigateur : tes images ne sont jamais envoyées nulle part.</p>
+  <div id="hbar"><span id="saved" role="status"></span><button class="btn" id="newproj" type="button" hidden>Nouveau projet</button></div>
+</header>
 <div id="ctl">
+  <section class="card" id="resume" hidden>
+    <h2>Reprendre ton projet ?</h2>
+    <p id="resumeinfo" class="hint" style="margin:0 0 10px"></p>
+    <div class="btns" style="margin-top:0"><button class="btn main" id="resumeyes" type="button">Reprendre</button><button class="btn" id="resumeno" type="button">Repartir à zéro</button></div>
+  </section>
   <section class="card">
     <h2>1. Tes designs</h2>
     <label id="drop"><input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"><span id="dropText">Glisse tes images ici (PNG, JPG, WebP ou SVG) ou touche pour choisir</span></label>
@@ -22,29 +31,37 @@
     <div id="rasterOnly">
     <label class="chk"><input type="checkbox" id="rmbg"> Retirer le fond</label>
     <div id="tools" hidden>
-      <canvas id="ed" width="300" height="300" aria-label="Aperçu du sujet détouré : touche pour retirer ou restaurer une zone"></canvas>
-      <div class="seg">
-        <label><input type="radio" name="tool" value="remove" checked> Retirer</label>
-        <label><input type="radio" name="tool" value="keep"> Restaurer</label>
+      <canvas id="ed" width="300" height="300" aria-label="Aperçu du sujet détouré : touche pour retirer ou restaurer une zone, ou peins avec le pinceau"></canvas>
+      <div class="seg tools4" role="radiogroup" aria-label="Outil">
+        <label><input type="radio" name="tool" value="remove" checked> Zone : retirer</label>
+        <label><input type="radio" name="tool" value="keep"> Zone : restaurer</label>
+        <label><input type="radio" name="tool" value="erase"> Gomme</label>
+        <label><input type="radio" name="tool" value="paint"> Pinceau</label>
       </div>
-      <p class="hint">Touche l'image : la zone de la même couleur est retirée (ou restaurée). Le damier montre ce qui est transparent.</p>
+      <p class="hint" id="toolhint">Touche l'image : la zone de la même couleur est retirée. Le damier montre ce qui est transparent.</p>
+      <label class="sl" id="bsizeRow" hidden>Taille du pinceau : <b id="bsizev">30</b><input type="range" id="bsize" min="6" max="140" value="30"></label>
       <label class="sl">Tolérance de couleur : <b id="tolv">25</b><input type="range" id="tol" min="1" max="100" value="25"></label>
       <label class="sl">Contracter les bords : <b id="shrinkv">0</b> px<input type="range" id="shrink" min="0" max="8" value="0"></label>
+      <label class="sl">Bords adoucis (contre les halos)<select id="feather"><option value="0">Net</option><option value="1" selected>1 px</option><option value="2">2 px</option></select></label>
       <label class="chk"><input type="checkbox" id="contig" checked> Seulement la zone touchée (connectée)</label>
       <div class="btns">
         <button class="btn" id="undo" disabled>Annuler</button>
+        <button class="btn" id="redo" disabled>Rétablir</button>
         <button class="btn" id="auto">Fond automatique</button>
         <button class="btn" id="dlpng">PNG détouré</button>
       </div>
     </div>
     <h3>Vectoriser en SVG</h3>
-    <div class="row">
+    <div class="seg" role="group" aria-label="Préréglages"><button class="btn" id="pLogo" type="button">Design plat / logo</button><button class="btn" id="pPhoto" type="button">Photo</button></div>
+    <div class="row" style="margin-top:8px">
       <label>Couleurs<select id="ncol"><option>4</option><option>8</option><option selected>16</option><option>32</option><option>64</option></select></label>
-      <label>Précision<select id="prec"><option value="soft">Lissée</option><option value="norm" selected>Normale</option><option value="fine">Fine</option></select></label>
       <label>Bruit (JPG)<select id="noise"><option value="0">Aucun</option><option value="1">Léger</option><option value="2" selected>Fort</option></select></label>
     </div>
-    <div class="btns" style="margin-top:0"><button class="btn main" id="vec">Vectoriser le sujet</button></div>
+    <label class="sl">Simplification des tracés : <b id="simpv">45</b><input type="range" id="simp" min="0" max="100" value="45"></label>
+    <label class="sl">Ignorer les formes de moins de <b id="minareav">12</b> px<input type="range" id="minarea" min="0" max="200" value="12"></label>
+    <div class="btns" style="margin-top:10px"><button class="btn main" id="vec">Vectoriser le sujet</button></div>
     <p id="vmsg" role="status"></p>
+    <p id="vwarn" role="alert"></p>
     <div id="vres" hidden>
       <img id="svgprev" alt="Aperçu du SVG">
       <label class="chk"><input type="checkbox" id="usesvg" checked> Utiliser le SVG dans le gang sheet</label>

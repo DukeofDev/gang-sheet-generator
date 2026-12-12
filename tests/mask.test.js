@@ -91,3 +91,17 @@ test('masque d\'une image déjà transparente', () => {
   assert.deepEqual([...alphaMask(img)], [1, 0, 0]);
   assert.deepEqual([...alphaMask(img, 50)], [1, 1, 0]);
 });
+
+test('bords adoucis : 2 px donne un dégradé plus long que 1 px, sans déborder à l\'extérieur', () => {
+  const W = 20, img = {d: new Uint8ClampedArray(W * W * 4).fill(200), W, H: W};
+  const m = new Uint8Array(W * W); for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) m[y * W + x] = 1;
+  const a = (c, x, y) => c[(y * W + x) * 4 + 3];
+  const one = buildCutData(img, m, 1), two = buildCutData(img, m, 2);
+  assert.ok(a(two, 5, 10) < 255 && a(two, 6, 10) < 255 && a(two, 7, 10) === 255, 'dégradé sur 2 px');
+  assert.ok(a(one, 5, 10) < 255 && a(one, 6, 10) === 255, 'dégradé sur 1 px');
+  assert.ok(a(two, 5, 10) < a(two, 6, 10), 'plus on s\'éloigne du bord, plus c\'est opaque');
+  assert.equal(a(two, 4, 10), 0);
+  assert.equal(a(two, 10, 10), 255);
+  assert.equal(a(buildCutData(img, m, 0), 5, 10), 255);              // 0 = bord net
+  assert.equal(a(buildCutData(img, m, true), 5, 10), a(one, 5, 10)); // true = 1 px, comme avant
+});

@@ -77,3 +77,28 @@ test('traceRgba : un carré rouge sur fond transparent donne un SVG valide', asy
 test('traceRgba : image vide -> erreur claire', async () => {
   await assert.rejects(() => traceRgba(tracer, {data: new Uint8ClampedArray(16 * 4), width: 4, height: 4}), /sujet est vide/);
 });
+
+function speckled() {
+  const W = 90, H = 90, data = new Uint8ClampedArray(W * H * 4);
+  const put = (x, y, c) => data.set([...c, 255], (y * W + x) * 4);
+  for (let y = 10; y < 80; y++) for (let x = 10; x < 80; x++) put(x, y, [220, 20, 30]);
+  for (let k = 0; k < 10; k++) { const sx = 14 + (k % 5) * 13, sy = 16 + Math.floor(k / 5) * 30; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) put(sx + x, sy + y, [20, 30, 220]); }
+  return {data, width: W, height: H};
+}
+
+test('traceRgba : « ignorer les petites formes » allège le SVG', async () => {
+  const base = {ncol: 4, prec: 'fine', noise: 0};
+  const full = await traceRgba(tracer, speckled(), {...base, minArea: 0});
+  const light = await traceRgba(tracer, speckled(), {...base, minArea: 20});
+  assert.ok(full.shapes >= 10, 'avec les taches : ' + full.shapes);
+  assert.ok(light.shapes <= 3, 'sans les taches : ' + light.shapes);
+  assert.ok(light.text.length < full.text.length / 2);
+});
+
+test('traceRgba : la simplification (curseur 0-100) réduit le poids du tracé', async () => {
+  const W = 80, H = 80, data = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const r = Math.hypot(x - 40, y - 40), a = r < 30 + 3 * Math.sin(Math.atan2(y - 40, x - 40) * 9); data.set(a ? [30, 120, 200, 255] : [0, 0, 0, 0], (y * W + x) * 4); }
+  const fine = await traceRgba(tracer, {data, width: W, height: H}, {ncol: 4, simp: 0, noise: 0});
+  const coarse = await traceRgba(tracer, {data, width: W, height: H}, {ncol: 4, simp: 100, noise: 0});
+  assert.ok(coarse.text.length < fine.text.length, coarse.text.length + ' < ' + fine.text.length);
+});

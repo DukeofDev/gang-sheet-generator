@@ -1,5 +1,7 @@
 // Vectorisation : lecture / mise à la taille des SVG, palette, nettoyage du bruit, tracé.
 // Aucune dépendance au navigateur (le traceur ImageTracer est passé en paramètre).
+import {quantize, despeckle} from './despeckle.js';
+import {simplifyParams} from './vectorpresets.js';
 
 /** viewBox [x, y, largeur, hauteur] d'un texte SVG, ou null s'il est illisible. */
 export function svgInfo(text) {
@@ -92,10 +94,11 @@ const tick = () => new Promise(r => setTimeout(r, 20));
  * Trace une image RGBA en SVG.
  * @param tracer ImageTracer (global du navigateur)
  * @param img {data: RGBA, width, height} ; la transparence sert de masque (seuil à 50 %)
- * @param opts {ncol: nombre de couleurs, prec: 'soft'|'norm'|'fine', noise: 0|1|2}
+ * @param opts {ncol: nombre de couleurs, prec: 'soft'|'norm'|'fine' ou simp: 0-100 (simplification des tracés),
+ *              noise: 0|1|2, minArea: ignorer les taches de moins de N pixels}
  * @returns {Promise<{text:string, W:number, H:number, shapes:number}>}
  */
-export async function traceRgba(tracer, img, {ncol = 16, prec = 'norm', noise = 2} = {}, onStage = () => {}) {
+export async function traceRgba(tracer, img, {ncol = 16, prec = 'norm', noise = 2, simp, minArea = 0} = {}, onStage = () => {}) {
   const W = img.width, H = img.height, d = new Uint8ClampedArray(img.data);
   const pts = [], step = Math.max(1, Math.floor(d.length / 4 / 30000));
   for (let i = 0; i < d.length; i += 4) {
@@ -110,9 +113,16 @@ export async function traceRgba(tracer, img, {ncol = 16, prec = 'norm', noise = 
     pts2 = [];
     for (let i = 0; i < data.length; i += 4) if (data[i + 3] && (i / 4) % step === 0) pts2.push([data[i], data[i + 1], data[i + 2]]);
   }
+  const colors = medianCut(pts2, ncol), pal = [{r: 0, g: 0, b: 0, a: 0}].concat(colors.map(p => ({r: p[0], g: p[1], b: p[2], a: 255})));
+  if (minArea > 1) {
+    onStage('Suppression des petites formes…'); await tick();
+    const lab = quantize(data, W, H, colors);
+    despeckle(lab, W, H, minArea);
+    data = new Uint8ClampedArray(data.length);
+    for (let i = 0; i < lab.length; i++) if (lab[i]) { const c = colors[lab[i] - 1]; data[i * 4] = c[0]; data[i * 4 + 1] = c[1]; data[i * 4 + 2] = c[2]; data[i * 4 + 3] = 255; }
+  }
+  const pr = simp !== undefined ? (q => [q.ltres, q.pathomit])(simplifyParams(simp)) : (PRECISION[prec] || PRECISION.norm);
   onStage('Vectorisation en cours…'); await tick();
-  const pal = [{r: 0, g: 0, b: 0, a: 0}].concat(medianCut(pts2, ncol).map(p => ({r: p[0], g: p[1], b: p[2], a: 255})));
-  const pr = PRECISION[prec] || PRECISION.norm;
   const raw = tracer.imagedataToSVG({width: W, height: H, data}, {pal, ltres: pr[0], qtres: pr[0], pathomit: pr[1], colorquantcycles: 3,
     blurradius: 0, strokewidth: 1, roundcoords: 1, rightangleenhance: true, viewbox: false});
   const inner = raw.slice(raw.indexOf('>') + 1, raw.lastIndexOf('</svg>'))

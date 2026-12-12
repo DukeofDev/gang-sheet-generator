@@ -60,17 +60,26 @@ export function erode(m, W, H, r) {
   return a;
 }
 
-/** Image + masque -> pixels RGBA. soft : bord adouci d'environ 1 px, vers l'intérieur seulement. */
+/**
+ * Image + masque -> pixels RGBA.
+ * soft : largeur du bord adouci en pixels (0 = net, true = 1, 2 = dégradé de 2 px), vers l'intérieur seulement.
+ */
 export function buildCutData(img, m, soft) {
-  const {d, W, H} = img, out = new Uint8ClampedArray(d.length);
+  const {d, W, H} = img, out = new Uint8ClampedArray(d.length), r = soft === true ? 1 : Math.max(0, Math.floor(+soft || 0));
+  let sat = null;
+  if (r > 0) {                                       // somme du masque sur une fenêtre : image intégrale
+    const S = W + 1; sat = new Int32Array(S * (H + 1));
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += m[y * W + x]; sat[(y + 1) * S + x + 1] = sat[y * S + x + 1] + row; } }
+  }
+  const total = (2 * r + 1) * (2 * r + 1);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, o = i * 4;
     if (!m[i]) continue;
     out[o] = d[o]; out[o + 1] = d[o + 1]; out[o + 2] = d[o + 2];
     let a = 255;
-    if (soft && x > 0 && y > 0 && x < W - 1 && y < H - 1) {
-      const s = m[i - W - 1] + m[i - W] + m[i - W + 1] + m[i - 1] + 1 + m[i + 1] + m[i + W - 1] + m[i + W] + m[i + W + 1];
-      if (s < 9) a = Math.round(s * 255 / 9);
+    if (r > 0 && x >= r && y >= r && x < W - r && y < H - r) {
+      const S = W + 1, s = sat[(y + r + 1) * S + x + r + 1] - sat[(y - r) * S + x + r + 1] - sat[(y + r + 1) * S + x - r] + sat[(y - r) * S + x - r];
+      if (s < total) a = Math.round(s * 255 / total);
     }
     out[o + 3] = a;
   }

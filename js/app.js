@@ -11,6 +11,9 @@ import {buildZip} from './zip.js';
 import {composeRow} from './compose.js';
 import {PRESETS, presetById, customSheet, sheetPx as toPx} from './sheets.js';
 import {Source} from './source.js';
+import {openStore} from './idb.js';
+import {Autosaver} from './project.js';
+import {PRESETS as VPRESETS, svgWarning} from './vectorpresets.js';
 import {previewSprites, entrySprites, entryRgba, planesOf} from './render.js';
 
 const MAX_DESIGN_PX = 16e6;      // limite des canvas des navigateurs mobiles
@@ -64,7 +67,7 @@ function itemEl(e) {
   const q = s => li.querySelector(s);
   q('.nm').value = e.name; q('.w').value = fmt(e.widthIn); q('.q').value = e.qty; q('.rot').checked = e.rotate;
   li.addEventListener('click', ev => { if (!ev.target.closest('input,button,label')) select(e.id); });
-  q('.nm').addEventListener('input', ev => { e.name = ev.target.value; });
+  q('.nm').addEventListener('input', ev => { e.name = ev.target.value; markP(); });
   q('.nm').addEventListener('focus', () => select(e.id));
   q('.w').addEventListener('input', ev => { const v = parseNum(ev.target.value); if (v > 0) { e.widthIn = v; refreshItem(e); later(); } });
   q('.q').addEventListener('input', ev => { const v = parseNum(ev.target.value); e.qty = v >= 0 ? Math.floor(v) : 0; later(); });
@@ -99,14 +102,87 @@ function renderList() {
 }
 function removeEntry(e) {
   entries.splice(entries.indexOf(e), 1);
-  if (!entries.some(x => x.source === e.source)) e.source.release();
-  if (sel === e.id) { sel = null; if (entries.length) select(entries[Math.min(entries.length - 1, 0)].id); else showSubject(); }
+  if (!entries.some(x => x.source === e.source)) { e.source.release(); sources.delete(e.source.id); if (saver) saver.removeSource(e.source.id); }
+  if (sel === e.id) { sel = null; if (entries.length) select(entries[0].id); else showSubject(); }
   renderList(); later();
 }
+
+/* ---------- Sauvegarde automatique (sur l'appareil) ---------- */
+const sources = new Map();
+let saver = null, pendingResume = null, armTimer = 0;
+const markP = () => { if (saver) saver.markProject(); };
+const markS = src => { if (saver) saver.markSource(src.id); };
+function settingsNow() {
+  return {sheet: $('sheet').value, cw: $('cw').value, ch: $('ch').value, margin: $('margin').value, gap: $('gap').value, mirror: $('mirror').checked,
+    pack: $('pack').value, bg: document.querySelector('input[name=bg]:checked').value, outputs: wanted()};
+}
+function applySettings(st) {
+  if (st.sheet && [...$('sheet').options].some(o => o.value === st.sheet)) $('sheet').value = st.sheet;
+  $('customRow').hidden = $('sheet').value !== 'custom';
+  for (const [k, id] of [['cw', 'cw'], ['ch', 'ch'], ['margin', 'margin'], ['gap', 'gap'], ['pack', 'pack']]) if (st[k] !== undefined) $(id).value = st[k];
+  if (st.mirror !== undefined) $('mirror').checked = st.mirror;
+  if (st.outputs) for (const [k, id] of [['psd', 'outpsd'], ['png', 'outpng'], ['pdf', 'outpdf']]) $(id).checked = st.outputs.includes(k);
+  const bg = document.querySelector('input[name=bg][value="' + st.bg + '"]');
+  if (bg) { bg.checked = true; $('pv').className = 'bg-' + st.bg; }
+}
+function showSaved(r) {
+  $('saved').textContent = r.paused ? '' : r.ok ? 'Projet enregistré sur cet appareil' : 'Sauvegarde automatique impossible : ' + r.error;
+  if (r.ok && !r.paused && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+async function initSaver() {
+  try {
+    const store = await openStore();
+    saver = new Autosaver(store, {getProject: () => ({settings: settingsNow(), entries}), getSource: id => sources.get(id), delay: 1500, onStatus: showSaved});
+    const saved = await saver.load();
+    if (saved && saved.project.entries.length && saved.sources.length) {
+      pendingResume = saved; saver.paused = true;
+      const n = saved.project.entries.length, d = new Date(saved.project.savedAt);
+      $('resumeinfo').textContent = plural(n, 'design', 'designs') + ' · enregistré le ' + d.toLocaleDateString('fr-CA') + ' à ' + d.toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'}) + '. Tout est resté sur cet appareil.';
+      $('resume').hidden = false;
+    }
+  } catch (err) { $('saved').textContent = 'Sauvegarde automatique indisponible : ' + (err && err.message || err); }
+}
+async function resumeProject() {
+  const saved = pendingResume; if (!saved) return;
+  pendingResume = null; $('resume').hidden = true; say('Reprise du projet…');
+  const byId = new Map();
+  for (const rec of saved.sources) {
+    try { const src = await Source.fromRecord(rec); src.onChange = () => sourceChanged(src); src.release(); sources.set(src.id, src); byId.set(src.id, src); }
+    catch (err) { say('Un design n\'a pas pu être relu : ' + (err && err.message || err)); }
+  }
+  for (const e of saved.project.entries) {
+    const src = byId.get(e.sourceId); if (!src) continue;
+    entries.push({id: e.id, source: src, name: e.name, widthIn: e.widthIn, qty: e.qty, rotate: e.rotate}); nextEntry = Math.max(nextEntry, e.id + 1);
+  }
+  applySettings(saved.project.settings);
+  renderList();
+  if (entries.length) await select(entries[0].id);
+  saver.paused = false; for (const id of byId.keys()) saver.markSource(id); markP();
+  say(''); later(0);
+}
+async function newProject() {
+  for (const src of sources.values()) src.release();
+  sources.clear(); entries.length = 0; sel = null; page = 0; plan = null; view = null; pendingResume = null;
+  $('resume').hidden = true; $('subj').hidden = true; $('pack').value = '';
+  renderList();
+  if (saver) { await saver.clear(); saver.paused = false; }
+  say('Nouveau projet.'); $('saved').textContent = ''; later(0);
+}
+function armed(btn, label, run) {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.armed) { clearTimeout(armTimer); delete btn.dataset.armed; btn.classList.remove('arm'); btn.textContent = btn.dataset.label; run(); return; }
+    btn.dataset.label = btn.textContent; btn.dataset.armed = '1'; btn.classList.add('arm'); btn.textContent = label;
+    armTimer = setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('arm'); btn.textContent = btn.dataset.label; }, 4000);
+  });
+}
+armed($('newproj'), 'Confirmer : tout effacer ?', newProject);
+armed($('resumeno'), 'Confirmer : effacer le projet ?', newProject);
+$('resumeyes').addEventListener('click', resumeProject);
 
 /* ---------- Ajout d'images ---------- */
 async function addFiles(files) {
   const list = [...files]; if (!list.length) return;
+  if (pendingResume) await resumeProject();
   say('');
   let added = 0;
   for (const file of list) {
@@ -115,8 +191,9 @@ async function addFiles(files) {
     try {
       say('Lecture de ' + name + '…');
       const src = await Source.fromFile(file); src.onChange = () => sourceChanged(src);
-      const r = src.ratio, two = 2;
-      const e = {id: nextEntry++, source: src, name: src.name, widthIn: r >= 1 ? two : two * r, qty: 1, rotate: true};
+      sources.set(src.id, src); markS(src);
+      const r = src.ratio;
+      const e = {id: nextEntry++, source: src, name: src.name, widthIn: r >= 1 ? 2 : 2 * r, qty: 1, rotate: true};
       if (!entries.length) { const st = settings(); if (st) e.qty = Math.max(1, capacity(e, st)); }
       entries.push(e); added++;
       if (list.length > 1) src.release();
@@ -130,6 +207,22 @@ async function addFiles(files) {
 
 /* ---------- Sujet : détourage et vectorisation du design sélectionné ---------- */
 const cur = () => { const e = getEntry(sel); return e && e.source; };
+const toolVal = () => document.querySelector('input[name=tool]:checked').value;
+const brushTool = () => toolVal() === 'erase' || toolVal() === 'paint';
+let ring = null, drawing = null, raf = 0;
+
+const HINTS = {remove: 'Touche l\'image : la zone de la même couleur est retirée. Le damier montre ce qui est transparent.', keep: 'Touche l\'image : la zone de la même couleur est restaurée.',
+  erase: 'Passe le doigt (ou la souris) pour effacer à la main.', paint: 'Passe le doigt (ou la souris) pour restaurer ce que tu as effacé.'};
+function syncTool() {
+  const b = brushTool();
+  $('bsizeRow').hidden = !b; $('toolhint').textContent = HINTS[toolVal()]; $('ed').classList.toggle('brush', b);
+  ring = null; drawEditor();
+}
+function undoUi(s) { $('undo').disabled = !s.history.canUndo; $('redo').disabled = !s.history.canRedo; }
+function vopt(s) {
+  const v = s.vopts;
+  $('ncol').value = v.ncol; $('noise').value = v.noise; $('simp').value = v.simp; $('simpv').textContent = v.simp; $('minarea').value = v.minArea; $('minareav').textContent = v.minArea;
+}
 function showSubject() {
   const s = cur();
   $('subj').hidden = !s;
@@ -139,22 +232,22 @@ function showSubject() {
   $('rasterOnly').hidden = s.kind === 'svg';
   $('rmbg').checked = s.rmbg; $('tools').hidden = !s.rmbg;
   $('tol').value = s.tol; $('tolv').textContent = s.tol; $('shrink').value = s.shrink; $('shrinkv').textContent = s.shrink;
-  $('contig').checked = s.contig;
-  $('ncol').value = s.vopts.ncol; $('prec').value = s.vopts.prec; $('noise').value = s.vopts.noise;
-  $('undo').disabled = !s.undo.length;
-  vsay(''); vectorUi(s); drawEditor();
+  $('feather').value = s.feather; $('contig').checked = s.contig;
+  vopt(s); undoUi(s);
+  vsay(''); vectorUi(s); syncTool();
 }
 function vectorUi(s) {
   const img = $('svgprev');
   if (img.src) { URL.revokeObjectURL(img.src); img.removeAttribute('src'); }
   $('vres').hidden = !s.traced;
+  $('vwarn').textContent = s.traced ? svgWarning(s.traced.shapes) || '' : '';
   if (s.traced) { img.src = URL.createObjectURL(new Blob([s.traced.text], {type: 'image/svg+xml'})); $('usesvg').checked = s.usesvg; }
 }
 async function select(id) {
   const e = getEntry(id); if (!e) return;
   const prev = cur();
   sel = id;
-  if (prev && prev !== e.source && !entries.some(x => x.source === prev && x.id === id)) prev.release();
+  if (prev && prev !== e.source) prev.release();
   await e.source.ensureWork();
   showSubject();
   for (const x of entries) x.el && x.el.classList.toggle('sel', x.id === sel);
@@ -163,17 +256,27 @@ function drawEditor() {
   const s = cur();
   if (!s || !s.wk || !s.mask || !s.rmbg) return;
   const ed = $('ed'), k = Math.min(1, 900 / Math.max(s.wk.W, s.wk.H));
-  ed.width = Math.max(1, Math.round(s.wk.W * k)); ed.height = Math.max(1, Math.round(s.wk.H * k));
+  const w = Math.max(1, Math.round(s.wk.W * k)), h = Math.max(1, Math.round(s.wk.H * k));
+  if (ed.width !== w || ed.height !== h) { ed.width = w; ed.height = h; }
   const g = ed.getContext('2d'); g.imageSmoothingQuality = 'high';
-  g.drawImage(s.cutCanvas(false), 0, 0, ed.width, ed.height);
+  g.clearRect(0, 0, w, h); g.drawImage(s.cutCanvas(false), 0, 0, w, h);
+  if (ring && brushTool()) {
+    const rect = ed.getBoundingClientRect(), r = (+$('bsize').value / 2) * (ed.width / Math.max(1, rect.width));
+    g.lineWidth = Math.max(1, ed.width / 300);
+    g.strokeStyle = '#000'; g.beginPath(); g.arc(ring.x * k, ring.y * k, r + g.lineWidth, 0, 7); g.stroke();
+    g.strokeStyle = '#fff'; g.beginPath(); g.arc(ring.x * k, ring.y * k, r, 0, 7); g.stroke();
+  }
 }
+const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawEditor(); }); };
+
 /** Appelé quand le détourage d'une source change : on remet à jour ce qui en dépend. */
 function sourceChanged(src) {
-  if (cur() === src) { $('undo').disabled = !src.undo.length; vsay(''); vectorUi(src); drawEditor(); }
+  if (cur() === src) { undoUi(src); vsay(''); vectorUi(src); drawEditor(); }
+  markS(src);
   clearTimeout(srcTimer); srcTimer = setTimeout(() => afterPrepare(src), 180);
 }
 async function afterPrepare(src) {
-  await src.prepare();
+  await src.prepare(); markS(src);
   for (const e of entries) if (e.source === src) { refreshItem(e); paintThumb(e); }
   later(0);
 }
@@ -182,7 +285,7 @@ $('trim').addEventListener('change', () => { const s = cur(); if (s) { s.trim = 
 $('rmbg').addEventListener('change', () => {
   const s = cur(); if (!s || !s.wk) return;
   s.rmbg = $('rmbg').checked; if (s.rmbg && !s.mask) s.initMask();
-  $('tools').hidden = !s.rmbg; s.maskChanged();
+  $('tools').hidden = !s.rmbg; s.maskChanged(); drawEditor();
 });
 $('tol').addEventListener('input', () => {
   const s = cur(); $('tolv').textContent = $('tol').value;
@@ -195,25 +298,60 @@ $('shrink').addEventListener('input', () => {
   const s = cur(); $('shrinkv').textContent = $('shrink').value; if (!s) return;
   s.shrink = +$('shrink').value; if (s.mask) { clearTimeout(tolTimer); tolTimer = setTimeout(() => s.maskChanged(), 120); }
 });
-$('contig').addEventListener('change', () => { const s = cur(); if (s) s.contig = $('contig').checked; });
+$('feather').addEventListener('change', () => { const s = cur(); if (s) { s.feather = +$('feather').value; s.cutCache = {}; afterPrepare(s); } });
+$('contig').addEventListener('change', () => { const s = cur(); if (s) { s.contig = $('contig').checked; markS(s); } });
 $('auto').addEventListener('click', () => { const s = cur(); if (s && s.wk) { s.initMask(); s.maskChanged(); } });
 $('undo').addEventListener('click', () => { const s = cur(); if (s) s.undoLast(); });
+$('redo').addEventListener('click', () => { const s = cur(); if (s) s.redoLast(); });
+document.querySelectorAll('input[name=tool]').forEach(r => r.addEventListener('change', syncTool));
+$('bsize').addEventListener('input', () => { $('bsizev').textContent = $('bsize').value; redraw(); });
+
+/* Retirer / restaurer une zone d'un toucher */
 $('ed').addEventListener('click', e => {
-  const s = cur(); if (!s || !s.wk || !s.mask) return;
+  const s = cur(); if (!s || !s.wk || !s.mask || brushTool()) return;
   const r = $('ed').getBoundingClientRect();
-  s.touch(Math.floor((e.clientX - r.left) / r.width * s.wk.W), Math.floor((e.clientY - r.top) / r.height * s.wk.H), document.querySelector('input[name=tool]:checked').value === 'keep');
+  s.touch(Math.floor((e.clientX - r.left) / r.width * s.wk.W), Math.floor((e.clientY - r.top) / r.height * s.wk.H), toolVal() === 'keep');
 });
-for (const id of ['ncol', 'prec', 'noise']) $(id).addEventListener('change', () => { const s = cur(); if (s) s.vopts = {ncol: +$('ncol').value, prec: $('prec').value, noise: +$('noise').value}; });
+/* Pinceau : au doigt ou à la souris, un trait = une étape d'historique */
+const imgPos = (s, e) => { const r = $('ed').getBoundingClientRect(); return {x: (e.clientX - r.left) / r.width * s.wk.W, y: (e.clientY - r.top) / r.height * s.wk.H, k: s.wk.W / r.width}; };
+$('ed').addEventListener('pointerdown', e => {
+  const s = cur(); if (!s || !s.wk || !s.mask || !brushTool()) return;
+  e.preventDefault(); $('ed').setPointerCapture(e.pointerId);
+  const p = imgPos(s, e), erase = toolVal() === 'erase';
+  s.beginStroke(); drawing = {s, x: p.x, y: p.y, erase};
+  s.strokeTo(p.x, p.y, p.x, p.y, +$('bsize').value / 2 * p.k, erase); ring = {x: p.x, y: p.y}; redraw();
+});
+$('ed').addEventListener('pointermove', e => {
+  const s = cur(); if (!s || !s.wk || !brushTool()) return;
+  const p = imgPos(s, e); ring = {x: p.x, y: p.y};
+  if (drawing) { drawing.s.strokeTo(drawing.x, drawing.y, p.x, p.y, +$('bsize').value / 2 * p.k, drawing.erase); drawing.x = p.x; drawing.y = p.y; }
+  redraw();
+});
+const endDraw = () => { if (drawing) { const d = drawing; drawing = null; d.s.endStroke(); } };
+$('ed').addEventListener('pointerup', endDraw);
+$('ed').addEventListener('pointercancel', endDraw);
+$('ed').addEventListener('pointerleave', () => { if (!drawing) { ring = null; redraw(); } });
+
+/* Vectorisation */
+const readVopts = () => ({ncol: +$('ncol').value, noise: +$('noise').value, simp: +$('simp').value, minArea: +$('minarea').value});
+for (const id of ['ncol', 'noise']) $(id).addEventListener('change', () => { const s = cur(); if (s) { s.vopts = readVopts(); markS(s); } });
+$('simp').addEventListener('input', () => { $('simpv').textContent = $('simp').value; const s = cur(); if (s) s.vopts = readVopts(); });
+$('minarea').addEventListener('input', () => { $('minareav').textContent = $('minarea').value; const s = cur(); if (s) s.vopts = readVopts(); });
+for (const [id, key] of [['pLogo', 'logo'], ['pPhoto', 'photo']]) $(id).addEventListener('click', () => {
+  const s = cur(), p = VPRESETS[key]; if (!s) return;
+  s.vopts = {ncol: p.ncol, simp: p.simp, minArea: p.minArea, noise: p.noise}; vopt(s); markS(s); vsay('Préréglage « ' + p.label + ' » appliqué.');
+});
 $('vec').addEventListener('click', async () => {
   const s = cur(); if (!s) return;
   if (typeof ImageTracer === 'undefined') { vsay('La bibliothèque de vectorisation n\'a pas pu se charger.'); return; }
+  s.vopts = readVopts();
   $('vec').disabled = true; vsay('Vectorisation en cours…');
   await new Promise(r => setTimeout(r, 40));
   try {
     const r = await s.vectorize(ImageTracer, vsay);
     if (cur() === s) { vectorUi(s); vsay('SVG prêt : ' + r.shapes + ' formes, ' + Math.max(1, Math.round(r.text.length / 1024)) + ' Ko.'); }
     for (const e of entries) if (e.source === s) { refreshItem(e); paintThumb(e); }
-    later(0);
+    markS(s); later(0);
   } catch (err) { vsay('Échec : ' + (err && err.message || err)); }
   $('vec').disabled = false;
 });
@@ -234,7 +372,7 @@ $('dlpng').addEventListener('click', async () => {
 });
 
 /* ---------- Aperçu ---------- */
-function later(ms = 250) { clearTimeout(timer); view = null; $('go').disabled = true; timer = setTimeout(update, ms); }
+function later(ms = 250) { markP(); clearTimeout(timer); view = null; $('go').disabled = true; timer = setTimeout(update, ms); }
 const wanted = () => [$('outpsd').checked && 'psd', $('outpng').checked && 'png', $('outpdf').checked && 'pdf'].filter(Boolean);
 function goLabel() {
   const w = wanted(), n = plan ? plan.pages.length : 0, more = n > 1 ? ' (' + n + ' pages)' : '';
@@ -250,6 +388,7 @@ async function update() {
   plan = null; view = null; $('go').disabled = true; $('zip').disabled = true; $('warn').textContent = '';
   const blank = () => { pv.height = Math.round(H / scale); g.clearRect(0, 0, pv.width, pv.height); $('pager').hidden = true; };
   const st = settings();
+  $('newproj').hidden = !entries.length;
   if (!sh.ok) { blank(); $('count').textContent = sh.why; goLabel(); return; }
   if (!entries.length) { blank(); $('count').textContent = 'Ajoute une image pour commencer'; goLabel(); return; }
   if (!st) { blank(); $('count').textContent = 'Marge et espace : entre 0 et 50 mm'; goLabel(); return; }
@@ -293,7 +432,8 @@ $('prev').addEventListener('click', () => turn(-1));
 $('next').addEventListener('click', () => turn(1));
 
 /* ---------- Export ---------- */
-for (const id of ['outpsd', 'outpng', 'outpdf']) $(id).addEventListener('change', goLabel);
+for (const id of ['outpsd', 'outpng', 'outpdf']) $(id).addEventListener('change', () => { goLabel(); markP(); });
+$('pack').addEventListener('input', markP);
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const mo = blob => (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo';
 
@@ -377,6 +517,7 @@ for (const id of ['margin', 'gap', 'cw', 'ch']) $(id).addEventListener('input', 
 $('mirror').addEventListener('change', () => later(0));
 $('sheet').innerHTML = PRESETS.map(p => '<option value="' + p.id + '">' + p.label + (p.note ? ' (' + p.note + ')' : '') + '</option>').join('') + '<option value="custom">Taille personnalisée…</option>';
 $('sheet').addEventListener('change', () => { $('customRow').hidden = $('sheet').value !== 'custom'; page = 0; later(0); });
-document.querySelectorAll('input[name=bg]').forEach(r => r.addEventListener('change', () => { $('pv').className = 'bg-' + document.querySelector('input[name=bg]:checked').value; }));
+document.querySelectorAll('input[name=bg]').forEach(r => r.addEventListener('change', () => { $('pv').className = 'bg-' + document.querySelector('input[name=bg]:checked').value; markP(); }));
 goLabel();
 update();
+initSaver();

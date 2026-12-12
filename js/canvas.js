@@ -55,6 +55,8 @@ export function renderSvg(v, w, h) {
 
 let idc = 0;
 export const nextId = () => ++idc;
+/** Évite de réutiliser un identifiant déjà pris par un projet restauré. */
+export const bumpId = n => { if (n > idc) idc = n; };
 
 /** Rogne le vide autour d'un SVG importé en ajustant son viewBox. */
 export async function trimSvg(raw) {
