@@ -6,7 +6,8 @@ const ORDRE = {bad: 0, warn: 1, info: 2};
 
 /**
  * @param {{kind:string, srcPx:number, widthIn:number, hauteurIn?:number, vide:boolean, fond:'transparent'|'opaque'|'retire',
- *   exactDe:string|null, quasiDe:string|null, feuille?:{w:number,h:number}}} i
+ *   exactDe:string|null, quasiDe:string|null, feuille?:{w:number,h:number}, preflight?:{semiRatio:number,isoles:number,blancRatio:number,finRatio:number},
+ *   corrige?:{seuil?:boolean,nettoyer?:boolean}}} i
  * @returns {{code:string, gravite:'bad'|'warn'|'info', texte:string, action?:string}[]}
  */
 export function problemes(i) {
@@ -22,6 +23,14 @@ export function problemes(i) {
   if (i.feuille && i.hauteurIn) {
     const {w, h} = i.feuille, L = i.widthIn, H = i.hauteurIn;
     if (!((L <= w && H <= h) || (L <= h && H <= w))) p.push({code: 'trop-grand', gravite: 'bad', texte: 'Plus grand que la feuille (' + fmt(L) + ' × ' + fmt(H) + ' po)', action: 'ajuster'});
+  }
+  const f = i.kind !== 'svg' && i.preflight, ok = i.corrige || {};
+  if (f) {
+    const pct = v => Math.round(v * 100) + ' %';
+    if (f.semiRatio > 0.12 && !ok.seuil) p.push({code: 'semi-transparent', gravite: 'warn', texte: pct(f.semiRatio) + ' de pixels semi-transparents : ils s\'impriment délavés', action: 'seuil'});
+    if (f.isoles >= 3 && !ok.nettoyer) p.push({code: 'pixels-isoles', gravite: 'warn', texte: f.isoles + ' pixels isolés (poussière) autour du sujet', action: 'nettoyer'});
+    if (f.blancRatio >= 0.9) p.push({code: 'blanc-sur-blanc', gravite: 'warn', texte: 'Design presque tout blanc : invisible sur un fond blanc'});
+    if (f.finRatio > 0.03) p.push({code: 'lignes-fines', gravite: 'warn', texte: 'Lignes trop fines (' + pct(f.finRatio) + ' du design) : elles risquent de ne pas s\'imprimer'});
   }
   if (i.fond === 'opaque') p.push({code: 'fond-opaque', gravite: 'warn', texte: 'Fond plein : à détourer pour imprimer', action: 'detourer'});
   else if (i.fond === 'retire') p.push({code: 'fond-retire', gravite: 'info', texte: 'Fond détecté et retiré automatiquement'});

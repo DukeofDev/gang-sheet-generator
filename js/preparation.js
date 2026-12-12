@@ -17,6 +17,7 @@ export function checklist(s) {
       texte: s.designs > 0 && s.exemplaires > 0 ? pl(s.designs, 'design', 'designs') + ' · ' + pl(s.exemplaires, 'exemplaire', 'exemplaires') + ' · ' + pl(s.pages, 'page', 'pages') : 'Ajoute des designs et une quantité'},
     {id: 'detourage', ok: s.aDetourer === 0, ecran: 'designs', texte: s.aDetourer ? pl(s.aDetourer, 'image à détourer', 'images à détourer') : 'Tous les fonds sont prêts'},
     {id: 'dpi', ok: s.dpiBas === 0, ecran: 'designs', texte: s.dpiBas ? pl(s.dpiBas, 'design sous 200 DPI', 'designs sous 200 DPI') : 'Résolution suffisante (200 DPI et plus)'},
+    {id: 'preflight', ok: !(s.preflight > 0), ecran: 'pack', texte: s.preflight > 0 ? pl(s.preflight, 'design à vérifier avant d\'imprimer', 'designs à vérifier avant d\'imprimer') : 'Aucun problème d\'impression repéré'},
     {id: 'taille', ok: s.tropGrands === 0, ecran: 'feuille', texte: s.tropGrands ? pl(s.tropGrands, 'design plus grand que la feuille', 'designs plus grands que la feuille') : 'Tout rentre dans la feuille'},
     {id: 'miroir', ok: miroirOk, ecran: 'feuille',
       texte: miroirOk ? (mode.mirror ? 'Miroir activé (' + mode.label + ')' : 'Pas de miroir (' + mode.label + ')')

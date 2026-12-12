@@ -7,7 +7,7 @@ const row = (l, id) => l.find(r => r.id === id);
 
 test('tout est prêt : toutes les lignes vertes, dans l\'ordre', () => {
   const l = checklist(ok);
-  assert.deepEqual(l.map(r => r.id), ['designs', 'detourage', 'dpi', 'taille', 'miroir', 'nom']);
+  assert.deepEqual(l.map(r => r.id), ['designs', 'detourage', 'dpi', 'preflight', 'taille', 'miroir', 'nom']);
   assert.ok(l.every(r => r.ok), JSON.stringify(l.filter(r => !r.ok)));
   assert.match(row(l, 'designs').texte, /5 designs.*20 exemplaires.*2 pages/);
 });
@@ -42,4 +42,11 @@ test('contenuZip : miroir, options désactivées et SVG gardés', () => {
 });
 test('contenuZip : rien de coché = liste vide', () => {
   assert.deepEqual(contenuZip({...base, options: {indiv: false, svg: false, png: false, psd: false, pdf: false}}), []);
+});
+
+test('préflight : ligne rouge qui renvoie à l\'écran Pack quand des designs sont à vérifier', () => {
+  const l = checklist({...ok, preflight: 2}), r = row(l, 'preflight');
+  assert.equal(r.ok, false); assert.equal(r.ecran, 'pack'); assert.match(r.texte, /2 designs à vérifier/);
+  assert.equal(row(checklist({...ok, preflight: 1}), 'preflight').texte.startsWith('1 design à vérifier'), true);
+  assert.equal(row(checklist({...ok}), 'preflight').ok, true, 'pas de valeur : ne bloque pas');
 });

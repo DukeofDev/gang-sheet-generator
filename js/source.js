@@ -8,6 +8,7 @@ import {rleDecode} from './maskrle.js';
 import {PRESETS} from './vectorpresets.js';
 import {withDpi} from './png.js';
 import {DPI} from './units.js';
+import {analyser, appliquerSeuilAlpha, retirerIsoles} from './preflight.js';
 import {fnv1a, grayOf, dhash} from './dedupe.js';
 
 const MAXWORK = 3000;
@@ -28,7 +29,7 @@ export class Source {
     this.wk = null; this.mask = null; this.history = new History(40); this.manual = 0; this.maskVer = 0; this.lock = null;
     this.fullC = null; this.eroCache = null; this.cutCache = {};
     this.rmbg = false; this.tol = 25; this.shrink = 0; this.contig = true; this.trim = true; this.feather = 1;
-    this.traced = null; this.usesvg = false;
+    this.traced = null; this.usesvg = false; this.fixSeuil = false; this.fixNet = false;
     this.vopts = {ncol: PRESETS.logo.ncol, simp: PRESETS.logo.simp, minArea: PRESETS.logo.minArea, noise: PRESETS.logo.noise};
     this.fondOpaque = undefined; this.vide = false; this._sig = null;
     this.svgRaw = null; this.vec = null; this.canvas = null; this.ratio = 1; this.srcPx = 0; this.version = 0;
@@ -58,7 +59,7 @@ export class Source {
   static async fromRecord(r) {
     const s = new Source(r.blob, r.name);
     s.id = r.id; bumpId(r.id); s.kind = r.kind;
-    Object.assign(s, {rmbg: r.rmbg, tol: r.tol, shrink: r.shrink, contig: r.contig, trim: r.trim, feather: r.feather ?? 1, usesvg: r.usesvg, manual: r.manual || 0});
+    Object.assign(s, {rmbg: r.rmbg, tol: r.tol, shrink: r.shrink, contig: r.contig, trim: r.trim, feather: r.feather ?? 1, usesvg: r.usesvg, manual: r.manual || 0, fixSeuil: !!r.fixSeuil, fixNet: !!r.fixNet});
     s.vopts = {...s.vopts, ...r.vopts};
     s.traced = r.traced ? {...r.traced} : null;
     if (r.kind === 'svg') {
@@ -153,11 +154,29 @@ export class Source {
     this.version++; this._up = null; this._th = null;
   }
 
+  /** Corrections d'impression choisies (seuil alpha, nettoyage) appliquées à une copie : l'original n'est jamais touché. */
+  corrigerPixels(c, w, h) {
+    const g = c.getContext('2d', {willReadFrequently: true}), im = g.getImageData(0, 0, w, h);
+    if (this.fixSeuil) appliquerSeuilAlpha(im.data, 128);
+    if (this.fixNet) retirerIsoles(im.data, w, h);
+    const out = canvas(w, h); out.getContext('2d').putImageData(im, 0, 0); return out;
+  }
+  /** Résultat du préflight pour cette image à ce DPI (null pour un SVG ou une image géante). Calcul mis en cache. */
+  preflight(dpi) {
+    if (this.kind === 'svg' || this.vec || !this.canvas) return null;
+    const {width: w, height: h} = this.canvas; if (w * h > 12_000_000) return null;
+    const bucket = Math.max(25, Math.round(dpi / 25) * 25), key = this.version + ':' + bucket;
+    if (this._pf && this._pf.key === key) return this._pf.res;
+    const d = this.canvas.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, w, h).data;
+    const res = analyser(d, w, h, {dpi: bucket}); this._pf = {key, res}; return res;
+  }
+  pfPret(dpi) { const b = Math.max(25, Math.round(dpi / 25) * 25); return !!this._pf && this._pf.key === this.version + ':' + b; }
   /** Image w × h pixels exactement (le SVG est redessiné net à cette taille). */
   async upright(w, h) {
     const key = this.version + ':' + w + 'x' + h;
     if (this._up && this._up.key === key) return this._up.c;
-    const c = this.vec ? await renderSvg(this.vec, w, h) : resize(this.canvas, w, h);
+    let c = this.vec ? await renderSvg(this.vec, w, h) : resize(this.canvas, w, h);
+    if (!this.vec && (this.fixSeuil || this.fixNet)) c = this.corrigerPixels(c, w, h);
     this._up = {key, c};
     return c;
   }

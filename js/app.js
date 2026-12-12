@@ -365,10 +365,27 @@ function computeDupes() {
 function entryProblems(e) {
   const sh = sheet(), s = e.source, d = dupInfo.get(s.id) || {};
   const list = problemes({kind: s.kind, srcPx: s.srcPx, widthIn: inchesPourDpi(e), hauteurIn: hauteurIn(e), vide: s.vide, fond: s.fondEtat(),
-    exactDe: d.exactDe || null, quasiDe: d.quasiDe || null, feuille: sh.ok ? {w: sh.w, h: sh.h} : undefined});
+    exactDe: d.exactDe || null, quasiDe: d.quasiDe || null, feuille: sh.ok ? {w: sh.w, h: sh.h} : undefined,
+    preflight: pfDe(e), corrige: {seuil: s.fixSeuil, nettoyer: s.fixNet}});
   return list.filter(p => !ignores.has(p.code + ':' + e.id));
 }
-const ACTIONS = {retirer: 'Retirer', detourer: 'Détourer', reduire: 'Réduire', ajuster: 'Ajuster', garder: 'Garder'};
+const ACTIONS = {retirer: 'Retirer', detourer: 'Détourer', reduire: 'Réduire', ajuster: 'Ajuster', garder: 'Garder', seuil: 'Netteté des bords', nettoyer: 'Nettoyer'};
+/** Préflight : l'analyse des pixels se fait une image à la fois, sans bloquer l'écran, puis « À corriger » se met à jour. */
+const dpiReel = e => e.source.srcPx / Math.max(0.05, inchesPourDpi(e));
+const pfDe = e => { const s = e.source; return s.pfPret(dpiReel(e)) ? s.preflight(dpiReel(e)) : null; };
+let pfEnCours = false;
+async function lancerPreflight() {
+  if (pfEnCours) return; pfEnCours = true;
+  try {
+    for (;;) {
+      const e = entries.find(x => x.source.kind !== 'svg' && x.source.canvas && Number.isFinite(x.source.srcPx) && !x.source.pfPret(dpiReel(x)));
+      if (!e) break;
+      await new Promise(r => setTimeout(r, 30));
+      try { e.source.preflight(dpiReel(e)); } catch { e.source._pf = {key: e.source.version + ':' + Math.max(25, Math.round(dpiReel(e) / 25) * 25), res: null}; }
+      refreshFixSansPf(); 
+    }
+  } finally { pfEnCours = false; }
+}
 /** Détourage automatique d'un design sans l'ouvrir dans l'éditeur. */
 async function detourerAuto(src) {
   await src.ensureWork();
@@ -380,6 +397,13 @@ async function corriger(e, action) {
   const s = e.source;
   if (action === 'retirer') { removeEntry(e); return; }
   if (action === 'detourer') { await detourerAuto(s); for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); } if (cur() === s) showSubject(); }
+  if (action === 'seuil' || action === 'nettoyer') {
+    if (action === 'seuil') s.fixSeuil = true; else s.fixNet = true;
+    s.version++; s._up = null; s._th = null; markS(s);
+    for (const x of entries) if (x.source === s) { refreshItem(x); paintThumb(x); }
+    buzz(); toast(action === 'seuil' ? 'Bords nets : pixels semi-transparents rendus nets' : 'Poussière retirée', {label: 'Annuler', run: () => { if (action === 'seuil') s.fixSeuil = false; else s.fixNet = false; s.version++; s._up = null; s._th = null; markS(s); later(0); refreshFix(); }});
+    later(0);
+  }
   if (action === 'reduire') { const m = maxInches(s.srcPx); if (m >= 0.25) setWidth(e, m * e.widthIn / inchesPourDpi(e)); }
   if (action === 'ajuster') {
     const sh = sheet(), st = settings(); if (!sh.ok || !st) return;
@@ -389,7 +413,8 @@ async function corriger(e, action) {
   }
   later(); refreshFix();
 }
-function refreshFix() {
+function refreshFix() { refreshFixSansPf(); lancerPreflight(); }
+function refreshFixSansPf() {
   computeDupes();
   const ul = $('fixlist'); ul.textContent = '';
   const lignes = entries.map(e => ({e, p: entryProblems(e)})).filter(x => x.p.length);
@@ -411,6 +436,7 @@ function refreshFix() {
     li.addEventListener('click', ev => { if (!ev.target.closest('button')) openEditor(e.id); });
     ul.append(li);
   }
+  document.dispatchEvent(new Event('gsg:update'));
 }
 
 /* ---------- Sujet : détourage et vectorisation du design sélectionné ---------- */
@@ -647,7 +673,7 @@ function uiState() {
   const dpiBas = entries.filter(e => validW(e) && e.qty > 0 && dpiInfo({srcPx: e.source.srcPx, inches: inchesPourDpi(e), vector: e.source.srcPx === Infinity}).level === 'bad').length;
   const valid = entries.filter(validW);
   return {designs: entries.length, exemplaires: placed, pages: planOk ? plan.pages.length : 0, fills: planOk ? plan.pages.map(p => p.fill) : [], page,
-    sheetLabel: sh.ok ? sheetText(sh) : '', sheetId: sh.ok ? sh.id : '', mirror: $('mirror').checked, aDetourer, dpiBas,
+    sheetLabel: sh.ok ? sheetText(sh) : '', sheetId: sh.ok ? sh.id : '', mirror: $('mirror').checked, aDetourer, dpiBas, preflight: entries.filter(e => entryProblems(e).some(p => ['semi-transparent', 'pixels-isoles', 'blanc-sur-blanc', 'lignes-fines'].includes(p.code))).length,
     tropGrands: planOk ? new Set(plan.unplaced.map(u => u.id)).size : 0, nbProblemes: resumeCorriger(entries.map(entryProblems)).graves,
     nomExport: packName(), zipDesigns: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: e.source.kind === 'svg' || !!e.source.traced, numero: entries.indexOf(e) + 1}))};
 }
