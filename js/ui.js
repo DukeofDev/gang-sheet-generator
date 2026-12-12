@@ -102,6 +102,14 @@ export function applyDefaults() {
   $('mirror').checked = reglagesDuMode(prefs.mode).mirror;
   syncControls();
 }
+/** Applique une recette : mode, feuille, miroir, marges, espace et exports (tout se recalcule tout de suite). */
+export function appliquerReglages(r) {
+  prefs.mode = r.mode; $('mirror').checked = r.mirror; fire($('mirror'), 'change');
+  $('sheet').value = r.sheet; fire($('sheet'), 'change');
+  for (const id of ['margin', 'gap']) { $(id).value = r[id]; fire($(id), 'input'); }
+  for (const [k, id] of [['indiv', 'zindiv'], ['svg', 'zsvg'], ['png', 'outpng'], ['psd', 'outpsd'], ['pdf', 'outpdf']]) { $(id).checked = !!r.sorties[k]; fire($(id), 'change'); }
+  sauve(); syncControls();
+}
 function initMode() {
   for (const b of document.querySelectorAll('#modeSeg .segb')) b.addEventListener('click', () => {
     prefs.mode = b.dataset.mode; const r = reglagesDuMode(prefs.mode);

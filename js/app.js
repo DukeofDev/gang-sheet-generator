@@ -14,7 +14,8 @@ import {Source} from './source.js';
 import {openStore} from './idb.js';
 import {Autosaver} from './project.js';
 import {PRESETS as VPRESETS, svgWarning} from './vectorpresets.js';
-import {initUi, goTab, toast, buzz, openEditor as uiOpenEditor, closeEditor, editorOpen, makeSwipe, bindStepper, applyDefaults, syncControls} from './ui.js';
+import {initUi, goTab, toast, buzz, openEditor as uiOpenEditor, closeEditor, editorOpen, makeSwipe, bindStepper, applyDefaults, syncControls, appliquerReglages, prefs} from './ui.js';
+import {initRecettes} from './recettes-ui.js';
 import {contenuZip} from './preparation.js';
 import {withDpi} from './png.js';
 import {readZip, estImageZip} from './zipread.js';
@@ -763,6 +764,13 @@ $('sheet').addEventListener('change', () => { $('customRow').hidden = $('sheet')
 document.querySelectorAll('input[name=bg]').forEach(r => r.addEventListener('change', () => { $('pv').className = 'bg-' + document.querySelector('input[name=bg]:checked').value; markP(); }));
 goLabel();
 applyDefaults();
+initRecettes({
+  appliquer: r => { appliquerReglages(r); },
+  reglagesActuels: () => ({mode: prefs.mode, sheet: $('sheet').value, mirror: $('mirror').checked, margin: $('margin').value, gap: $('gap').value,
+    sorties: {indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked}}),
+  largeurPourTous: po => { const l = entries.filter(e => e.source.srcPx !== undefined); for (const e of l) setWidth(e, po); later(); return l.length; },
+  toast, buzz,
+});
 initUi({
   state: uiState, setPage: n => { page = n; const my = ++upTok; if (plan) drawPage(my, sheetPx(sheet()).W / $('pv').width); }, refresh: () => later(0),
   editorClosed: () => { for (const e of entries) { refreshItem(e); paintThumb(e); } refreshFix(); later(0); }, beforeAfter: v => { baOn = v; drawEditor(); },

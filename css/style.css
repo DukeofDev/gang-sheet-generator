@@ -200,3 +200,10 @@ body[data-tab="sheet"] #fab,body[data-tab="export"] #fab{display:none}
   #toast{bottom:24px}
   .editor{inset:24px;border-radius:22px;border:1px solid var(--line);box-shadow:0 20px 70px #0006;max-width:1100px;margin:auto}
 }
+
+/* Recettes */
+#reclist{display:flex;flex-wrap:wrap;gap:8px}#reclist .chip{min-height:44px;padding:8px 14px;font-size:14px;cursor:pointer}
+.recchip{display:inline-flex;gap:2px}.recchip .chip.x{min-width:44px;justify-content:center;padding:8px}
+#sizesRow{margin-top:10px}#sizechips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}#sizechips .chip{min-height:44px;padding:8px 16px;font-size:14px;cursor:pointer}
+#recsaveRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}#recname{flex:1 1 150px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit}
+#recsaveRow .btn{min-height:44px}
