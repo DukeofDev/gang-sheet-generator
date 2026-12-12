@@ -6,7 +6,7 @@ export const MODES = {
   sublimation: {label: 'Sublimation', mirror: true, sheet: '13x19'},
   dtf: {label: 'DTF', mirror: false, sheet: '22x24'},
 };
-export const DEFAUTS = {theme: 'graphite-menthe', scheme: 'auto', mode: 'sublimation', sheet: '8.5x11', margin: '6,35', gap: '3', prix: ''};
+export const DEFAUTS = {theme: 'graphite-menthe', scheme: 'auto', mode: 'sublimation', sheet: '8.5x11', margin: '6,35', gap: '3', prix: '', bord: '0', bordCol: '#ffffff', decoupe: false};
 const CLE = 'gsg.prefs';
 
 export const reglagesDuMode = mode => { const m = MODES[mode] || MODES.sublimation; return {mirror: m.mirror, sheet: m.sheet}; };
@@ -25,6 +25,9 @@ export function chargerPrefs(stockage) {
   if (mm(brut.margin)) p.margin = String(brut.margin);
   if (mm(brut.gap)) p.gap = String(brut.gap);
   if (typeof brut.prix === 'string' && brut.prix.length <= 12 && /^[\d.,\s$]*$/.test(brut.prix)) p.prix = brut.prix;
+  if (mm(brut.bord) && parseFloat(String(brut.bord).replace(',', '.')) <= 5) p.bord = String(brut.bord);
+  if (typeof brut.bordCol === 'string' && /^#[0-9a-f]{6}$/i.test(brut.bordCol)) p.bordCol = brut.bordCol.toLowerCase();
+  if (brut.decoupe === true) p.decoupe = true;
   return p;
 }
 

@@ -253,3 +253,4 @@ body.selecting .item .in>*{pointer-events:none}body.selecting .item .in{cursor:p
 .gauge .gbar{display:block;height:6px;margin-top:8px;border-radius:99px;background:var(--bg);overflow:hidden}
 .gauge .gbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--acc);transition:width .25s}
 .gauge[data-niveau=bas] .gbar i{background:var(--warn)}
+#bordcol{margin:10px 0 14px}#bordpick{position:absolute;opacity:0;width:1px;height:1px}

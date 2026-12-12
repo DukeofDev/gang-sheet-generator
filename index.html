@@ -136,6 +136,17 @@
       <input type="range" id="gap_r" min="0" max="15" step="0.5" value="3">
       <input type="text" id="gap" value="3" hidden aria-hidden="true">
     </div>
+    <div class="setgroup" id="bordgroup">
+      <label class="slrow" for="bord_r"><span>Contour autour des designs</span><b id="bord_v"></b></label>
+      <input type="range" id="bord_r" min="0" max="5" step="0.5" value="0">
+      <input type="text" id="bord" value="0" hidden aria-hidden="true">
+      <div class="chips pick" id="bordcol" role="radiogroup" aria-label="Couleur du contour">
+        <button type="button" class="chip" role="radio" data-c="#ffffff">Blanc</button>
+        <button type="button" class="chip" role="radio" data-c="#000000">Noir</button>
+        <label class="chip" id="bordpickl" role="radio">Autre<input type="color" id="bordpick" value="#ff0066"></label>
+      </div>
+      <label class="switch"><span><b>Lignes de découpe dans le PDF</b><small>trait magenta « CutContour » autour de chaque design</small></span><input type="checkbox" id="decoupe"></label>
+    </div>
     <div class="setgroup">
       <label class="switch"><span><b>Miroir horizontal</b><small>pour la sublimation</small></span><input type="checkbox" id="mirror"></label>
     </div>

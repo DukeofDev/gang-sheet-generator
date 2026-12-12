@@ -7,6 +7,8 @@ import {slug, nomPng, nomSvg, nomGangsheet, nomMockup, nomListing} from './noms-
 import {buildPSDAsync} from './psd.js';
 import {encodePngRows} from './pngstream.js';
 import {buildPdfRows} from './pdf.js';
+import {pxContour, parseCouleur} from './contour.js';
+import {polygones} from './decoupe.js';
 import {buildZip} from './zip.js';
 import {composeRow} from './compose.js';
 import {PRESETS, presetById, customSheet, sheetPx as toPx} from './sheets.js';
@@ -49,6 +51,10 @@ function sheet() {
 const sheetPx = sh => toPx(sh.w, sh.h);
 const sheetText = sh => fmt(sh.w) + ' × ' + fmt(sh.h) + ' po';
 const entryPx = e => { const w = Math.max(1, Math.round(e.widthIn * DPI)); return {w, h: Math.max(1, Math.round(hauteurIn(e) * DPI))}; };
+/** Contour demandé (px à 300 DPI + couleur) : seulement sur les feuilles, jamais sur les fichiers individuels. */
+const bordure = () => { const mm = num('bord'); return {px: pxContour(Number.isFinite(mm) ? mm : 0, DPI), couleur: parseCouleur(prefs.bordCol)}; };
+/** Emplacement d'un design sur la feuille : sa taille + le contour de chaque côté. */
+const slotPx = e => { const {w, h} = entryPx(e), b = bordure().px; return {w: w + 2 * b, h: h + 2 * b}; };
 const validW = e => { const {w, h} = entryPx(e); return e.widthIn >= 0.25 && h >= 8 && w * h <= MAX_DESIGN_PX; };
 const getEntry = id => entries.find(e => e.id === id);
 const say = t => { $('msg').textContent = t; };
@@ -63,12 +69,12 @@ function settings() {
 }
 function planFor(sh, st) {
   const {W, H} = sheetPx(sh);
-  const designs = entries.filter(validW).map(e => ({id: e.id, ...entryPx(e), qty: e.qty, rotate: e.rotate}));
+  const designs = entries.filter(validW).map(e => ({id: e.id, ...slotPx(e), qty: e.qty, rotate: e.rotate}));
   return planSheet({pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs});
 }
 function capacity(e, st) {
   const sh = sheet(); if (!sh.ok) return 1;
-  const {W, H} = sheetPx(sh), {w, h} = entryPx(e);
+  const {W, H} = sheetPx(sh), {w, h} = slotPx(e);
   return pack(W - 2 * st.margin, H - 2 * st.margin, w, h, st.gap, e.rotate).length;
 }
 
@@ -211,13 +217,14 @@ const markP = () => { if (saver) saver.markProject(); };
 Source.runner = (type, charge) => lancerTache(type, charge);
 const markS = src => { if (saver) saver.markSource(src.id); };
 function settingsNow() {
-  return {sheet: $('sheet').value, cw: $('cw').value, ch: $('ch').value, margin: $('margin').value, gap: $('gap').value, mirror: $('mirror').checked,
+  return {sheet: $('sheet').value, cw: $('cw').value, ch: $('ch').value, margin: $('margin').value, gap: $('gap').value, bord: $('bord').value, bordCol: prefs.bordCol, decoupe: !!prefs.decoupe, mirror: $('mirror').checked,
     pack: $('pack').value, bg: document.querySelector('input[name=bg]:checked').value, outputs: wanted()};
 }
 function applySettings(st) {
   if (st.sheet && [...$('sheet').options].some(o => o.value === st.sheet)) $('sheet').value = st.sheet;
   $('customRow').hidden = $('sheet').value !== 'custom';
-  for (const [k, id] of [['cw', 'cw'], ['ch', 'ch'], ['margin', 'margin'], ['gap', 'gap'], ['pack', 'pack']]) if (st[k] !== undefined) $(id).value = st[k];
+  for (const [k, id] of [['cw', 'cw'], ['ch', 'ch'], ['margin', 'margin'], ['gap', 'gap'], ['bord', 'bord'], ['pack', 'pack']]) if (st[k] !== undefined) $(id).value = st[k];
+  if (st.bordCol) prefs.bordCol = st.bordCol; if (st.decoupe !== undefined) prefs.decoupe = !!st.decoupe;
   if (st.mirror !== undefined) $('mirror').checked = st.mirror;
   if (st.outputs) for (const [k, id] of [['psd', 'outpsd'], ['png', 'outpng'], ['pdf', 'outpdf']]) $(id).checked = st.outputs.includes(k);
   const bg = document.querySelector('input[name=bg][value="' + st.bg + '"]');
@@ -769,7 +776,7 @@ async function drawPage(my, scale) {
   const pg = plan.pages[page];
   const need = [...new Set(pg.items.map(i => i.id))], pre = new Map();
   try {
-    for (const id of need) { const e = getEntry(id), {w, h} = entryPx(e); pre.set(id, await previewSprites(e.source, w, h, mirror, scale)); }
+    for (const id of need) { const e = getEntry(id), {w, h} = entryPx(e); pre.set(id, await previewSprites(e.source, w, h, mirror, scale, bordure())); }
   } catch { if (my === upTok) $('count').textContent = 'Impossible de dessiner une des images.'; return; }
   if (my !== upTok) return;
   pv.height = Math.round(H / scale); g.clearRect(0, 0, pv.width, pv.height);
@@ -789,7 +796,7 @@ async function drawPage(my, scale) {
   $('pager').hidden = false;
   $('pageinfo').textContent = 'Page ' + (page + 1) + ' / ' + n + ' · ' + fmt(Math.round(pg.fill * 10) / 10) + ' % rempli';
   $('prev').disabled = page === 0; $('next').disabled = page >= n - 1;
-  view = {sh, plan, mirror};
+  view = {sh, plan, mirror, bord: bordure()};
   goLabel(); tick();
 }
 const turn = d => { if (!plan) return; page = Math.max(0, Math.min(plan.pages.length - 1, page + d)); const my = ++upTok; drawPage(my, sheetPx(sheet()).W / $('pv').width); };
@@ -809,7 +816,7 @@ function fermerRemplissage() { propositionRemplissage = null; $('fillcard').hidd
 $('fillgo').addEventListener('click', () => {
   const st = settings(), sh = sheet();
   if (!st || !sh.ok) { toast('Vérifie d\'abord la taille de la feuille et les marges'); return; }
-  const {W, H} = sheetPx(sh), designs = entries.filter(validW).map(e => ({id: e.id, ...entryPx(e), qty: e.qty, rotate: e.rotate}));
+  const {W, H} = sheetPx(sh), designs = entries.filter(validW).map(e => ({id: e.id, ...slotPx(e), qty: e.qty, rotate: e.rotate}));
   const r = proposerRemplissage({pageW: W, pageH: H, margin: st.margin, gap: st.gap, designs});
   const pts = x => fmt(Math.round(x));
   if (!r) { propositionRemplissage = null; $('filltxt').textContent = designs.some(d => d.qty > 0) ? 'Rien à ajouter : il n\'y a pas de place pour une copie de plus dans la dernière page.' : 'Ajoute d\'abord un design à la feuille.'; $('fillok').hidden = true; $('fillno').textContent = 'Fermer'; }
@@ -843,10 +850,11 @@ async function renderSprites(v, cede = async () => {}) {
   const sprites = new Map();
   for (const id of new Set(v.plan.pages.flatMap(p => p.items.map(i => i.id)))) {
     const e = getEntry(id), {w, h} = entryPx(e), rot = v.plan.pages.some(p => p.items.some(i => i.id === id && i.rot));
-    sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot)); await cede();
+    sprites.set(id, await entrySprites(e.source, w, h, v.mirror, rot, v.bord)); await cede();
   }
   return sprites;
 }
+const polysCache = new WeakMap();
 /** Un fichier de feuille (une page, un format). Aucun canvas : composition ligne par ligne. */
 async function sheetFile(v, sprites, planes, n, kind, packName, cede) {
   const {W, H} = sheetPx(v.sh), pg = v.plan.pages[n];
@@ -861,7 +869,15 @@ async function sheetFile(v, sprites, planes, n, kind, packName, cede) {
     return {name, blob: await buildPSDAsync(W, H, items, cede)};
   }
   const row = new Uint8ClampedArray(W * 4), rows = y => { composeRow(placed, y, W, row); return row; };
-  return {name, blob: kind === 'png' ? await encodePngRows(W, H, rows, DPI, cede) : await buildPdfRows(W, H, rows, DPI, cede)};
+  if (kind === 'png') return {name, blob: await encodePngRows(W, H, rows, DPI, cede)};
+  const cuts = [];
+  if (prefs.decoupe) for (const it of pg.items) {   // lignes de découpe : contour de chaque copie, décalé à sa place sur la page
+    const s = it.rot ? sprites.get(it.id).rot : sprites.get(it.id).up;
+    if (!polysCache.has(s)) polysCache.set(s, polygones(s.rgba, s.w, s.h));
+    for (const poly of polysCache.get(s)) cuts.push(poly.map(([x, y]) => [it.x + x, it.y + y]));
+    await cede();
+  }
+  return {name, blob: await buildPdfRows(W, H, rows, DPI, cede, cuts)};
 }
 const exportName = v => { const p = $('pack').value.trim(); if (p) return p; const f = entries.find(e => v.plan.pages[0].items.some(i => i.id === e.id)); return f ? f.name : 'pack'; };
 
@@ -950,7 +966,8 @@ for (const ev of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(e
   e.preventDefault(); $('drop').classList.toggle('over', ev === 'dragover');
   if (ev === 'drop') addFiles(e.dataTransfer.files);
 });
-for (const id of ['margin', 'gap', 'cw', 'ch']) $(id).addEventListener('input', () => { page = 0; later(); });
+for (const id of ['margin', 'gap', 'bord', 'cw', 'ch']) $(id).addEventListener('input', () => { page = 0; later(); });
+$('bord').addEventListener('change', () => { page = 0; later(); });
 $('mirror').addEventListener('change', () => later(0));
 $('sheet').innerHTML = PRESETS.map(p => '<option value="' + p.id + '">' + p.label + (p.note ? ' (' + p.note + ')' : '') + '</option>').join('') + '<option value="custom">Taille personnalisée…</option>';
 $('sheet').addEventListener('change', () => { $('customRow').hidden = $('sheet').value !== 'custom'; page = 0; later(0); });
@@ -964,7 +981,7 @@ initLot({
 });
 initRecettes({
   appliquer: r => { appliquerReglages(r); },
-  reglagesActuels: () => ({mode: prefs.mode, sheet: $('sheet').value, mirror: $('mirror').checked, margin: $('margin').value, gap: $('gap').value,
+  reglagesActuels: () => ({mode: prefs.mode, sheet: $('sheet').value, mirror: $('mirror').checked, margin: $('margin').value, gap: $('gap').value, bord: $('bord').value, bordCol: prefs.bordCol, decoupe: !!prefs.decoupe,
     sorties: {indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked}}),
   largeurPourTous: po => { const l = entries.filter(e => e.source.srcPx !== undefined); for (const e of l) setWidth(e, po); later(); return l.length; },
   toast, buzz,

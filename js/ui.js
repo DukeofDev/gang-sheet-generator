@@ -80,19 +80,28 @@ function initSettings() {
     box.append(b);
   }
   // Marge et espace : curseurs reliés aux champs texte (qui restent la source de vérité)
-  for (const id of ['margin', 'gap']) {
+  for (const id of ['margin', 'gap', 'bord']) {
     const r = $(id + '_r'), t = $(id);
     r.addEventListener('input', () => { t.value = String(r.value).replace('.', ','); fire(t, 'input'); $(id + '_v').textContent = fmt(+r.value) + ' mm'; });
     t.addEventListener('input', () => { prefs[id] = t.value; sauve(); });
   }
   sel.addEventListener('change', () => { prefs.sheet = sel.value; sauve(); syncControls(); });
+  const setCol = c => { prefs.bordCol = c; sauve(); syncControls(); fire($('bord'), 'change'); };
+  for (const b of $('bordcol').querySelectorAll('button')) b.addEventListener('click', () => { setCol(b.dataset.c); buzz(); });
+  $('bordpick').addEventListener('input', () => setCol($('bordpick').value));
+  $('decoupe').addEventListener('change', () => { prefs.decoupe = $('decoupe').checked; sauve(); });
+  $('bord').addEventListener('input', () => syncControls());
 }
 /** Remet les contrôles de la feuille d'accord avec les champs (après une reprise de projet, par exemple). */
 export function syncControls() {
   for (const b of $('sheetchips').children) b.setAttribute('aria-checked', String(b.dataset.v === $('sheet').value));
-  for (const id of ['margin', 'gap']) {
+  for (const id of ['margin', 'gap', 'bord']) {
     const v = parseNum($(id).value); if (Number.isFinite(v)) { $(id + '_r').value = v; $(id + '_v').textContent = fmt(v) + ' mm'; }
   }
+  const bc = (prefs.bordCol || '#ffffff').toLowerCase(), std = bc === '#ffffff' || bc === '#000000';
+  for (const b of $('bordcol').querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.c === bc));
+  $('bordpickl').setAttribute('aria-checked', String(!std)); if (!std) $('bordpick').value = bc;
+  $('decoupe').checked = !!prefs.decoupe; $('bordcol').hidden = !(parseNum($('bord').value) > 0);
   for (const b of document.querySelectorAll('#modeSeg .segb')) b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode));
   const m = MODES[prefs.mode]; $('modeHint').textContent = m.mirror ? 'Miroir activé · feuille 13 × 19 po proposée' : 'Sans miroir · grande feuille 22 × 24 po proposée';
 }
@@ -100,7 +109,7 @@ export function syncControls() {
 export function applyDefaults() {
   const sel = $('sheet'); if ([...sel.options].some(o => o.value === prefs.sheet)) sel.value = prefs.sheet;
   $('customRow').hidden = sel.value !== 'custom';
-  $('margin').value = prefs.margin; $('gap').value = prefs.gap;
+  $('margin').value = prefs.margin; $('gap').value = prefs.gap; $('bord').value = prefs.bord || '0';
   $('mirror').checked = reglagesDuMode(prefs.mode).mirror;
   syncControls();
 }
@@ -108,7 +117,9 @@ export function applyDefaults() {
 export function appliquerReglages(r) {
   prefs.mode = r.mode; $('mirror').checked = r.mirror; fire($('mirror'), 'change');
   $('sheet').value = r.sheet; fire($('sheet'), 'change');
-  for (const id of ['margin', 'gap']) { $(id).value = r[id]; fire($(id), 'input'); }
+  for (const id of ['margin', 'gap', 'bord']) if (r[id] !== undefined) { $(id).value = r[id]; fire($(id), 'input'); }
+  if (r.bordCol) { prefs.bordCol = r.bordCol; fire($('bord'), 'change'); }
+  if (r.decoupe !== undefined) { prefs.decoupe = !!r.decoupe; fire($('decoupe'), 'change'); }
   for (const [k, id] of [['indiv', 'zindiv'], ['svg', 'zsvg'], ['png', 'outpng'], ['psd', 'outpsd'], ['pdf', 'outpdf']]) { $(id).checked = !!r.sorties[k]; fire($(id), 'change'); }
   sauve(); syncControls();
 }
