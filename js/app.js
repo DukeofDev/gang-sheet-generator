@@ -14,7 +14,9 @@ import {composeRow} from './compose.js';
 import {PRESETS, presetById, customSheet, sheetPx as toPx} from './sheets.js';
 import {Source} from './source.js';
 import {openStore} from './idb.js';
-import {Autosaver} from './project.js';
+import {Autosaver, packProject, packSource} from './project.js';
+import {Bibliotheque, nomVersion, nomCopie, TYPES} from './bibliotheque.js';
+import {empaqueter, deballer} from './fichier-projet.js';
 import {PRESETS as VPRESETS, svgWarning} from './vectorpresets.js';
 import {initUi, goTab, toast, buzz, openEditor as uiOpenEditor, closeEditor, editorOpen, makeSwipe, bindStepper, applyDefaults, syncControls, appliquerReglages, prefs} from './ui.js';
 import {initRecettes} from './recettes-ui.js';
@@ -40,6 +42,7 @@ const MAX_DESIGN_PX = 16e6;      // limite des canvas des navigateurs mobiles
 const $ = id => document.getElementById(id);
 const num = id => parseNum($(id).value);
 const entries = [];
+let bib = null;
 let sel = null, page = 0, plan = null, view = null, nextEntry = 1, timer = 0, srcTimer = 0, tolTimer = 0, upTok = 0;
 
 /** Format de feuille choisi : {ok, w, h, id} (pouces) ou {ok:false, why}. */
@@ -238,6 +241,7 @@ function showSaved(r) {
 async function initSaver() {
   try {
     const store = await openStore();
+    bib = new Bibliotheque(store); majListeProjets();
     saver = new Autosaver(store, {getProject: () => ({settings: settingsNow(), entries}), getSource: id => sources.get(id), delay: 1500, onStatus: showSaved});
     const saved = await saver.load();
     if (saved && saved.project.entries.length && saved.sources.length) {
@@ -250,8 +254,13 @@ async function initSaver() {
 }
 async function resumeProject() {
   const saved = pendingResume; if (!saved) return;
-  pendingResume = null; $('resume').hidden = true; say('Reprise du projet…');
+  pendingResume = null; $('resume').hidden = true; await chargerSauvegarde(saved);
+}
+/** Charge {project, sources} (sauvegarde automatique, version, copie, modèle ou fichier) à la place du projet en cours. */
+async function chargerSauvegarde(saved, ancienIds = []) {
+  say('Chargement du projet…');
   const byId = new Map();
+  for (const id of ancienIds) if (saver) saver.removeSource(id);
   for (const rec of saved.sources) {
     try { const src = await Source.fromRecord(rec); src.onChange = () => sourceChanged(src); await src.signature(); src.release(); sources.set(src.id, src); byId.set(src.id, src); }
     catch (err) { say('Un design n\'a pas pu être relu : ' + (err && err.message || err)); }
@@ -263,13 +272,20 @@ async function resumeProject() {
   applySettings(saved.project.settings);
   renderList();
   if (entries.length) await select(entries[0].id);
-  saver.paused = false; for (const id of byId.keys()) saver.markSource(id); markP();
-  say(''); later(0);
+  if (saver) { saver.paused = false; for (const id of byId.keys()) saver.markSource(id); }
+  markP(); say(''); later(0);
 }
-async function newProject() {
+/** Vide le projet en cours (mémoire seulement) ; renvoie les identifiants des anciennes images. */
+function viderEtat() {
+  const ids = [...sources.keys()];
   for (const src of sources.values()) src.release();
   sources.clear(); ignores.clear(); entries.length = 0; sel = null; page = 0; plan = null; view = null; pendingResume = null;
-  $('resume').hidden = true; closeEditor(); $('toast').hidden = true; $('pack').value = ''; applyDefaults();
+  $('resume').hidden = true; closeEditor(); $('toast').hidden = true; $('pack').value = '';
+  return ids;
+}
+async function newProject() {
+  await garderVersion('Avant « Nouveau projet »');
+  viderEtat(); applyDefaults();
   renderList();
   if (saver) { await saver.clear(); saver.paused = false; }
   say('Nouveau projet.'); $('saved').textContent = ''; later(0);
@@ -284,6 +300,68 @@ function armed(btn, label, run) {
 armed($('newproj'), 'Confirmer : tout effacer ?', newProject);
 armed($('resumeno'), 'Confirmer : effacer le projet ?', newProject);
 $('resumeyes').addEventListener('click', resumeProject);
+
+/* ---------- Projets : versions, copies, modèles, fichier ---------- */
+const etatProjet = () => ({project: packProject({settings: settingsNow(), entries}), records: [...new Set(entries.map(e => e.source))].map(packSource)});
+/** Garde une version du projet en cours avant de le remplacer (rien à garder si le projet est vide). */
+async function garderVersion(nom) {
+  if (!bib || !entries.length) return;
+  try { await bib.enregistrer({type: 'version', nom, ...etatProjet()}); majListeProjets(); } catch { /* stockage plein : on continue, le projet reste en mémoire */ }
+}
+const mo2 = n => (n / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+async function majListeProjets() {
+  if (!bib) return;
+  let l = []; try { l = await bib.lister(); } catch { l = []; }
+  const ul = $('pjlist'); ul.textContent = '';
+  if (!l.length) { const li = document.createElement('li'); li.className = 'pjvide'; li.textContent = 'Rien d\'enregistré pour l\'instant.'; ul.append(li); return; }
+  for (const m of l) {
+    const li = document.createElement('li'), d = new Date(m.date);
+    const t = document.createElement('span'); t.className = 'pjtype ' + m.type; t.textContent = TYPES[m.type];
+    const nom = document.createElement('b'); nom.textContent = m.nom;
+    const inf = document.createElement('small'); inf.textContent = d.toLocaleDateString('fr-CA', {day: 'numeric', month: 'short'}) + ' ' + d.toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'}) + ' · ' + plural(m.nbDesigns, 'design', 'designs') + ' · ' + mo2(m.octets);
+    const ouvrir = document.createElement('button'); ouvrir.type = 'button'; ouvrir.className = 'btn small'; ouvrir.textContent = m.type === 'modele' ? 'Utiliser' : 'Ouvrir';
+    const sup = document.createElement('button'); sup.type = 'button'; sup.className = 'btn quiet small'; sup.textContent = 'Supprimer'; sup.setAttribute('aria-label', 'Supprimer ' + m.nom);
+    ouvrir.addEventListener('click', () => ouvrirEnregistre(m));
+    armed(sup, 'Confirmer ?', async () => { await bib.supprimer(m.id); majListeProjets(); });
+    li.append(t, nom, inf, ouvrir, sup); ul.append(li);
+  }
+}
+/** Remplace le projet en cours (après en avoir gardé une version). */
+async function remplacerProjet(saved, message) {
+  await garderVersion('Avant ouverture d\'un autre projet');
+  const anciens = viderEtat(); if (saver) saver.paused = true; applyDefaults();
+  await chargerSauvegarde(saved, anciens); goTab('pack');
+  toast(message);
+}
+async function ouvrirEnregistre(m) {
+  let e = null; try { e = bib && await bib.ouvrir(m.id); } catch { e = null; }
+  if (!e) { toast('Impossible de rouvrir « ' + m.nom + ' » : enregistrement abîmé.'); return; }
+  await remplacerProjet({project: e.project, sources: e.records}, '« ' + m.nom + ' » ouvert · l\'ancien projet est dans les versions');
+}
+async function enregistrerEtat(type, nom, message) {
+  if (!bib) { toast('Enregistrement impossible : stockage local indisponible sur ce navigateur'); return; }
+  if (!entries.length) { toast('Ajoute d\'abord des designs'); return; }
+  try { await bib.enregistrer({type, nom, ...etatProjet()}); majListeProjets(); buzz(); toast(message); $('projcard').open = true; }
+  catch (err) { toast('Pas enregistré : ' + (err && err.message || 'espace insuffisant ?')); }
+}
+const nomDuPack = () => $('pack').value.trim() || (entries[0] ? entries[0].name : 'Projet');
+$('pjver').addEventListener('click', () => enregistrerEtat('version', nomVersion(new Date()), 'Version enregistrée'));
+$('pjdup').addEventListener('click', async () => { const l = bib ? await bib.lister() : []; enregistrerEtat('copie', nomCopie(nomDuPack(), l.map(x => x.nom)), 'Copie enregistrée dans la liste'); });
+$('pjmod').addEventListener('click', async () => { const l = bib ? await bib.lister() : [], base = 'Modèle · ' + nomDuPack(); enregistrerEtat('modele', l.some(x => x.nom === base) ? nomCopie(base, l.map(x => x.nom)) : base, 'Modèle enregistré : « Utiliser » le rouvre en copie'); });
+$('pjexp').addEventListener('click', async () => {
+  if (!entries.length) { toast('Ajoute d\'abord des designs'); return; }
+  try {
+    const blob = await buildZip(await empaqueter(etatProjet()));
+    await saveFile(blob, slug(nomDuPack(), 'projet') + '.gangsheet'); toast('Fichier de projet exporté (' + mo2(blob.size) + ')');
+  } catch (err) { toast('Export impossible : ' + (err && err.message || err)); }
+});
+$('pjfile').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const {project, records} = deballer(await readZip(new Uint8Array(await f.arrayBuffer())));
+    await remplacerProjet({project, sources: records}, 'Projet « ' + f.name.replace(/\.[a-z]+$/i, '') + ' » importé');
+  } catch (err) { toast('Import impossible : ' + (err && err.message || err)); }
+});
 
 /* ---------- Ajout d'images ---------- */
 const MIME = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml'};

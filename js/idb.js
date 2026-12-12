@@ -1,13 +1,14 @@
 // Stockage local du projet (IndexedDB). Les données restent sur l'appareil, rien n'est envoyé.
 
-const STORES = ['project', 'sources'];
+const STORES = ['project', 'sources'];            // le projet en cours : vidé par « Nouveau projet »
+const AUTRES = ['library', 'libmeta'];             // versions, copies, modèles : jamais vidés par clear()
 
 /** Ouvre la base et renvoie {put, get, del, clear, all}, ou lance une erreur si le navigateur la refuse. */
 export function openStore(name = 'gang-sheet-generator') {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') { reject(new Error('stockage local indisponible')); return; }
-    const req = indexedDB.open(name, 1);
-    req.onupgradeneeded = () => { for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s); };
+    const req = indexedDB.open(name, 2);
+    req.onupgradeneeded = () => { for (const s of [...STORES, ...AUTRES]) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s); };
     req.onerror = () => reject(req.error || new Error('stockage local refusé'));
     req.onsuccess = () => {
       const db = req.result;

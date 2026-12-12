@@ -68,6 +68,21 @@
       <span class="hint" id="minihint">Page 1 · touche pour agrandir</span>
     </button>
 
+    <details class="card" id="projcard">
+      <summary>Projets, versions et fichier</summary>
+      <p class="hint" id="pjhint">Tout reste sur cet appareil. Ouvrir un projet garde d'abord une version du projet actuel.</p>
+      <div class="btns">
+        <button class="btn" id="pjver" type="button">Enregistrer une version</button>
+        <button class="btn" id="pjdup" type="button">Dupliquer</button>
+        <button class="btn" id="pjmod" type="button">Enregistrer comme modèle</button>
+      </div>
+      <div class="btns">
+        <button class="btn" id="pjexp" type="button">Exporter en fichier</button>
+        <label class="btn" id="pjimpl">Importer un fichier<input type="file" id="pjfile" accept=".gangsheet,.zip,application/zip" hidden></label>
+      </div>
+      <ul class="pjlist" id="pjlist" aria-label="Projets enregistrés"></ul>
+    </details>
+
     <div class="btns end"><button class="btn quiet" id="newproj" type="button" hidden>Nouveau projet</button></div>
   </section>
 
