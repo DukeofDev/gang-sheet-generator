@@ -1,5 +1,5 @@
 // Écran Export : contrôle avant export (lignes vertes/rouges) et liste du contenu du ZIP.
-import {nomPng, nomSvg, nomGangsheet} from './noms-fichiers.js';
+import {nomPng, nomSvg, nomGangsheet, nomMockup, nomListing} from './noms-fichiers.js';
 import {MODES} from './prefs.js';
 
 const pl = (n, un, plusieurs) => n + ' ' + (n > 1 ? plusieurs : un);
@@ -36,5 +36,6 @@ export function contenuZip(s) {
   if (o.indiv) s.designs.forEach((d, i) => out.push({nom: nomPng(s.pack, d.numero || i + 1, d.widthIn, 300, s.mirror), type: 'png'}));
   if (o.svg) s.designs.forEach((d, i) => { if (d.vectoriel) out.push({nom: nomSvg(s.pack, d.numero || i + 1, d.widthIn), type: 'svg'}); });
   for (let n = 1; n <= s.pages; n++) for (const k of ['png', 'psd', 'pdf']) if (o[k]) out.push({nom: nomGangsheet(s.pack, s.feuille, n, k, s.mirror), type: k});
+  if (o.mock) { out.push({nom: nomMockup(s.pack, 'couverture'), type: 'jpg'}, {nom: nomMockup(s.pack, 'tshirt'), type: 'jpg'}, {nom: nomMockup(s.pack, 'mug'), type: 'jpg'}, {nom: nomListing(s.pack), type: 'txt'}); }
   return out;
 }

@@ -3,7 +3,7 @@ import {DPI, mmToPx, fmt, parseNum} from './units.js';
 import {pack} from './packing.js';
 import {planSheet} from './multipack.js';
 import {dpiInfo} from './dpi.js';
-import {slug, nomPng, nomSvg, nomGangsheet} from './noms-fichiers.js';
+import {slug, nomPng, nomSvg, nomGangsheet, nomMockup, nomListing} from './noms-fichiers.js';
 import {buildPSD} from './psd.js';
 import {encodePngRows} from './pngstream.js';
 import {buildPdfRows} from './pdf.js';
@@ -19,6 +19,8 @@ import {initRecettes} from './recettes-ui.js';
 import {initLot} from './lot-ui.js';
 import {hauteurIn, changerLargeur, changerHauteur, inchesPourDpi, estEtire, proportionsOrigine} from './taille.js';
 import {contenuZip} from './preparation.js';
+import {listing} from './listing.js';
+import {creerImages} from './mockups.js';
 import {withDpi} from './png.js';
 import {readZip, estImageZip} from './zipread.js';
 import {nomPropre, nomUnique} from './nettoyage.js';
@@ -806,7 +808,7 @@ $('go').addEventListener('click', async () => {
   goLabel();
 });
 
-const zipOptions = () => ({indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked});
+const zipOptions = () => ({indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked, mock: $('zmock').checked});
 $('zip').addEventListener('click', async () => {
   if (!view) return;
   const v = view, pk = exportName(v), files = [], o = zipOptions(), valid = entries.filter(validW);
@@ -832,6 +834,21 @@ $('zip').addEventListener('click', async () => {
         const f = await sheetFile(v, sprites, planes, n, kind, pk);
         files.push({name: f.name, data: f.blob});
       }
+    }
+    if (o.mock) {
+      say('Mockups et annonce…'); await pause(20);
+      const mini = [];
+      for (const e of valid) {
+        const {w, h} = entryPx(e), k = Math.min(1, 700 / Math.max(w, h)), tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k));
+        const rgba = await entryRgba(e.source, tw, th, false), c = document.createElement('canvas'); c.width = tw; c.height = th;
+        c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer.slice(rgba.byteOffset, rgba.byteOffset + tw * th * 4)), tw, th), 0, 0); mini.push(c);
+      }
+      const usage = prefs.mode === 'dtf' ? 'DTF gang sheet' : 'Sublimation';
+      const imgs = await creerImages(mini, {pack: pk, n: valid.length, usage});
+      for (const im of imgs) files.push({name: nomMockup(pk, im.genre), data: new Uint8Array(await im.blob.arrayBuffer())});
+      const l = listing({pack: pk, mode: prefs.mode, mirror: v.mirror, feuille: (presetById(v.sh.id) || {}).label || v.sh.id, pages: v.plan.pages.length,
+        designs: valid.map(e => ({nom: e.name, widthIn: e.widthIn, vectoriel: e.source.kind === 'svg' || !!e.source.traced})), options: o});
+      files.push({name: nomListing(pk), data: new TextEncoder().encode(l.texte)});
     }
     say('Assemblage du ZIP…'); await pause(20);
     const zip = await buildZip(files);

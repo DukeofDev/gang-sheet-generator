@@ -200,13 +200,15 @@ function renderExport(s) {
       li.addEventListener('click', go); li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); }
     ul.append(li);
   }
-  const o = {indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked};
+  if (!mockTouche) $('zmock').checked = s.zipDesigns.length > 0 && s.zipDesigns.length <= 12; // coché d'office seulement si le pack est léger
+  const o = {indiv: $('zindiv').checked, svg: $('zsvg').checked, png: $('outpng').checked, psd: $('outpsd').checked, pdf: $('outpdf').checked, mock: $('zmock').checked};
   const files = s.pages ? contenuZip({pack: s.nomExport, feuille: s.sheetId, pages: s.pages, mirror: s.mirror, designs: s.zipDesigns, options: o}) : [];
   const zl = $('ziplist'); zl.textContent = '';
   for (const f of files) { const li = document.createElement('li'); li.textContent = f.nom; zl.append(li); }
   $('zipsum').textContent = files.length ? files.length + (files.length > 1 ? ' fichiers dans le ZIP' : ' fichier dans le ZIP') : 'Coche au moins un type de fichier.';
   $('zip').dataset.empty = files.length ? '' : '1';
 }
+let mockTouche = false; // dès que la personne coche ou décoche elle-même, on ne touche plus à la case
 export function refresh() {
   if (!api) return;
   const s = api.state(); renderPack(s); renderMini(s); renderPages(s); renderExport(s); syncControls();
@@ -286,7 +288,7 @@ export function initUi(a) {
   for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.go));
   $('miniwrap').addEventListener('click', () => goTab('sheet'));
   $('fab').addEventListener('click', () => $('file').click());
-  for (const id of ['zindiv', 'zsvg', 'outpng', 'outpsd', 'outpdf']) $(id).addEventListener('change', refresh);
+  for (const id of ['zindiv', 'zsvg', 'outpng', 'outpsd', 'outpdf', 'zmock']) $(id).addEventListener('change', () => { if (id === 'zmock') mockTouche = true; refresh(); });
   $('pack').addEventListener('input', refresh);
   $('pack').addEventListener('keydown', e => { if (e.key === 'Enter') $('pack').blur(); });
   document.addEventListener('gsg:update', refresh);

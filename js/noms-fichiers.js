@@ -25,3 +25,7 @@ export const nomPsd = (pack, feuille, page, miroir) => nomGangsheet(pack, feuill
 
 /** SVG gardé d'un design vectoriel : nom-du-pack_01_3po.svg */
 export const nomSvg = (pack, numero, largeurPo) => slug(pack, 'pack') + '_' + pad2(numero) + '_' + nombre(largeurPo) + 'po.svg';
+
+/** Images pour l'annonce : nom-du-pack_couverture.jpg, nom-du-pack_mockup-tshirt.jpg, nom-du-pack_mockup-mug.jpg. */
+export const nomMockup = (pack, genre) => slug(pack, 'pack') + '_' + (genre === 'couverture' ? 'couverture' : 'mockup-' + genre) + '.jpg';
+export const nomListing = pack => slug(pack, 'pack') + '_listing.txt';
