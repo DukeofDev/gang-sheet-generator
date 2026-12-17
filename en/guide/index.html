@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Print guide — PressDesign Lab</title>
+<meta name="description" content="How to use PressDesign Lab PNG designs: recommended print sizes for shirts, tumblers, mugs and more, sublimation vs DTF, and licence terms.">
+<meta name="theme-color" content="#faf6ef">
+<link rel="icon" type="image/png" href="../../icons/icon-192.png">
+<style>
+:root{
+  --bg:#faf6ef; --card:#fffdf8; --ink:#292019; --mute:#6f6257; --line:#e8dfd2;
+  --terra:#c05b2a; --terra-dark:#9c4a1e; --terra-soft:#f6e7d8;
+  --sage:#75846a; --sage-soft:#e7ebdb;
+  --shadow:0 1px 2px #3a24100d,0 6px 20px #3a241012;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--terra-dark)}
+.wrap{max-width:1020px;margin:0 auto;padding:0 20px}
+header.site{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);
+  backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+header.site .wrap{display:flex;align-items:center;gap:22px;min-height:64px}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
+.brand em{font-style:normal;color:var(--terra)}
+nav.main{display:flex;gap:18px;margin-left:auto}
+nav.main a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+nav.main a:hover{color:var(--terra-dark)}
+.langswitch{display:flex;align-items:center;gap:2px;font-size:13.5px;font-weight:700}
+.langswitch a{padding:7px 8px;border-radius:8px;color:var(--mute);text-decoration:none}
+.langswitch a[aria-current="true"]{color:var(--terra-dark);background:var(--card);box-shadow:var(--shadow)}
+.langswitch i{color:var(--line);font-style:normal}
+.hero{padding:64px 0 30px;text-align:center}
+.hero h1{font-size:clamp(38px,6vw,58px);line-height:1.05;margin:0 0 10px;letter-spacing:-.03em}
+.hero h1 em{font-style:normal;color:var(--terra)}
+.hero .tag{font-size:clamp(19px,3vw,24px);color:var(--terra-dark);font-weight:650;margin:0 0 14px}
+.hero p{max-width:620px;margin:0 auto 26px;color:var(--mute)}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 24px;border-radius:14px;font-weight:700;text-decoration:none;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.btn.main{background:var(--terra);border-color:var(--terra);color:#fff7ec}
+.btn.main:hover{background:var(--terra-dark)}
+.btn.sage{background:var(--sage);border-color:var(--sage);color:#fbfcf6}
+section{padding:38px 0}
+h2{font-size:27px;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.pack{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
+.pack .art{height:110px;border-radius:12px;margin-bottom:14px;display:grid;place-items:center;
+  font-size:30px;font-weight:800;letter-spacing:.02em;color:#fff7ec}
+.pack h3{margin:0 0 6px;font-size:17.5px}
+.pack p{margin:0 0 14px;color:var(--mute);font-size:14.5px}
+.badge{display:inline-block;padding:4px 11px;border-radius:99px;background:var(--sage-soft);
+  color:#43512f;font-size:12.5px;font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;
+  padding:28px;box-shadow:var(--shadow)}
+.panel.tool{background:linear-gradient(135deg,var(--terra-soft),var(--sage-soft))}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;
+  box-shadow:var(--shadow);font-size:14.5px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--terra-soft);font-size:13.5px}
+tr:last-child td{border-bottom:0}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;margin-top:20px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+footer nav{margin-left:auto;display:flex;gap:16px}
+footer a{color:var(--mute)}
+@media (max-width:640px){ nav.main{display:none} }
+
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+<a class="brand" href="../">Press<em>Design</em> Lab</a>
+<nav class="main"><a href="../#packs">Packs</a><a href="../tool/">Free tool</a><a href="./">Guide</a></nav>
+<nav class="langswitch" aria-label="Language / Langue"><a href="./" aria-current="true">EN</a><i>|</i><a href="../../fr/guide/" hreflang="fr">FR</a></nav>
+</div></header>
+<main class="wrap">
+<section>
+<h2>Print guide</h2>
+<p class="sub">How to use your PressDesign Lab PNG files, and the sizes we recommend for each blank.</p>
+<h3>Using your PNG files</h3>
+<p>Every design is a transparent PNG at <strong>4000 px wide and 300 DPI</strong> — big enough for any item in the table below, up to about 13 in wide. Print as-is for <strong>sublimation</strong> (on polyester or polymer-coated blanks) or send the file to your <strong>DTF</strong> printer as-is. Need several designs on one sheet? Build it in seconds with our free tool:</p>
+<div class="btns" style="justify-content:flex-start;margin:14px 0 26px">
+<a class="btn main" href="../tool/">Open the free Gang Sheet Maker</a>
+</div>
+<h3>Recommended maximum sizes</h3>
+<p>These are recommended <em>maximums</em> (usable print area) at 300 DPI. When in doubt, go ¼ in under the maximum. Wrap sizes (tumblers, mugs) can vary 0.1–0.2 in between suppliers — check your exact blank before a big run.</p>
+<table>
+<tr><th>Item</th><th>Recommended max size</th><th>Notes</th></tr>
+<tr><td>Adult shirt — front or back</td><td>11 × 11 in</td><td>Industry standard; 12 in wide is fine on XL and up.</td></tr>
+<tr><td>Adult shirt — large back print</td><td>12 × 14 in</td><td>For larger sizes.</td></tr>
+<tr><td>Youth shirt (10–16)</td><td>9 × 9 in</td><td></td></tr>
+<tr><td>Kids shirt (4–9)</td><td>8 × 8 in</td><td></td></tr>
+<tr><td>Toddler (2–4)</td><td>6.5 × 6.5 in</td><td></td></tr>
+<tr><td>Baby onesie (0–24 mo)</td><td>5 × 5 in</td><td></td></tr>
+<tr><td>Left chest (polo, shirt)</td><td>4 × 4 in max</td><td>3.5 in is the most common — 4 in is a ceiling, not a target.</td></tr>
+<tr><td>Pocket</td><td>3.5 × 3.5 in</td><td></td></tr>
+<tr><td>Sleeve</td><td>3.5 × 14 in</td><td>Max 3.5 in wide; length 12–16 in depending on the sleeve.</td></tr>
+<tr><td>Cap — front panel</td><td>5.5 × 2.5 in</td><td>4.5 × 2.25 in is the trucker standard.</td></tr>
+<tr><td>Tumbler 20 oz skinny (straight)</td><td>9.3 × 8.2 in (wrap)</td><td>The best-selling standard; must be a coated, sublimation-ready tumbler.</td></tr>
+<tr><td>Tumbler 30 oz skinny</td><td>10.4 × 9.4 in (wrap)</td><td>Varies slightly by model.</td></tr>
+<tr><td>Mug 11 oz</td><td>9 × 3.8 in (wrap)</td><td>Usable area ≈ 8.7 × 3.8 in.</td></tr>
+<tr><td>Mug 15 oz</td><td>9 × 4.4 in (wrap)</td><td></td></tr>
+<tr><td>Tote bag</td><td>10 × 10 in</td><td>11 × 11 in works on large totes.</td></tr>
+<tr><td>Cushion 12 × 12 in</td><td>11 × 11 in</td><td>Usable area = size minus 1 in of seam.</td></tr>
+<tr><td>Cushion 16 × 16 in</td><td>15 × 15 in</td><td></td></tr>
+<tr><td>Cushion 18 × 18 in</td><td>17 × 17 in</td><td></td></tr>
+<tr><td>Cushion 20 × 20 in</td><td>19 × 19 in</td><td></td></tr>
+<tr><td>Coaster, round</td><td>Ø 3.5 in</td><td>Square coasters: 3.9 × 3.9 in.</td></tr>
+<tr><td>Garden flag</td><td>12 × 18 in</td><td>The flag size itself.</td></tr>
+<tr><td>Mouse pad</td><td>9.25 × 7.75 in</td><td></td></tr>
+<tr><td>Ornament, round</td><td>Ø 3 in</td><td></td></tr>
+</table>
+<h3 style="margin-top:26px">Sublimation or DTF?</h3>
+<p><strong>Sublimation</strong> needs polyester or a polymer coating (« sublimation ready » blanks): vivid colours, no feel on fabric, but it will not work on plain cotton. <strong>DTF</strong> works on almost any fabric — cotton, polyester, blends, denim, canvas. For hard surfaces (glass, metal, uncoated ceramic), that's UV DTF, a different product.</p>
+<h3>Licence</h3>
+<p>Your purchase covers <strong>personal use and small-scale commercial production of finished physical items</strong> (shirts, mugs, tumblers you sell). The digital files themselves may <strong>not</strong> be shared, resold, given away or redistributed in any form.</p>
+</section>
+</main>
+<footer><div class="wrap">
+<span>© 2026 PressDesign Lab — a small design studio in Québec, Canada.</span>
+<nav><a href="../tool/">Gang Sheet Maker</a><a href="../">Home</a><a href="../../fr/guide/">Français</a></nav>
+</div></footer>
+</body>
+</html>
