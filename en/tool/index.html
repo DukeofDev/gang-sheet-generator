@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-i18n="html.gangSheetGenerator">PressDesign Lab — Gang Sheet Maker</title>
+<meta name="description" content="Build gang sheets for DTF printing and sublimation: background removal, SVG vectorization, automatic layout, 300 DPI exports. Everything runs in your browser." data-i18n-content="html.prepareGangSheetsForContent">
+<meta name="theme-color" content="#faf6ef">
+<script>
+/* PressDesign Lab : langue par défaut de cette copie (un choix déjà enregistré dans l'outil gagne). */
+try{var __p=JSON.parse(localStorage.getItem('gsg.prefs')||'{}');if(__p&&typeof __p==='object'&&!('language' in __p)){__p.language='en';localStorage.setItem('gsg.prefs',JSON.stringify(__p));}}catch(e){}
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PressDesign Lab" data-i18n-content="html.gangSheetContent">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-tab="pack">
+
+<header id="top">
+  <button class="ibtn" id="themebtn" type="button" aria-label="Choisir le thème" aria-expanded="false" aria-controls="themes" data-i18n-label="html.chooseThemeAria">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+  </button>
+  <input type="text" id="pack" placeholder="Nom du pack" maxlength="60" autocomplete="off" aria-label="Nom du pack" data-i18n-placeholder="html.packNamePlaceholder" data-i18n-label="html.packNameAria">
+  <span id="saved" role="status"></span>
+  <nav class="langswitch" aria-label="Language / Langue"><a href="./" aria-current="true">EN</a><i>|</i><a href="../../fr/outil/" hreflang="fr">FR</a></nav>
+  <div id="themes" role="dialog" aria-label="Thème" hidden data-i18n-label="html.themeAria">
+    <div id="themelist"></div>
+    <div class="seg" id="schemeseg" role="radiogroup" aria-label="Clair ou sombre" data-i18n-label="html.lightOrDarkAria">
+      <button type="button" class="segb" data-scheme="auto" data-i18n="html.auto">Auto</button><button type="button" class="segb" data-scheme="light" data-i18n="html.light">Clair</button><button type="button" class="segb" data-scheme="dark" data-i18n="html.dark">Sombre</button>
+    </div>
+    <div class="seg" id="langseg" role="radiogroup" aria-label="Langue" data-i18n-label="html.language">
+      <button type="button" class="segb" data-lang="auto" data-i18n="html.auto">Auto</button><button type="button" class="segb" data-lang="fr">Français</button><button type="button" class="segb" data-lang="en">English</button>
+    </div>
+  </div>
+</header>
+
+<main id="screens">
+
+  <!-- PACK -->
+  <section class="screen" id="s-pack" aria-label="Pack" data-i18n-label="html.packAria">
+    <div class="card" id="resume" hidden>
+      <h2 data-i18n="html.resumeYourProject">Reprendre ton projet ?</h2>
+      <p id="resumeinfo" class="hint"></p>
+      <div class="btns"><button class="btn main" id="resumeyes" type="button" data-i18n="html.resume">Reprendre</button><button class="btn" id="resumeno" type="button" data-i18n="html.startOver">Repartir à zéro</button></div>
+    </div>
+
+    <div class="card" id="sum">
+      <div id="sumBig" data-i18n="html.importYourDesigns">Importe tes designs</div>
+      <div class="chips" id="sumChips"></div>
+      <div class="bar" role="progressbar" aria-label="Remplissage de la feuille" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-label="html.sheetFillAria"><i id="sumBar"></i></div>
+      <div class="seg" id="modeSeg" role="radiogroup" aria-label="Mode d'impression" data-i18n-label="html.printModeAria">
+        <button type="button" class="segb" data-mode="sublimation" data-i18n="html.sublimation">Sublimation</button><button type="button" class="segb" data-mode="dtf" data-i18n="html.dtf">DTF</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+    </div>
+
+    <div class="card" id="rec">
+      <h2 data-i18n="html.recipes">Recettes</h2>
+      <div class="chips" id="reclist" role="radiogroup" aria-label="Recettes" data-i18n-label="html.recipesAria"></div>
+      <p class="hint" id="rechint" data-i18n="html.oneTapSetsThe">Un tap règle la feuille, le miroir, les marges et les exports.</p>
+      <div id="sizesRow" hidden><div class="hint" data-i18n="html.suggestedSizesForAll">Tailles proposées (pour tous les designs)</div><div class="chips" id="sizechips"></div></div>
+      <div class="row" id="recsaveRow"><input id="recname" type="text" maxlength="40" placeholder="Nom de ma recette" aria-label="Nom de la recette" data-i18n-placeholder="html.myRecipeNamePlaceholder" data-i18n-label="html.recipeNameAria"><button class="btn" id="recsave" type="button" data-i18n="html.saveMySettings">Enregistrer mes réglages</button></div>
+    </div>
+
+    <div class="card alert" id="fix" hidden>
+      <h2 id="fixTitle" data-i18n="html.toFix">À corriger</h2>
+      <ul id="fixlist" aria-label="Designs à corriger" data-i18n-label="html.designsToFixAria"></ul>
+    </div>
+
+    <button class="card" id="miniwrap" type="button" aria-label="Voir la feuille" hidden data-i18n-label="html.viewSheetAria">
+      <canvas id="mini" width="200" height="260"></canvas>
+      <span class="hint" id="minihint" data-i18n="html.page1TapTo">Page 1 · touche pour agrandir</span>
+    </button>
+
+    <details class="card" id="projcard">
+      <summary data-i18n="html.projectsVersionsAndFile">Projets, versions et fichier</summary>
+      <p class="hint" id="pjhint" data-i18n="html.everythingStaysOnThis">Tout reste sur cet appareil. Ouvrir un projet garde d'abord une version du projet actuel.</p>
+      <div class="btns">
+        <button class="btn" id="pjver" type="button" data-i18n="html.saveAVersion">Enregistrer une version</button>
+        <button class="btn" id="pjdup" type="button" data-i18n="html.duplicate">Dupliquer</button>
+        <button class="btn" id="pjmod" type="button" data-i18n="html.saveAsTemplate">Enregistrer comme modèle</button>
+      </div>
+      <div class="btns">
+        <button class="btn" id="pjexp" type="button" data-i18n="html.exportAsFile">Exporter en fichier</button>
+        <label class="btn" id="pjimpl"><span data-i18n="html.importAFile">Importer un fichier</span><input type="file" id="pjfile" accept=".gangsheet,.zip,application/zip" hidden></label>
+      </div>
+      <ul class="pjlist" id="pjlist" aria-label="Projets enregistrés" data-i18n-label="html.savedProjectsAria"></ul>
+    </details>
+
+    <div class="btns end"><button class="btn quiet" id="newproj" type="button" hidden data-i18n="html.newProject">Nouveau projet</button></div>
+  </section>
+
+  <!-- DESIGNS -->
+  <section class="screen" id="s-designs" aria-label="Designs" data-i18n-label="html.designsAria">
+    <label id="drop">
+      <input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg,.zip,application/zip">
+      <span class="plus" aria-hidden="true">+</span>
+      <b id="dropTitle" data-i18n="html.importYourDesigns">Importe tes designs</b>
+      <span id="dropText" data-i18n="html.pngJpgWebpSvg">PNG, JPG, WebP, SVG ou un ZIP. Plusieurs à la fois, ou glisse-les ici.</span>
+    </label>
+    <div class="btns"><button class="btn" id="paste" type="button" data-i18n="html.pasteAnImage">Coller une image</button></div>
+    <p id="importmsg" class="hint" role="status"></p>
+    <button class="gauge" id="gauge" type="button" hidden aria-label="Voir la feuille" data-i18n-label="html.viewSheetAria"><span id="gaugetxt"></span><span class="gbar" aria-hidden="true"><i id="gaugebar"></i></span></button>
+    <div class="btns" id="selrow" hidden><button class="btn" id="selmode" type="button" aria-pressed="false" data-i18n="html.select">Sélectionner</button></div>
+    <ul id="list" aria-label="Liste des designs" data-i18n-label="html.designListAria"></ul>
+  </section>
+
+  <!-- FEUILLE -->
+  <section class="screen" id="s-sheet" aria-label="Feuille" data-i18n-label="html.sheetAria">
+    <div id="view">
+      <div id="count" data-i18n="html.addAnImageTo">Ajoute une image pour commencer</div>
+      <div id="pager" hidden>
+        <div id="pagechips" role="group" aria-label="Pages" data-i18n-label="html.pagesAria"></div>
+        <button class="btn" id="prev" aria-label="Page précédente" hidden data-i18n-label="html.previousPageAria">‹</button>
+        <span id="pageinfo" role="status"></span>
+        <button class="btn" id="next" aria-label="Page suivante" hidden data-i18n-label="html.nextPageAria">›</button>
+      </div>
+      <div id="pvwrap">
+        <canvas id="pv" width="638" height="825" aria-label="Aperçu de la feuille : touche un design pour le modifier" data-i18n-label="html.sheetPreviewTapAAria"></canvas>
+      </div>
+      <div class="btns zoombar">
+        <button class="btn" id="zout" type="button" aria-label="Zoom arrière" data-i18n-label="html.zoomOutAria">−</button>
+        <button class="btn" id="zreset" type="button" data-i18n="html.fit">Ajuster</button>
+        <button class="btn" id="zin" type="button" aria-label="Zoom avant" data-i18n-label="html.zoomInAria">+</button>
+        <button class="btn main" id="openSet" type="button" data-i18n="html.settings">Réglages</button>
+      </div>
+      <div class="btns"><button class="btn" id="fillgo" type="button" data-i18n="html.fillTheFreeSpace">Remplir l'espace libre</button></div>
+      <section class="card" id="fillcard" hidden aria-live="polite">
+        <h3 data-i18n="html.fillTheFreeSpace">Remplir l'espace libre</h3>
+        <p id="filltxt"></p>
+        <div class="btns"><button class="btn main" id="fillok" type="button" data-i18n="html.addTheseCopies">Ajouter ces copies</button><button class="btn" id="fillno" type="button" data-i18n="html.changeNothing">Ne rien changer</button></div>
+      </section>
+      <p id="note" data-i18n="html.theCheckerboardStandsFor">Le damier représente la transparence. Le pointillé montre la marge (il n'est pas dans le PSD). Imprime à 100 %, sans « ajuster à la page ».</p>
+    </div>
+  </section>
+
+  <!-- RÉGLAGES DE LA FEUILLE (feuille du bas sur téléphone, colonne sur ordinateur) -->
+  <aside id="bsheet" role="dialog" aria-label="Réglages de la feuille" aria-modal="false" data-i18n-label="html.sheetSettingsAria">
+    <div class="grab" id="grab" aria-hidden="true"></div>
+    <div class="bshead"><h2 data-i18n="html.sheetSettings">Réglages de la feuille</h2><button class="btn" id="closeSet" type="button" data-i18n="html.close">Fermer</button></div>
+    <div class="setgroup">
+      <span class="lbl" data-i18n="html.size">Format</span>
+      <div class="chips pick" id="sheetchips" role="radiogroup" aria-label="Format de la feuille" data-i18n-label="html.sheetSizeAria"></div>
+      <select id="sheet" hidden aria-hidden="true"></select>
+      <div class="row" id="customRow" hidden>
+        <label><span data-i18n="html.widthIn">Largeur (po)</span><input type="text" inputmode="decimal" id="customWidth" value="12"></label>
+        <label><span data-i18n="html.heightIn">Hauteur (po)</span><input type="text" inputmode="decimal" id="customHeight" value="18"></label>
+      </div>
+    </div>
+    <div class="setgroup">
+      <label class="slrow" for="margin_r"><span data-i18n="html.pageMargin">Marge de la page</span><b id="margin_v"></b></label>
+      <input type="range" id="margin_r" min="0" max="20" step="0.5" value="6.35">
+      <input type="text" id="margin" value="6,35" hidden aria-hidden="true">
+      <label class="slrow" for="gap_r"><span data-i18n="html.spaceBetweenDesigns">Espace entre les designs</span><b id="gap_v"></b></label>
+      <input type="range" id="gap_r" min="0" max="15" step="0.5" value="3">
+      <input type="text" id="gap" value="3" hidden aria-hidden="true">
+    </div>
+    <div class="setgroup" id="outlineGroup">
+      <label class="slrow" for="outlineWidth_r"><span data-i18n="html.outlineAroundDesigns">Contour autour des designs</span><b id="outlineWidth_v"></b></label>
+      <input type="range" id="outlineWidth_r" min="0" max="5" step="0.5" value="0">
+      <input type="text" id="outlineWidth" value="0" hidden aria-hidden="true">
+      <div class="chips pick" id="outlineColor" role="radiogroup" aria-label="Couleur du contour" data-i18n-label="html.outlineColorAria">
+        <button type="button" class="chip" role="radio" data-c="#ffffff" data-i18n="html.white">Blanc</button>
+        <button type="button" class="chip" role="radio" data-c="#000000" data-i18n="html.black">Noir</button>
+        <label class="chip" id="outlinePickLabel" role="radio"><span data-i18n="html.other">Autre</span><input type="color" id="outlinePick" value="#ff0066"></label>
+      </div>
+      <label class="switch"><span><b data-i18n="html.cutLinesInThe">Lignes de découpe dans le PDF</b><small data-i18n="html.magentaCutcontourStrokeAround">trait magenta « CutContour » autour de chaque design</small></span><input type="checkbox" id="cutLines"></label>
+      <label class="switch"><span><b data-i18n="html.tightPlacementFollowsThe">Placement serré (selon la forme)</b><small data-i18n="html.slipsASmallDesign">glisse un petit design dans le creux d'un autre ; garde le placement classique s'il est aussi bon</small></span><input type="checkbox" id="tightPlacement"></label>
+      <label class="switch"><span><b data-i18n="html.svgAsVectorsIn">SVG en vectoriel dans le PDF</b><small data-i18n="html.sharpShapesAtAny">formes nettes à toute taille ; si un SVG est trop complexe (dégradé, texte…), il reste en image</small></span><input type="checkbox" id="pdfvec"></label>
+    </div>
+    <div class="setgroup">
+      <label class="switch"><span><b data-i18n="html.horizontalMirror">Miroir horizontal</b><small data-i18n="html.forSublimation">pour la sublimation</small></span><input type="checkbox" id="mirror"></label>
+    </div>
+    <div class="setgroup">
+      <span class="lbl" data-i18n="html.previewBackground">Fond de l'aperçu</span>
+      <div class="seg bgseg" role="radiogroup" aria-label="Fond de l'aperçu" data-i18n-label="html.previewBackgroundAria">
+        <label><input type="radio" name="bg" value="checker" checked data-i18n="html.checkerboard"> Damier</label>
+        <label><input type="radio" name="bg" value="white" data-i18n="html.white"> Blanc</label>
+        <label><input type="radio" name="bg" value="black" data-i18n="html.black"> Noir</label>
+      </div>
+    </div>
+  </aside>
+  <div id="scrim" hidden></div>
+
+  <!-- EXPORT -->
+  <section class="screen" id="s-export" aria-label="Export" data-i18n-label="html.exportAria">
+    <div class="card">
+      <h2 data-i18n="html.beforeExporting">Avant d'exporter</h2>
+      <ul id="check" aria-label="Contrôle avant export" data-i18n-label="html.checkBeforeExportAria"></ul>
+    </div>
+    <div class="card" id="costcard">
+      <h2 data-i18n="html.estimatedCost">Coût estimé</h2>
+      <label class="field"><span class="lbl" data-i18n="html.priceOfOneSheet">Prix d'une feuille ($)</span><input id="price" inputmode="decimal" autocomplete="off" placeholder="ex. 12,50" data-i18n-placeholder="html.eG1250Placeholder"></label>
+      <p id="costResult" class="hint" aria-live="polite" data-i18n="html.enterThePriceOf">Entre le prix d'une feuille pour voir le coût de ton pack.</p>
+      <ul id="costList" aria-label="Coût par design" data-i18n-label="html.costPerDesignAria"></ul>
+    </div>
+    <div class="card">
+      <h2 data-i18n="html.zipContents">Contenu du ZIP</h2>
+      <div class="chips pick" id="zopts" role="group" aria-label="Fichiers du ZIP" data-i18n-label="html.zipFilesAria">
+        <label class="chip"><input type="checkbox" id="zindiv" checked data-i18n="html.individualPngs"> PNG individuels</label>
+        <label class="chip"><input type="checkbox" id="zsvg" data-i18n="html.svgsKept"> SVG gardés</label>
+        <label class="chip"><input type="checkbox" id="outpng" checked data-i18n="html.gangSheetPngs"> Gang sheets PNG</label>
+        <label class="chip"><input type="checkbox" id="outpsd" checked data-i18n="html.psd"> PSD</label>
+        <label class="chip"><input type="checkbox" id="outpdf" checked data-i18n="html.pdf"> PDF</label>
+        <label class="chip"><input type="checkbox" id="zmock" data-i18n="html.mockupsListing"> Mockups + annonce</label>
+      </div>
+      <ul id="ziplist" aria-label="Fichiers du ZIP" data-i18n-label="html.zipFilesAria"></ul>
+      <p class="hint" id="zipsum"></p>
+    </div>
+    <p id="msg" role="status"></p>
+    <p id="warn"></p>
+    <p id="memwarn" class="memwarn" role="status" hidden></p>
+    <div class="btns exp">
+      <button id="zip" class="bigbtn" disabled data-i18n="html.exportThePackZip">Exporter le pack (ZIP)</button>
+      <button id="go" class="btn" disabled data-i18n="html.downloadTheSheetsSeparately">Télécharger les feuilles séparément</button>
+    </div>
+  </section>
+</main>
+
+<!-- ÉDITEUR D'UNE IMAGE (plein écran) -->
+<section id="subj" class="editor" hidden role="dialog" aria-label="Modifier le design" data-i18n-label="html.editDesignAria">
+  <div class="edbar">
+    <button class="btn" id="edclose" type="button" data-i18n="html.back">‹ Retour</button>
+    <h2 id="subjTitle" data-i18n="html.design">Design</h2>
+    <button class="btn main" id="eddone" type="button" data-i18n="html.done">Terminé</button>
+  </div>
+  <div id="stage" class="bg-checker">
+    <canvas id="ed" width="300" height="300" aria-label="Image du design" data-i18n-label="html.designImageAria"></canvas>
+    <span id="edlabel" class="chip lab"></span>
+    <div id="stagebar">
+      <div class="seg mini" role="radiogroup" aria-label="Fond de l'image" data-i18n-label="html.imageBackgroundAria">
+        <button type="button" class="segb" data-stage="checker" data-i18n="html.checkerboard">Damier</button><button type="button" class="segb" data-stage="white" data-i18n="html.white">Blanc</button><button type="button" class="segb" data-stage="black" data-i18n="html.black">Noir</button>
+      </div>
+      <button class="btn" id="ba" type="button" data-i18n="html.holdBefore">Maintenir : avant</button>
+    </div>
+  </div>
+  <div id="panels">
+    <!-- Taille -->
+    <div class="panel" id="pSize">
+      <label class="slrow" for="wsl"><span data-i18n="html.width">Largeur</span><b id="wval"></b></label>
+      <input type="range" id="wsl" min="0.25" max="13" step="0.05" value="3">
+      <div class="chips pick" id="wpresets" role="group" aria-label="Largeurs courantes" data-i18n-label="html.commonWidthsAria">
+        <button type="button" class="chip" data-w="2" data-i18n="html.2In">2 po</button><button type="button" class="chip" data-w="3" data-i18n="html.3In">3 po</button><button type="button" class="chip" data-w="4" data-i18n="html.4In">4 po</button><button type="button" class="chip" data-w="5" data-i18n="html.5In">5 po</button>
+      </div>
+      <div class="dims edims"><div class="fld"><span class="lbl" data-i18n="html.widthIn">Largeur (po)</span><div class="stepper"><button type="button" class="sbtn" id="edwm" aria-label="Moins large" data-i18n-label="html.narrowerAria">−</button><input type="text" inputmode="decimal" id="edwv" aria-label="Largeur en pouces" data-i18n-label="html.widthInInchesAria"><button type="button" class="sbtn" id="edwp" aria-label="Plus large" data-i18n-label="html.widerAria">+</button></div></div>
+        <button type="button" class="lk" id="edlink" aria-pressed="true" aria-label="Proportions liées" data-i18n-label="html.linkedProportionsAria"><svg class="lk-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><svg class="lk-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg></button>
+        <div class="fld"><span class="lbl" data-i18n="html.heightIn">Hauteur (po)</span><div class="stepper"><button type="button" class="sbtn" id="edhm" aria-label="Moins haut" data-i18n-label="html.shorterAria">−</button><input type="text" inputmode="decimal" id="edhv" aria-label="Hauteur en pouces" data-i18n-label="html.heightInInchesAria"><button type="button" class="sbtn" id="edhp" aria-label="Plus haut" data-i18n-label="html.tallerAria">+</button></div></div></div>
+      <button type="button" class="lkhint" id="edreset" hidden></button>
+      <div class="copies"><span class="lbl" data-i18n="html.copiesOnTheSheet">Copies sur la feuille</span>
+        <div class="crow"><div class="stepper qs" id="edq"><button type="button" class="sbtn" id="edqm" aria-label="Moins de copies" data-i18n-label="html.fewerCopiesAria">−</button><input type="text" inputmode="numeric" id="edqv" aria-label="Nombre de copies" data-i18n-label="html.numberOfCopiesAria"><button type="button" class="sbtn" id="edqp" aria-label="Plus de copies" data-i18n-label="html.moreCopiesAria">+</button></div>
+        <label class="switch compact"><span><b data-i18n="html.rotate90">Rotation 90°</b></span><input type="checkbox" id="edrot"></label></div></div>
+      <div class="btns"><button class="btn" id="maxdpi" type="button" data-i18n="html.maxSizeAt300">Taille max à 300 DPI</button></div>
+      <p class="hint" id="dpiexp"></p>
+    </div>
+    <!-- Détourage -->
+    <div class="panel" id="pCutout" hidden>
+      <p class="hint" id="svgNote" hidden data-i18n="html.thisSvgIsAlready">Ce SVG est déjà vectoriel et transparent : il n'y a rien à détourer. Pour changer sa taille, utilise l'outil Taille.</p>
+      <div id="rasterOnly">
+        <label class="switch"><span><b data-i18n="html.trimTheEmptySpace">Rogner le vide autour</b></span><input type="checkbox" id="trim" checked></label>
+        <label class="switch"><span><b data-i18n="html.removeBackground">Retirer le fond</b></span><input type="checkbox" id="rmbg"></label>
+        <div id="tools" hidden>
+          <div class="btns undo"><button class="btn" id="undo" disabled data-i18n="html.undo">Annuler</button><button class="btn" id="redo" disabled data-i18n="html.redo">Rétablir</button><button class="btn" id="auto" data-i18n="html.automaticBackground">Fond automatique</button></div>
+          <label class="slrow" for="tol"><span data-i18n="html.colorTolerance">Tolérance de couleur</span><b id="tolv">25</b></label>
+          <input type="range" id="tol" min="1" max="100" value="25">
+          <div class="seg tools4" role="radiogroup" aria-label="Outil" data-i18n-label="html.toolAria">
+            <label><input type="radio" name="tool" value="remove" checked data-i18n="html.areaRemove"> Zone : retirer</label>
+            <label><input type="radio" name="tool" value="keep" data-i18n="html.areaRestore"> Zone : restaurer</label>
+            <label><input type="radio" name="tool" value="erase" data-i18n="html.eraser"> Gomme</label>
+            <label><input type="radio" name="tool" value="paint" data-i18n="html.brush"> Pinceau</label>
+          </div>
+          <p class="hint" id="toolhint"></p>
+          <div id="bsizeRow" hidden><label class="slrow" for="bsize"><span data-i18n="html.brushSize">Taille du pinceau</span><b id="bsizev">30</b></label><input type="range" id="bsize" min="6" max="140" value="30"></div>
+          <label class="slrow" for="shrink"><span data-i18n="html.shrinkTheEdges">Contracter les bords</span><b><span id="shrinkv">0</span> <span data-i18n="html.px">px</span></b></label>
+          <input type="range" id="shrink" min="0" max="8" value="0">
+          <label class="slrow" for="feather"><span data-i18n="html.softenedEdgesAgainstHalos">Bords adoucis (contre les halos)</span></label>
+          <select id="feather"><option value="0" data-i18n="html.sharp">Net</option><option value="1" selected data-i18n="html.1Px">1 px</option><option value="2" data-i18n="html.2Px">2 px</option></select>
+          <label class="switch"><span><b data-i18n="html.onlyTheTouchedArea">Seulement la zone touchée</b><small data-i18n="html.connectedToTheTouched">connectée au point touché</small></span><input type="checkbox" id="contig" checked></label>
+        </div>
+      </div>
+    </div>
+    <!-- Format -->
+    <div class="panel" id="pFormat" hidden>
+      <ul id="finfo"></ul>
+      <div id="photoBlock">
+        <h3 data-i18n="html.enhanceThePhoto">Améliorer la photo</h3>
+        <div class="row">
+          <label><span data-i18n="html.reduceNoise">Réduire le bruit</span><select id="fixDenoise"><option value="0" data-i18n="html.none">Aucun</option><option value="1" data-i18n="html.light2">Léger</option><option value="2" data-i18n="html.strong">Fort</option></select></label>
+          <label><span data-i18n="html.sharpness">Netteté</span><select id="fixnet"><option value="0" data-i18n="html.none2">Aucune</option><option value="1" data-i18n="html.light3">Légère</option><option value="2" data-i18n="html.strong2">Forte</option></select></label>
+        </div>
+        <p class="hint" data-i18n="html.usefulForJpgsApplied">Utile pour les JPG. Appliqué à une copie : ton image d'origine ne change pas. Visible dans la feuille et à l'export.</p>
+      </div>
+      <div id="vecBlock">
+        <h3 data-i18n="html.traceToSvg">Vectoriser en SVG</h3>
+        <div class="chips pick" role="group" aria-label="Préréglages" data-i18n-label="html.presetsAria"><button class="chip" id="pLogo" type="button" data-i18n="html.flatDesignLogo">Design plat / logo</button><button class="chip" id="pPhoto" type="button" data-i18n="html.photo">Photo</button></div>
+        <div class="row">
+          <label><span data-i18n="html.colors">Couleurs</span><select id="ncol"><option>4</option><option>8</option><option selected>16</option><option>32</option><option>64</option></select></label>
+          <label><span data-i18n="html.noiseJpg">Bruit (JPG)</span><select id="noise"><option value="0" data-i18n="html.none">Aucun</option><option value="1" data-i18n="html.light2">Léger</option><option value="2" selected data-i18n="html.strong">Fort</option></select></label>
+        </div>
+        <label class="slrow" for="simp"><span data-i18n="html.pathSimplification">Simplification des tracés</span><b id="simpv">45</b></label>
+        <input type="range" id="simp" min="0" max="100" value="45">
+        <label class="slrow" for="minarea"><span data-i18n="html.ignoreShapesSmallerThan">Ignorer les formes de moins de</span><b><span id="minareav">12</span> <span data-i18n="html.px">px</span></b></label>
+        <input type="range" id="minarea" min="0" max="200" value="12">
+        <div class="btns"><button class="btn main" id="vec" data-i18n="html.traceTheSubject">Vectoriser le sujet</button></div>
+        <p id="vmsg" role="status"></p>
+        <p id="vwarn" role="alert"></p>
+        <div id="vres" hidden>
+          <img id="svgprev" alt="Aperçu du SVG" data-i18n-alt="html.svgPreviewAlt">
+          <label class="switch"><span><b data-i18n="html.useTheSvgIn">Utiliser le SVG dans le gang sheet</b></span><input type="checkbox" id="usesvg" checked></label>
+        </div>
+      </div>
+      <h3 data-i18n="html.thisImageOnly">Cette image seule</h3>
+      <div class="btns">
+        <button class="btn" id="dlpng" data-i18n="html.png300Dpi">PNG 300 DPI</button>
+        <button class="btn" id="dlsvg" data-i18n="html.svg">SVG</button>
+      </div>
+    </div>
+  </div>
+  <nav id="edtools" aria-label="Outils" data-i18n-label="html.toolsAria">
+    <button type="button" class="tool on" data-tool="size" data-i18n="html.size2">Taille</button>
+    <button type="button" class="tool" data-tool="cutout" data-i18n="html.cutOut">Détourage</button>
+    <button type="button" class="tool" data-tool="format" data-i18n="html.format">Format</button>
+  </nav>
+</section>
+
+<button id="fab" type="button" aria-label="Importer des designs" data-i18n-label="html.importDesignsAria"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button>
+
+<div id="bulkBar" hidden role="toolbar" aria-label="Actions sur la sélection" data-i18n-label="html.actionsOnTheSelectionAria">
+  <div class="bulkRow"><b id="bulkCount">0</b>
+    <button class="chip" id="bulkAll" type="button" data-i18n="html.all">Tout</button><button class="chip" id="bulkProblems" type="button" data-i18n="html.problems">Les problèmes</button><button class="chip" id="bulkNone" type="button" data-i18n="html.none">Aucun</button><button class="chip" id="bulkDone" type="button" data-i18n="html.ok">OK</button></div>
+  <div class="bulkRow bulkPanel" id="bulkPanel" hidden><span id="bulkPanelLabel"></span>
+    <div class="stepper"><button type="button" class="sbtn" id="bulkMinus" aria-label="Moins" data-i18n-label="html.lessAria">−</button><input type="text" inputmode="decimal" id="bulkValue" aria-label="Valeur" data-i18n-label="html.valueAria"><button type="button" class="sbtn" id="bulkPlus" aria-label="Plus" data-i18n-label="html.moreAria">+</button></div></div>
+  <div class="bulkRow" id="varpanel" hidden><span data-i18n="html.variants">Variantes</span><span id="varchips" class="varchips"></span><button class="btn main" id="varcreate" type="button" data-i18n="html.create">Créer</button></div>
+  <div class="bulkRow bulkActions">
+    <button class="btn" id="bulkWidth" type="button" data-i18n="html.sameWidth">Même largeur</button><button class="btn" id="bulkQuantity" type="button" data-i18n="html.sameQuantity">Même quantité</button><button class="btn" id="bulkRotate" type="button" data-i18n="html.rotate90">Rotation 90°</button>
+    <button class="btn" id="bulkVariants" type="button" data-i18n="html.variants">Variantes</button><button class="btn" id="bulkCutout" type="button" data-i18n="html.cutOut2">Détourer</button><button class="btn" id="bulkDelete" type="button" data-i18n="html.remove">Retirer</button><button class="btn" id="bulkUndo" type="button" disabled data-i18n="html.undo">Annuler</button></div>
+</div>
+
+<nav id="tabs" aria-label="Écrans" data-i18n-label="html.screensAria">
+  <button type="button" class="tab" data-go="pack"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span data-i18n="html.pack">Pack</span><i class="dot" id="dotPack" hidden></i></button>
+  <button type="button" class="tab" data-go="designs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" fill="none"/></svg><span data-i18n="html.designs">Designs</span></button>
+  <button type="button" class="tab" data-go="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" fill="none"/><path d="M9 8h6M9 12h6M9 16h3" fill="none"/></svg><span data-i18n="html.sheet">Feuille</span></button>
+  <button type="button" class="tab" data-go="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" fill="none"/></svg><span data-i18n="html.export">Export</span></button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="prog" role="status" aria-live="polite" hidden><div class="pgt"><span id="progtxt"></span><button id="progx" type="button" data-i18n="html.cancel">Annuler</button></div><div class="pgb"><i id="progbar"></i></div></div>
+
+<script src="js/vendor/imagetracer.min.js"></script>
+<script type="module" src="js/app.js"></script>
+<template id="designCardTemplate">
+  <span class="pickbox" aria-hidden="true">✓</span>
+  <div class="sw" aria-hidden="true"><span class="a" data-i18n="html.remove">Retirer</span><span class="b" data-i18n="html.duplicate">Dupliquer</span></div>
+  <div class="in">
+    <div class="top">
+      <canvas class="th" width="76" height="76"></canvas>
+      <div class="im">
+        <input type="text" class="nm" aria-label="Nom du design" data-i18n-label="card.designName">
+        <div class="chips"><span class="chip fmt"></span><span class="dpi"></span><span class="chip st"></span></div>
+      </div>
+    </div>
+    <div class="dims">
+      <div class="fld"><span class="lbl" data-i18n="html.widthIn">Largeur (po)</span>
+        <div class="stepper"><button type="button" class="sbtn wm" aria-label="Moins large" data-i18n-label="html.narrowerAria">−</button><input type="text" inputmode="decimal" class="w" aria-label="Largeur en pouces" data-i18n-label="html.widthInInchesAria"><button type="button" class="sbtn wp" aria-label="Plus large" data-i18n-label="html.widerAria">+</button></div></div>
+      <button type="button" class="lk" aria-pressed="true" aria-label="Proportions liées : touche pour les délier" data-i18n-label="card.proportionsLinked">
+        <svg class="lk-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><svg class="lk-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg>
+      </button>
+      <div class="fld"><span class="lbl" data-i18n="html.heightIn">Hauteur (po)</span>
+        <div class="stepper"><button type="button" class="sbtn hm" aria-label="Moins haut" data-i18n-label="html.shorterAria">−</button><input type="text" inputmode="decimal" class="h" aria-label="Hauteur en pouces" data-i18n-label="html.heightInInchesAria"><button type="button" class="sbtn hp" aria-label="Plus haut" data-i18n-label="html.tallerAria">+</button></div></div>
+    </div>
+    <button type="button" class="lkhint" hidden></button>
+    <div class="copies"><span class="lbl" data-i18n="html.copiesOnTheSheet">Copies sur la feuille</span>
+      <div class="crow"><div class="stepper qs"><button type="button" class="sbtn qm" aria-label="Moins de copies" data-i18n-label="html.fewerCopiesAria">−</button><input type="text" inputmode="numeric" class="q" aria-label="Nombre de copies" data-i18n-label="html.numberOfCopiesAria"><button type="button" class="sbtn qp" aria-label="Plus de copies" data-i18n-label="html.moreCopiesAria">+</button></div>
+        <button class="btn mx" type="button" title="Autant de copies que la feuille peut en contenir" data-i18n-title="card.fillSheetTitle" data-i18n="card.fillSheet">Remplir la feuille</button></div></div>
+    <div class="acts"><button class="btn ed" type="button" data-i18n="card.edit">Modifier</button><button class="btn dup" type="button" data-i18n="html.duplicate">Dupliquer</button><button class="btn del" type="button" data-i18n="html.remove">Retirer</button></div>
+  </div>
+</template>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {}));
+}
+</script>
+</body>
+</html>

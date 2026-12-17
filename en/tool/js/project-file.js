@@ -1,0 +1,74 @@
+// Project in a single file (.gangsheet = a ZIP): project.json + the original images. Nothing goes through a server.
+import {t} from './i18n.js';
+import {readProject} from './project.js';
+import {upgradeSourceRecord, LEGACY_PROJECT_FILE_NAME, LEGACY_PROJECT_FORMAT} from './legacy.js';
+
+export const FORMAT = 'gang-sheet-project',
+  PROJECT_FILE_NAME = 'project.json',
+  VERSION = 1;
+const MIMES = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  svg: 'image/svg+xml'
+};
+const TYPES = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg'};
+const ext = name => ((/\.([a-z0-9]+)$/i.exec(name || '') || [])[1] || 'bin').toLowerCase();
+
+/**
+ * @param project result of packProject; records: results of packSource (with their Blob). @returns files ready for
+ * buildZip.
+ */
+export async function packProjectFile({project, records}) {
+  const files = [],
+    sources = [];
+  for (const r of records) {
+    const {blob, maskRuns, ...rest} = r,
+      file = 'images/' + r.id + '.' + (TYPES[r.blob && r.blob.type] || ext(r.name));
+    sources.push({...rest, maskRuns: maskRuns ? Array.from(maskRuns) : null, file});
+    files.push({name: file, data: blob});
+  }
+  const json = JSON.stringify({format: FORMAT, version: VERSION, project, sources});
+  return [{name: PROJECT_FILE_NAME, data: new TextEncoder().encode(json)}, ...files];
+}
+
+/**
+ * @param files [{name, data: Uint8Array}] read with readZip. @returns {{project, records}} (same shape as the automatic
+ * resume) or throws a readable error.
+ */
+export function unpackProjectFile(files) {
+  const filesByName = new Map(files.map(f => [f.name, f.data])),
+    raw = filesByName.get(PROJECT_FILE_NAME) || filesByName.get(LEGACY_PROJECT_FILE_NAME);
+  if (!raw) throw new Error(t('projectFile.notAProject'));
+  let doc;
+  try {
+    doc = JSON.parse(new TextDecoder().decode(raw));
+  } catch {
+    throw new Error(t('projectFile.damagedUnreadable'));
+  }
+  if (!doc || (doc.format !== FORMAT && doc.format !== LEGACY_PROJECT_FORMAT))
+    throw new Error(t('projectFile.notAProject'));
+  if (!(doc.version <= VERSION)) throw new Error(t('projectFile.newerVersion', {version: doc.version}));
+  const project = readProject(doc.project);
+  if (!project || !Array.isArray(doc.sources)) throw new Error(t('projectFile.damaged'));
+  if (!project.entries.length) throw new Error(t('projectFile.empty'));
+  const records = doc.sources.map(storedSource => {
+    const s = upgradeSourceRecord(storedSource);
+    if (!s || typeof s.id !== 'number' || !['raster', 'svg'].includes(s.kind) || typeof s.file !== 'string')
+      throw new Error(t('projectFile.damagedImage'));
+    const data = filesByName.get(s.file);
+    if (!data) throw new Error(t('projectFile.missingImage', {name: String(s.name || s.file)}));
+    const {file, ...rest} = s;
+    return {
+      ...rest,
+      name: String(s.name || 'design'),
+      blob: new Blob([data], {type: MIMES[ext(s.file)] || ''}),
+      maskRuns: Array.isArray(s.maskRuns) ? Uint32Array.from(s.maskRuns) : null
+    };
+  });
+  for (const e of project.entries)
+    if (!records.some(r => r.id === e.sourceId))
+      throw new Error(t('projectFile.missingDesignImage', {name: e.name}));
+  return {project, records};
+}
