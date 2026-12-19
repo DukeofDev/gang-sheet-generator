@@ -1,0 +1,19 @@
+# PressDesign Lab
+
+> Printable designs, ready to press. Instant-download PNG design bundles for sublimation and DTF: transparent files at 4000 px and 300 DPI, a gang sheet in every pack, and a free online tool to build your own sheets.
+
+PressDesign Lab sells digital design packs (12 designs per pack plus a ready-to-print gang sheet) for shirts, hoodies, tumblers, mugs and home decor. Designs are transparent PNG files. The licence covers personal use and small-scale commercial production of finished physical items; the digital files themselves may not be shared, resold or redistributed.
+
+## Pages
+
+- [Home (English)](https://pressdesignlab.com/en/): design pack collections — Game Day Football, Valentine, Winter Cozy, Memorial, Humour FR, Tumblers & Mugs
+- [Accueil (français)](https://pressdesignlab.com/fr/): les mêmes collections en français
+- [Gang Sheet Maker](https://pressdesignlab.com/en/tool/): free online tool — drop in PNGs, automatic layout, background removal, export at 300 DPI (PNG, PDF, PSD, SVG); everything runs in the browser, nothing is uploaded
+- [Générateur de gang sheet](https://pressdesignlab.com/fr/outil/): version française de l'outil gratuit
+- [Print guide](https://pressdesignlab.com/en/guide/): recommended print sizes for shirts, tumblers, mugs and more, sublimation vs DTF, and licence terms
+- [Guide d'impression](https://pressdesignlab.com/fr/guide/): version française du guide
+
+## Notes
+
+- Etsy shop launch planned for early January 2027; packs are listed as "Coming soon on Etsy" until then.
+- No user tracking on the site; the gang sheet tool processes files locally in the visitor's browser.

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://pressdesignlab.com/en/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pressdesignlab.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pressdesignlab.com/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pressdesignlab.com/en/"/>
+  </url>
+  <url>
+    <loc>https://pressdesignlab.com/en/tool/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pressdesignlab.com/en/tool/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pressdesignlab.com/fr/outil/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pressdesignlab.com/en/tool/"/>
+  </url>
+  <url>
+    <loc>https://pressdesignlab.com/en/guide/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pressdesignlab.com/en/guide/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pressdesignlab.com/fr/guide/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pressdesignlab.com/en/guide/"/>
+  </url>
+  <url>
+    <loc>https://pressdesignlab.com/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pressdesignlab.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pressdesignlab.com/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pressdesignlab.com/en/"/>
+  </url>
+  <url>
+    <loc>https://pressdesignlab.com/fr/outil/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pressdesignlab.com/en/tool/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pressdesignlab.com/fr/outil/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pressdesignlab.com/en/tool/"/>
+  </url>
+  <url>
+    <loc>https://pressdesignlab.com/fr/guide/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pressdesignlab.com/en/guide/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://pressdesignlab.com/fr/guide/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pressdesignlab.com/en/guide/"/>
+  </url>
+</urlset>

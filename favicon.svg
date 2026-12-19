@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- PressDesign Lab — sheet-grid mark, Direction A colours (same mark as favicon.ico / icon-*.png) -->
+  <rect x="0" y="0" width="512" height="512" rx="82" fill="#c05b2a"/>
+  <rect x="66" y="66" width="380" height="380" rx="36" fill="#faf6ef"/>
+  <g>
+    <rect x="86"  y="86"  width="95" height="95" rx="21" fill="#292019"/>
+    <rect x="209" y="86"  width="95" height="95" rx="21" fill="#c05b2a"/>
+    <rect x="332" y="86"  width="95" height="95" rx="21" fill="#75846a"/>
+    <rect x="86"  y="209" width="95" height="95" rx="21" fill="#c05b2a"/>
+    <rect x="209" y="209" width="95" height="95" rx="21" fill="#75846a"/>
+    <rect x="332" y="209" width="95" height="95" rx="21" fill="#292019"/>
+    <rect x="86"  y="332" width="95" height="95" rx="21" fill="#75846a"/>
+    <rect x="209" y="332" width="95" height="95" rx="21" fill="#292019"/>
+    <rect x="332" y="332" width="95" height="95" rx="21" fill="#c05b2a"/>
+  </g>
+</svg>
